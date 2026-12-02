@@ -38,10 +38,10 @@ http://localhost:8000/?node=http://127.0.0.1:29391&chain=Nexus/testnet/skylot-e2
 | Zoom | Scroll or pinch, toward the pointer | `+` / `−` | Pinch |
 | Turn the city | ⟲ / ⟳ (the compass turns back to north) | Q / E | Twist |
 | Select | Click; double-click zooms in | F focus, Esc deselect | Tap |
-| Buy or raise | Hold the selected lot, then let go; slide off to cancel | Space or Enter | Hold the selected lot |
+| Buy or raise | Hold the selected lot or its sign, then let go; slide off to cancel | Space or Enter | Hold the selected lot or its sign |
 | Other | Click your rank, or a row of the skyline board, to go to that building | H recentre, ? help | ☰ opens goals, the board and view options |
 
-There is no button to buy or raise: the lot is the control. Select it and a label says what holding it does and what it costs (**Hold to buy · 21 coin**). Hold until the lot fills, then let go. When you can't afford it yet, the label says how long grinding will take. On a phone the city fills the screen and a selection opens as a sheet from the bottom.
+There is no button to buy or raise: the controls are part of the city. Every empty lot has a **FOR SALE** sign. Select a lot and its sign grows to show the price and what holding it does (**hold to buy**); your own building's sign reads **ADD A FLOOR**. Hold the lot or the sign until it fills, then let go. When you can't afford it yet, the sign says how long grinding will take. On a phone the city fills the screen and a selection opens as a sheet from the bottom.
 
 ## What's in it
 

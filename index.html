@@ -23,14 +23,6 @@
   #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
   #game.can { cursor: pointer; }
   #game.dragging { cursor: grabbing; }
-  /* The selected lot's label: what holding the lot does, and what it costs. Not a control: the lot is. */
-  #act { position: absolute; z-index: 5; transform: translateX(-50%); padding: 6px 14px 8px; border-radius: 10px; display: flex; flex-direction: column; align-items: center;
-    line-height: 1.2; white-space: nowrap; overflow: hidden; pointer-events: none; font-weight: 700; color: var(--accent);
-    background: rgba(20,23,32,.88); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.4); }
-  #act[hidden] { display: none; }
-  #act small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
-  #act.off { color: var(--ink); }
-  #act i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
   #game { -webkit-touch-callout: none; }
   #rankChip, #boardList li { cursor: pointer; }
   #moreChip, #sheetClose { display: none; }
@@ -141,7 +133,6 @@
   <div class="chip opt" id="skyChip"><small>Sky ads &amp; spectacle</small><button id="flyBtn">✈ Fly your banner</button> <button id="fwBtn">🎆 Fireworks</button></div>
   <div class="chip bare" id="moreChip"><small>More</small><button class="secondary" id="moreBtn" aria-label="Goals, skyline board, log and view options">☰</button></div>
 </div>
-<div id="act" role="status" hidden><span id="actText"></span><small id="actSub"></small><i id="actFill"></i></div>
 
 <div id="side">
   <button class="secondary" id="sheetClose" aria-label="Close">✕</button>
@@ -2244,7 +2235,7 @@ function staticItems() {
   for (const l of state.lots.values()) {
     if (l.floors > 0 || l.df > 0.05) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
     else if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
-    else if (!l.owner) for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
+    else if (!l.owner) { for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t }); items.push({ d: dsum(l.x, l.y) + 0.45, k: 11, o: l }); }
   }
   for (const m of LAMPS) items.push({ d: dsum(m.x, m.y), k: 5, o: m });
   for (const s of SIGNALS.values()) items.push({ d: dsum(s.x, s.y) + 0.01, k: 7, o: s });
@@ -2277,7 +2268,7 @@ function draw() {
   const run = it => { switch (it.k) {
     case 0: drawBuilding(it.o, beacons); break; case 1: drawCurio(it.o); break; case 2: drawTaxi(it.o); break;
     case 3: drawPendingLot(it.o); break; case 4: drawTree(it.o); break; case 5: drawLamp(it.o); break; case 6: drawPlazaPylons(); break;
-    case 7: drawSignal(it.o); break; case 8: drawShelter(it.o); break; case 9: drawEventPart(it.o); break; case 10: drawBench(it.o); } };
+    case 7: drawSignal(it.o); break; case 8: drawShelter(it.o); break; case 9: drawEventPart(it.o); break; case 10: drawBench(it.o); break; case 11: drawSaleSign(it.o); } };
   let j = 0;
   for (const it of statics) { while (j < movers.length && movers[j].d <= it.d) run(movers[j++]); run(it); }
   while (j < movers.length) run(movers[j++]);
@@ -2290,6 +2281,7 @@ function draw() {
   drawPlanes();
   drawClouds();
   drawFireworks();
+  drawActSign();
   drawFx();
   drawTooltip();
   if (perf.on) performance.measure('draw', 'draw-start');
@@ -2538,12 +2530,13 @@ function drawTooltip() {
 //   fingers pinch-zoom and pan, twisting past 45 degrees turns the city.
 //   Keys: WASD/arrows pan (Shift = fast), +/- or PageUp/PageDown zoom, Q/E turn,
 //   H/Home recentre, F focus selection, Esc deselect, ? controls.
-// The game's own verbs are done to the lot itself: select it, then hold it to
-// buy or raise (a label beside it says which, and the cost). Releasing after the
+// The game's own verbs are done to the lot itself, and the world says so: an
+// empty lot carries a FOR SALE sign with its price. Select a lot, then hold it to
+// buy or add a floor (its sign says which, and the cost). Releasing after the
 // hold fills acts; sliding off cancels. Space or Enter does the same (R still raises).
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Z_MIN = Math.pow(2, -12 / ZOOM_RUNGS), Z_MAX = Math.pow(2, 9 / ZOOM_RUNGS);
-const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, hold: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
+const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, hold: null, signBox: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
   did: { pan: false, zoom: false, turn: false } };   // what the player has already done, so the hint teaches only the rest
 let drag = null;
 const viewW = () => innerWidth - sideW();
@@ -2611,40 +2604,65 @@ function deselect() { state.selected = null; state.selSpecial = null; state.selT
 // Select a lot from a list or a chip, and bring it into view.
 function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = null; state.selected = [l.x, l.y]; renderPanel(); focusSelection(); }
 // The one thing a player most likely wants from the selected lot: buy it, or
-// raise it. Null when there is nothing to do (a rival's bare lot, a write in flight).
+// add a floor. Null when there is nothing to do (a rival's bare lot, the top
+// floor, a write in flight). The world shows it as a sign on the lot (drawActSign).
 function primaryAct() {
-  const l = state.selected && lot(...state.selected); if (!l) return null;
-  if (l.pending) return null;   // the lot already shows "Raising…" while a write is on its way
-  let verb, cost, run;
-  if (!l.owner) { verb = 'buy'; cost = lotPrice(l); run = () => buy(l); }
+  const l = state.selected && lot(...state.selected); if (!l || l.pending) return null;
+  let head, verb, cost, run;
+  if (!l.owner) { head = 'FOR SALE'; verb = 'buy'; cost = lotPrice(l); run = () => buy(l); }
   else if (l.owner === 'you') {
-    if (!l.floors) return null;
-    cost = floorCost(l); if (!isFinite(cost)) return { text: 'Top floor reached', off: true };
-    verb = `raise to ${l.floors + 1} floors`; run = () => raise(l);
-  } else if (l.floors && l.ask) { verb = 'buy'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
+    cost = floorCost(l); if (!l.floors || !isFinite(cost)) return null;
+    head = 'ADD A FLOOR'; verb = 'build'; run = () => raise(l);
+  } else if (l.floors && l.ask) { head = 'FOR SALE'; verb = 'buy'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
   else return null;
-  const text = `${verb} · ${cost} coin`, cap = t => t[0].toUpperCase() + t.slice(1);
-  if (CHAIN.on && CHAIN.wallet && !CHAIN.me) return { text: 'Hold to connect', sub: cap(text), run: chainConnect };
-  const wait = secsToAfford(cost); if (!wait) return { text: 'Hold to ' + text, ready: 'Release to ' + text, run };
-  const sub = CHAIN.on ? (CHAIN.wallet ? 'needs more coin' : 'Selfhold couldn’t load') : !state.grinding ? 'grinding is off' : wait > 90 ? `in about ${Math.ceil(wait / 60)} min` : `in ${wait}s`;
-  return { text: cap(text), sub, off: true, fill: CHAIN.on ? 0 : Math.min(1, state.coin / cost) };
+  if (CHAIN.on && CHAIN.wallet && !CHAIN.me) return { l, head, cost, foot: 'hold to connect', run: chainConnect };
+  const wait = secsToAfford(cost); if (!wait) return { l, head, cost, foot: 'hold to ' + verb, run };
+  const foot = CHAIN.on ? (CHAIN.wallet ? 'needs more coin' : 'no wallet') : !state.grinding ? 'grinding is off' : wait > 90 ? `in ${Math.ceil(wait / 60)} min` : `in ${wait}s`;
+  return { l, head, cost, foot, off: true, fill: CHAIN.on ? 0 : Math.min(1, state.coin / cost) };
 }
 const HOLD_MS = 550, HOLD_DELAY = 140;
 const holdK = () => CTL.hold ? Math.max(0, Math.min(1, (now() - CTL.hold.t0 - HOLD_DELAY) / HOLD_MS)) : 0;
 function runPrimary() { const a = primaryAct(); if (a && !a.off && a.run) a.run(); }
-// Keeps the button under its lot, inside the view. Called every frame.
-let actKey = '';
-function updateAct() {
-  const el = $('act'), a = primaryAct(), l = a && lot(...state.selected), p = l && iso(l.x, l.y);
-  const y0 = p && p.y + TH() + 10, floor = narrow() && document.body.classList.contains('sel') ? $('side').getBoundingClientRect().top : innerHeight;
-  if (!a || p.x < 0 || p.x > viewW() || y0 < 0 || y0 > innerHeight) { if (!el.hidden) el.hidden = true; actKey = ''; return; }
-  const k = holdK(), text = k >= 1 && a.ready ? a.ready : a.text, fill = a.off ? a.fill || 0 : k;
-  const key = text + '|' + (a.sub || '') + '|' + !!a.off + '|' + Math.round(fill * 100);
-  if (key !== actKey) { actKey = key; $('actText').textContent = text; $('actSub').textContent = a.sub || ''; $('actSub').hidden = !a.sub;
-    el.classList.toggle('off', !!a.off); $('actFill').style.width = fill * 100 + '%'; el.hidden = false; }
-  const half = el.offsetWidth / 2 + 6;
-  el.style.left = Math.max(half, Math.min(viewW() - half, p.x)) + 'px';
-  el.style.top = Math.max(8, Math.min(floor - el.offsetHeight - 8, y0)) + 'px';
+// A signboard on a post, as an estate agent plants one: a coloured header, the
+// price, and for the selected lot a line saying what holding it does. `base`
+// is where the post meets the ground. Returns the board's box on screen.
+function signBoard(base, s, head, price, foot, color, fill) {
+  const w = Math.round((foot ? 56 : 34) * s), hh = Math.round(9 * s), h = Math.round((foot ? 34 : 22) * s), post = Math.round(9 * s);
+  const x = Math.round(base.x - w / 2), y = Math.round(base.y - post - h);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, 7 * s, 2.5 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#6b4a2e'; ctx.fillRect(Math.round(base.x - s), y + h, Math.max(2, Math.round(2 * s)), post);
+  ctx.fillStyle = '#fbf7ee'; roundRect(x, y, w, h, 2 * s); ctx.fill();
+  if (fill > 0) { ctx.save(); roundRect(x, y, w, h, 2 * s); ctx.clip(); ctx.fillStyle = '#f2b45a'; ctx.fillRect(x, y + h * (1 - fill), w, h * fill); ctx.restore(); }
+  ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, hh, [2 * s, 2 * s, 0, 0]); ctx.fill();
+  ctx.strokeStyle = 'rgba(27,31,42,.55)'; ctx.lineWidth = 1; roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 2 * s); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (s >= 0.95) { ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(6.5 * s)}px system-ui, sans-serif`; ctx.fillText(head, base.x, y + hh / 2 + 0.5); }
+  ctx.fillStyle = '#1b1f2a'; ctx.font = `800 ${Math.round((foot ? 11 : 10) * s)}px system-ui, sans-serif`;
+  ctx.fillText(price, base.x, y + hh + (foot ? 8 : 6.5) * s);
+  if (foot) { ctx.font = `700 ${Math.round(7.5 * s)}px system-ui, sans-serif`; ctx.fillStyle = '#4a4f5e'; ctx.fillText(foot, base.x, y + h - 6 * s); }
+  return { x, y, w, h: h + post };
+}
+const signBase = l => { const p = iso(l.x, l.y); return { x: p.x, y: p.y + TH() * 0.5 }; };
+// Every empty lot carries a FOR SALE sign, drawn in depth order with the city.
+function drawSaleSign(l) {
+  if (state.selected && state.selected[0] === l.x && state.selected[1] === l.y) return;   // the selected lot's sign is drawn on top (drawActSign)
+  const b = signBase(l); if (!onScreen(b, 40) || cam.z < 0.42) return;
+  // Small and wordless from afar, so the city stays readable; the price shows up close or under the pointer.
+  const hov = state.hover && state.hover[0] === l.x && state.hover[1] === l.y, near = hov || cam.z >= 1.3;
+  signBoard(b, near ? Math.max(1, Math.min(1.5, cam.z * 0.85)) : Math.max(0.42, Math.min(0.62, cam.z * 0.5)), 'FOR SALE', near ? String(lotPrice(l)) : '', '', '#c8402f', 0);
+}
+// The selected lot's sign, above everything so a tower in front can't hide it:
+// what holding the lot does and what it costs. It fills as the lot is held.
+function drawActSign() {
+  const a = primaryAct(); CTL.signBox = null; if (!a) return;
+  const b = signBase(a.l); if (!onScreen(b, 60)) return;
+  const k = holdK(), s = Math.max(1.25, Math.min(1.9, cam.z * 1.3));
+  CTL.signBox = signBoard(b, s, a.head, a.cost + ' coin', a.off ? a.foot : k >= 1 ? 'let go' : a.foot, a.head === 'FOR SALE' ? '#c8402f' : '#2f7d5b', a.off ? a.fill || 0 : k);
+}
+// A press on the selected lot, or on its sign, is a hold.
+function onSelected(sx, sy) {
+  const b = CTL.signBox; if (b && sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return true;
+  const t = pick(sx, sy); return !!(t && state.selected && t[0] === state.selected[0] && t[1] === state.selected[1]);
 }
 
 cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -2654,8 +2672,7 @@ cv.addEventListener('pointerdown', e => {
   if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4, trail: [] };
   // Pressing the selected lot starts a hold; it acts on release once full.
   CTL.hold = null;
-  if (CTL.ptrs.size === 1 && e.button === 0 && state.selected) { const t = pick(e.clientX, e.clientY), a = primaryAct();
-    if (t && t[0] === state.selected[0] && t[1] === state.selected[1] && a && !a.off) CTL.hold = { t0: now() }; }
+  if (CTL.ptrs.size === 1 && e.button === 0 && state.selected) { const a = primaryAct(); if (a && !a.off && onSelected(e.clientX, e.clientY)) CTL.hold = { t0: now() }; }
   else if (CTL.ptrs.size === 2) { drag = null; CTL.hold = null; startGesture(); }
 });
 function startGesture() {
@@ -2684,7 +2701,7 @@ function endPointer(e, cancel) {
   CTL.ptrs.delete(e.pointerId);
   const held = holdK() >= 1; CTL.hold = null;
   if (CTL.gest) { if (CTL.ptrs.size < 2) { CTL.gest = null; drag = null; snapZoom(viewW() / 2, innerHeight / 2); } return; }
-  if (drag && !drag.moved && !cancel && drag.btn === 0) { if (held) runPrimary(); else selectAt(e.clientX, e.clientY); }
+  if (drag && !drag.moved && !cancel && drag.btn === 0) { const b = CTL.signBox; if (held) runPrimary(); else if (!(b && e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h)) selectAt(e.clientX, e.clientY); }
   // Let go while still moving and the city glides on (not under reduced motion).
   if (drag && drag.moved && !cancel && !REDUCED && drag.trail.length > 1) {
     const a = drag.trail[0], b = drag.trail[drag.trail.length - 1], dt = (b.t - a.t) / 1000;
@@ -3015,7 +3032,7 @@ function renderPanel() {
   const mb = $('monikerBtn'), h = l && l.owner && l.owner !== 'you' && RIVAL[l.owner] && RIVAL[l.owner].handle;
   if (mb && h) mb.onclick = () => openLink(CHAIN.bridge.handleURL(h));
   const db = $('disconnectBtn'); if (db) db.onclick = chainDisconnect;
-  renderTalk(); updateAct();
+  renderTalk();
 }
 // Comments by Riposte, in their own card that renderPanel never rebuilds.
 // Riposte runs on its own chain, so comments work in both modes:
@@ -3416,7 +3433,7 @@ function frame(now) {
   if (perf.on) performance.measure('sim', 'sim-start');
   updateCamera(dt);
   draw();
-  drawTurnFade(); updateAct();
+  drawTurnFade();
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; renderHud(); renderBoard(); renderGoals();
     const k = JSON.stringify([state.sales.length, state.selSpecial === 'market' && [...state.lots.values()].map(l => l.ask + (l.pending ? 'p' : '')).join(), state.selected && lot(...state.selected) && lot(...state.selected).ask, state.selSpecial, state.plaza.holder, state.plaza.top && state.plaza.top.amt, state.plaza.viewsToday, state.blimp.brand, state.blimp.days, state.blimp.viewsToday, state.selTaxi && [state.selTaxi.id, state.selTaxi.brand, state.selTaxi.days, state.selTaxi.viewsToday], state.selected, Math.floor(state.coin), state.selected && lot(...state.selected) && [lot(...state.selected).viewsToday, lot(...state.selected).floors, !!lot(...state.selected).pending, lot(...state.selected).owner, lot(...state.selected).style], CHAIN.on && [CHAIN.error, CHAIN.synced, CHAIN.me, CHAIN.wallet === undefined ? 0 : CHAIN.wallet ? 1 : 2, CHAIN.brandKey, String(CHAIN.balance)]]);
     if (k !== panelKey && !state.artPainting && !(document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName))) { panelKey = k; renderPanel(); } }

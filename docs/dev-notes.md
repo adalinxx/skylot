@@ -12,7 +12,7 @@ climb the skyline, while rivals race you, makes a player want to play one more d
 
 Open `index.html` in a browser. No build step, no server, no chain. (To play on a chain, see **Chain mode** below.)
 
-- Tap a lot, then hold it to buy it; its label counts down until grinding has earned enough.
+- Every empty lot has a FOR SALE sign. Tap a lot, then hold it to buy it; its sign counts down until grinding has earned enough.
 - Select your building and hold it (or press Space) to raise it; the panel has the sign and style.
 - Tap a rival's building to rent their sign for your ad.
 - See **Controls** below, or press `?` in the game. `index.html?demo` starts with a built-up lot.
@@ -35,7 +35,7 @@ What the controls are built on:
 - **The lot is the control.** The loop is look, pick, buy, raise. Buy and raise used to live in the side panel, far from the lot, and only raise had a key. Now the player selects a lot and holds it (`primaryAct()`): it fills over about 0.7 s, and releasing then buys or raises. There is no button on the map.
 - **One way to do each thing.** The panel no longer has Buy, Raise or Set price buttons. It says what the hold costs; the price field sets itself on Enter or on leaving it; a marketplace row goes to its building, where it is bought like any other.
 - **Why a hold, not a second tap.** A burn can't be undone, so the act takes a deliberate gesture a stray click can't make, and sliding off cancels it. It fires on release because a wallet window may only open from a real pointer event.
-- **A label says what will happen first.** Beside the selected lot: `Hold to buy · 21 coin`, then `Release to buy`. When the coin isn't there yet it shows `in 12s` and a bar fills as the coin arrives. It hides while a write is on its way, since the lot already shows "Raising…".
+- **The world carries its own controls.** Every empty lot has a small FOR SALE sign on a post (`drawSaleSign`), wordless from afar and priced up close or under the pointer. The selected lot's sign (`drawActSign`) is larger and drawn above the city so a tower can't hide it: FOR SALE or ADD A FLOOR, the cost, and `hold to buy`, then `let go`. It fills as the lot is held. When the coin isn't there yet it shows `in 12s` and fills as the coin arrives. It goes while a write is on its way, since the lot already shows "Raising…". Nothing about buying or raising is an HTML control.
 - **The cursor says what a click does.** An arrow over open ground, a hand over anything selectable, a closed hand while dragging. It used to be a grab hand everywhere.
 - **Controls are taught by use.** A first visit shows one hint at a time (drag, then zoom, then turn) and drops each as soon as the player has done it, in place of one line listing four controls for 25 seconds.
 - **Lists lead to places.** The rank chip selects your tallest building; a skyline board row selects that owner's.
