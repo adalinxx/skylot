@@ -17,6 +17,8 @@
 - World map: one isometric grid of lots with streets; lot price by location
 - Buy land and buildings: on-chain lot ownership, paid in coin. Every building is always for sale at its owner's price, with no taxes or fees, and a bought building keeps its skyline rank. Bots and people follow the same rules, because coin is proof of work
 - Raise your building: burn coin per floor, rising cost per floor, a few exterior styles
+- Night lights: every window above the shop is one pixel the owner paints from a shared palette, so a taller building is a bigger canvas
+- Parks: the city keeps some lots as parks, never for sale; lots beside one cost more
 - Skyline leaderboard: players ranked by their tallest building; ties go to whoever reached the height first
 - Signs: one per building, a pixel-art picture with no words, drawn in the game; rent to other players. The only text ad is a banner towed by a plane, charged per letter. A view counts only when a sign is legible on another real player's screen. Cloudflare Turnstile checks each session is human, and a Cloudflare Worker dedupes and caps the reports, then signs daily totals onto the chain
 - Curios as street life: they walk the streets and react to signs, but count nothing
@@ -39,6 +41,6 @@
 ---
 **Who it's for / what they feel:** Players who like tycoon and city-builder games. They feel the pull of a better corner, the thrill of topping the skyline, and pride when their sign is the one everyone sees.
 
-**Art & audio direction:** Open to every kind of art, including 2D, pixel, 3D, illustration, audio and mixed media. The world's own look stays warm, readable and neutral isometric, with soft ambient music, so buildings, signs and player-made work stand out.
+**Art & audio direction:** Open to every kind of art, including 2D, pixel, 3D, illustration, audio and mixed media. The world's own look stays clean, readable and neutral isometric (glass, graphite and white concrete), with soft ambient music, so buildings, signs and player-made work stand out.
 
 **Reference game:** SimCity and Monopoly for buying land and choosing locations, in RollerCoaster Tycoon's isometric view. The MVP keeps land, height and signs, and drops zoning, services and interiors.

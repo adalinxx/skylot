@@ -103,5 +103,12 @@ for the new owner. Rules say nothing about bots: an account is an account.
 
 - Sign rentals, banner planes, the blimp, taxi-top ads, the plaza billboard and
   fireworks. In chain mode the page hides them; offline mode keeps them.
+- Night lights: a building's painted windows are kept in the painter's browser,
+  so no one else sees them. They need a record per building (about 8 hex
+  digits a floor).
+- Parks: the page honours a `parks` list in `rules.json`, but the rules and
+  the policy have none, so every lot on chain can still be claimed. Reserving
+  parks means dropping those lots from `lotPrices`, rebuilding the policy and
+  launching a new chain.
 - Neighbour floors in the lot price: the policy can't cheaply prove a
   neighbouring lot is empty, so on-chain prices depend on location only.

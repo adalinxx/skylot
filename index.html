@@ -90,9 +90,10 @@
   .mkt:hover { background: var(--panel-2); }
   .tab.on { background: var(--ink); color: #14171e; }
   #artEd { width: 100%; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; display: block; margin: 6px 0; }
-  #artPal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 4px; }
-  #artPal .sw { height: 20px; padding: 0; border-radius: 5px; border: 2px solid transparent; }
-  #artPal .sw.on { border-color: #fff; box-shadow: 0 0 0 1px #000 inset; }
+  #litEd { width: 62%; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; display: block; margin: 8px auto; }
+  #artPal, #litPal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 4px; }
+  #artPal .sw, #litPal .sw { height: 20px; padding: 0; border-radius: 5px; border: 2px solid transparent; }
+  #artPal .sw.on, #litPal .sw.on { border-color: #fff; box-shadow: 0 0 0 1px #000 inset; }
   #board ol { margin: 0; padding-left: 20px; }
   #board li { margin: 2px 0; }
   #board li.you { color: var(--accent); font-weight: 600; }
@@ -222,6 +223,9 @@ const CFG = {
   rivalAppetite: [1.2, 2.6], // each day a rival values buildings at a random multiple in this range of the coin burned into them
   recentSales: 8,
   daysPerSeason: 3,
+  // Lots the city keeps as parks: a block by the lake, courtyards, and a strip in the east.
+  parks: ['1,9', '2,9', '3,9', '1,10', '2,10', '3,10', '1,11', '2,11', '3,11', '6,6', '10,10', '10,2', '14,6', '6,14', '13,13', '14,13', '15,13'],
+  parkBonus: 1.2,          // a lot that looks onto a park costs this much more
 };
 
 // Under 760 px the side column becomes a bottom sheet, and the city takes the whole width.
@@ -278,7 +282,7 @@ const SIGN_COLORS = ['#f2b45a', '#6fc3a8', '#e57b6b', '#8aa8ff', '#f1ece2', '#c5
 const state = {
   coin: CFG.startCoin, grinding: true, day: 1, dayT: 0, time: 0,
   lots: new Map(), curios: [], selected: null, hover: null,
-  you: { name: 'You', brand: { text: 'Pixel Parlor', icon: '🎨', color: '#f2b45a', art: '' }, draft: null, pen: 3 },
+  you: { name: 'You', brand: { text: 'Pixel Parlor', icon: '🎨', color: '#f2b45a', art: '' }, draft: null, pen: 3, litPen: 5 },
   rivals: RIVALS.map(r => ({ ...r, coin: 40 })), rivalT: 0,
   attraction: new Map(), attrT: 0, log: [],
   fx: [], speed: 1, mouse: null, lastRank: null,
@@ -296,6 +300,11 @@ for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
   });
 }
 const lot = (x, y) => state.lots.get(key(x, y));
+// The city keeps some lots as parks. A park is never for sale and never built
+// on. Offline the list is CFG.parks; on chain it is the chain's rules ("parks").
+function setParks(list) { for (const l of state.lots.values()) l.park = false; for (const k of list || []) { const l = state.lots.get(k); if (l) l.park = true; } }
+if (!CHAIN.on) setParks(CFG.parks);
+const byPark = l => { for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const n = lot(l.x + dx, l.y + dy); if (n && n.park) return true; } return false; };
 function seed(id, x, y, floors, style) {
   const l = lot(x, y); const r = RIVAL[id];
   Object.assign(l, { owner: id, floors, df: floors, style, sign: { text: r.name, icon: r.icon, color: r.color } });
@@ -323,7 +332,7 @@ function lotPrice(l) {
   const d = Math.hypot(l.x - MID, l.y - MID) / Math.hypot(MID, MID);
   const center = 1 + CFG.centerWeight * (1 - d) ** 1.5;
   const main = facesMain(l) ? CFG.mainStreetBonus : 1;
-  return Math.round(CFG.lotBasePrice * center * main * (1 + neighborFloors(l) * CFG.neighborFloorBonus));
+  return Math.round(CFG.lotBasePrice * center * main * (byPark(l) ? CFG.parkBonus : 1) * (1 + neighborFloors(l) * CFG.neighborFloorBonus));
 }
 // Cost of the floor above `f` floors. On chain: client/skylot.mjs (doubling, top floor 30).
 const floorCostAt = f => { if (!CHAIN.lib) return Math.round(CFG.floorBaseCost * CFG.floorGrowth ** (f - 1)); try { return Number(CHAIN.lib.floorCost(f)); } catch (_) { return Infinity; } };
@@ -1304,7 +1313,7 @@ const eventOn = () => { const e = EVENTS[state.event]; if (!e) return null; cons
 const eventProgress = () => { const e = EVENTS[state.event], h = clockH(); return (h - e.from) / (e.to - e.from); };
 let MARKET = null;
 function marketLots() {
-  if (!MARKET) MARKET = [...state.lots.values()].filter(l => !l.owner && !l.floors).sort((a, b) => Math.hypot(a.x - MID, a.y - MID) - Math.hypot(b.x - MID, b.y - MID)).slice(0, 4);
+  if (!MARKET) MARKET = [...state.lots.values()].filter(l => !l.owner && !l.floors && !l.park).sort((a, b) => Math.hypot(a.x - MID, a.y - MID) - Math.hypot(b.x - MID, b.y - MID)).slice(0, 4);
   return MARKET.filter(l => !l.owner && !l.floors);
 }
 function eventSpots() {
@@ -1382,7 +1391,7 @@ function rivalsAct() {
   rivalsTrade();
   for (const r of state.rivals) {
     const mine = [...state.lots.values()].filter(l => l.owner === r.id && !l.pending);
-    const free = [...state.lots.values()].filter(l => !l.owner && !l.pending);
+    const free = [...state.lots.values()].filter(l => !l.owner && !l.pending && !l.park);
     const wantLand = mine.length < 3 + Math.floor(state.day / 2) && Math.random() < 0.45;
     if (wantLand && free.length) {
       const pick = free.map(l => ({ l, p: lotPrice(l) })).filter(o => o.p <= r.coin)
@@ -1660,13 +1669,16 @@ const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y
 // sitting on them by day now and then.
 const BENCHES = [];
 // Empty-lot trees, fixed per lot.
-const LOT_TREES = new Map();
+const LOT_TREES = new Map(), PARK_TREES = new Map();
 for (const l of state.lots.values()) {
   const n = hash(l.x, l.y, 21) < 0.6 ? (hash(l.x, l.y, 22) < 0.35 ? 2 : 1) : 0, arr = [];
   for (let i = 0; i < n; i++) arr.push({ x: l.x + (hash(l.x, l.y, 23 + i) - 0.5) * 0.45, y: l.y + (hash(l.x, l.y, 25 + i) - 0.5) * 0.45,
     s: 0.75 + hash(l.x, l.y, 27 + i) * 0.35, seed: l.x * 97 + l.y * 13 + i });
   LOT_TREES.set(l, arr);
-  if (!l.owner && hash(l.x, l.y, 31) < 0.3) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
+  const pk = []; for (let i = 0; i < 5; i++) { const a = hash(l.x, l.y, 40 + i) * 6.28, r = 0.3 + hash(l.x, l.y, 46 + i) * 0.14;
+    pk.push({ x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r, s: 0.85 + hash(l.x, l.y, 52 + i) * 0.5, seed: l.x * 131 + l.y * 17 + i }); }
+  PARK_TREES.set(l, pk);
+  if (!l.owner && (l.park || hash(l.x, l.y, 31) < 0.3)) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
 }
 
 function skyGradient(g, h) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, rgb(E.top)); gr.addColorStop(1, rgb(E.bot)); return gr; }
@@ -1751,7 +1763,29 @@ function grass(v, park) {
   const b = { spring: [104, 164, 122], summer: [96, 156, 114], autumn: [158, 150, 100], winter: [224, 230, 238] }[SEASON()];
   return SEASON() === 'winter' ? [b[0] + v * 0.3, b[1] + v * 0.3, b[2] + v * 0.2] : [b[0] + v * 0.45 + park * 8, b[1] + v * 0.45 + park * 12, b[2] + v * 0.3 + park * 8];
 }
+// A park: lawn to the kerb, a gravel path, and a pond, a flower bed or a clearing.
+const parkAt = (x, y) => { const n = lot(x, y); return !!(n && n.park); };
+const parkKind = l => DIRS.every(([dx, dy]) => parkAt(l.x + dx, l.y + dy)) || hash(l.x, l.y, 33) < 0.22 ? 'pond' : hash(l.x, l.y, 34) < 0.5 ? 'flowers' : 'lawn';
+function drawParkGround(l, p, w, h) {
+  const snow = SEASON() === 'winter', z = cam.z, kind = parkKind(l);
+  diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(grass(hash(l.x, l.y) * 8, 2.4)); ctx.fill();
+  ctx.lineCap = 'round'; ctx.strokeStyle = L(snow ? [206, 212, 222] : [228, 218, 196]); ctx.lineWidth = Math.max(1.5, 4.2 * z);
+  for (const [dx, dy] of DIRS) if (parkAt(l.x + dx, l.y + dy) || (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)))
+    line(iso(l.x + dx * (kind === 'pond' ? 0.34 : 0), l.y + dy * (kind === 'pond' ? 0.34 : 0)), iso(l.x + dx * 0.5, l.y + dy * 0.5));
+  ctx.lineCap = 'butt';
+  if (kind === 'pond') {
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.56, h * 0.56, 0, 0, 7); ctx.fillStyle = L(snow ? [206, 212, 222] : [228, 218, 196]); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.47, h * 0.47, 0, 0, 7); ctx.fillStyle = snow ? L([208, 222, 236]) : rgb(mix(lit([64, 140, 206]), E.top, 0.35)); ctx.fill();
+    ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,224,170,.35)' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
+    line({ x: p.x - w * 0.22, y: Math.round(p.y - h * 0.1) + 0.5 }, { x: p.x + w * 0.04, y: Math.round(p.y - h * 0.1) + 0.5 }); line({ x: p.x - w * 0.02, y: Math.round(p.y + h * 0.16) + 0.5 }, { x: p.x + w * 0.2, y: Math.round(p.y + h * 0.16) + 0.5 });
+  } else if (kind === 'flowers' && !snow) {
+    for (let b = 0; b < 3; b++) { const a = hash(l.x, l.y, 36 + b) * 6.28, c = { x: p.x + Math.cos(a) * w * 0.3, y: p.y + Math.sin(a) * h * 0.3 }, col = hex(ART_PAL[[3, 5, 12, 11, 4, 1][Math.floor(hash(l.x, l.y, 39 + b) * 6)]]);
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.14, h * 0.14, 0, 0, 7); ctx.fillStyle = L([70, 136, 92]); ctx.fill();
+      ctx.fillStyle = L(col, 1.02); for (let i = 0; i < 7; i++) { const q = hash(b, i, l.x * 7 + l.y) * 6.28, r = hash(b, i, 3) * 0.11; ctx.beginPath(); ctx.arc(c.x + Math.cos(q) * w * r, c.y + Math.sin(q) * h * r, Math.max(0.8, 1.1 * z), 0, 7); ctx.fill(); } }
+  }
+}
 function drawLotGround(l, p, w, h) {
+  if (l.park) return drawParkGround(l, p, w, h);
   diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L([218, 221, 226]); ctx.fill();
   diamond(p, w * 0.88, h * 0.88);
   if (!l.owner) ctx.fillStyle = L(grass(hash(l.x, l.y) * 16, 1));
@@ -1762,7 +1796,7 @@ function drawLotGround(l, p, w, h) {
 // ---- the static ground layer
 const ground = { c: null, key: '', cam: null, M: 320, W: 0, H: 0 };
 let worldSig = '', sigT = 0;
-function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0); return s; }
+function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.park ? 'k' : l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0); return s; }
 function drawRunway() {
   const R = RUNWAY, at = (u, s) => iso((R.s + s + u) / 2, (R.s + s - u) / 2);
   poly([at(R.u0, -0.9), at(R.u1, -0.9), at(R.u1, 0.9), at(R.u0, 0.9)]); ctx.fillStyle = L([96, 128, 80]); ctx.fill();
@@ -1808,6 +1842,7 @@ function renderGround() {
       ctx.globalCompositeOperation = 'lighter';
       for (const m of LAMPS) { const p = iso(m.x, m.y); glow(p.x, p.y, 40 * cam.z, `rgba(255,190,110,${0.3 * E.n})`); }
       for (const l of state.lots.values()) if (l.floors > 0) { const p = iso(l.x, l.y); glow(p.x, p.y + TH() * 0.9, 24 * cam.z, `rgba(255,200,130,${0.2 * E.n})`); }
+        else if (l.park && hash(l.x, l.y, 58) < 0.7) { const p = iso(l.x + 0.4, l.y - 0.4); glow(p.x, p.y, 34 * cam.z, `rgba(255,214,150,${0.28 * E.n})`); }
       if (E.n > 0.2 && !CHAIN.on) { // plaza screen halo: static, so it lives here instead of costing a big blend every frame
         const g = iso(MID, MID), z = cam.z, b = state.plaza.holder ? brandInfo(state.plaza.holder) : { color: '#f1ece2' };
         glow(g.x, g.y - 150 * z - 24 * z, 128 * z * 0.9, `rgba(${hex(b.color).join(',')},${0.25 * E.n})`); }
@@ -1966,8 +2001,8 @@ function box(p, w, h, H, col) {
 // ---- buildings
 const LOOK = {
   glass: { L: [96, 160, 226], R: [58, 110, 180], roof: [206, 214, 224], kind: 'band', cols: 4 },      // curtain wall
-  brick: { L: [58, 64, 78], R: [40, 45, 58], roof: [86, 92, 106], kind: 'punch', cols: 3 },           // graphite cladding
-  stone: { L: [244, 244, 242], R: [200, 204, 212], roof: [226, 228, 232], kind: 'band', cols: 3, balcony: true },   // white concrete
+  brick: { L: [58, 64, 78], R: [40, 45, 58], roof: [86, 92, 106], kind: 'punch', cols: 4 },           // graphite cladding
+  stone: { L: [244, 244, 242], R: [200, 204, 212], roof: [226, 228, 232], kind: 'band', cols: 4, balcony: true },   // white concrete
 };
 function face(a, b, H, col, k0, k1) {
   poly([a, b, up(b, H), up(a, H)]);
@@ -2035,6 +2070,69 @@ function windows(l, P0, P1, fp, K, side, f0, f1) {
     }
   }
 }
+// ---- night lights
+// Every window above the shop is one pixel of a picture its owner paints from
+// the shared palette: four windows on each of the two faces a view shows, one
+// row per floor, so a new floor is a new row. Unpainted windows stay ordinary.
+// The picture can move (LIGHT_FX). It is drawn live over the building's sprite.
+const LW = 8, LMAX = 30;
+const LIGHT_FX = { still: 'Still', rise: 'Rising', fall: 'Falling', drift: 'Drifting', pulse: 'Breathing', twinkle: 'Twinkling' };
+const HEART = ['.XX..XX.', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...'];
+// (column, row from the lowest window, rows) -> palette index
+const LIGHT_TPL = {
+  sunset: (c, r, R) => [5, 5, 4, 4, 3, 12, 11, 10][Math.min(7, Math.floor(r / R * 8))],
+  aurora: (c, r, R) => [7, 8, 6, 9, 8][((Math.floor(r * 0.7 + Math.sin(c * 0.9) * 1.6) % 5) + 5) % 5],
+  stripes: (c, r) => (c + r) % 4 < 2 ? 12 : 9,
+  rainbow: (c, r) => [3, 4, 5, 6, 8, 10, 11][r % 7],
+  heart: (c, r, R) => { const top = Math.min(R - 1, Math.floor(R / 2) + 3), row = HEART[top - r]; return row && row[c] === 'X' ? 3 : 0; },
+  checker: (c, r) => (c + r) % 2 ? 1 : 10,
+  rain: (c, r) => { const v = hash(c, r, 71); return v < 0.24 ? 9 : v < 0.36 ? 10 : v < 0.4 ? 1 : 0; },
+  equaliser: (c, r, R) => r < R * (0.25 + 0.75 * hash(c, 7, 72)) ? [6, 6, 5, 4, 3][Math.min(4, Math.floor(r / R * 5))] : 0,
+  ice: (c, r, R) => [10, 10, 9, 9, 1][Math.min(4, Math.floor(r / R * 5))],
+  ember: (c, r, R) => hash(c, r, 73) < 0.75 - 0.5 * r / R ? [3, 4, 4, 5][Math.floor(hash(c, r, 74) * 4)] : 0,
+};
+const RIVAL_LIGHTS = { atlas: ['ice', 'rise'], lumen: ['sunset', 'pulse'], neon: ['stripes', 'drift'], brick: ['ember', 'twinkle'], glass: ['aurora', 'rise'], pip: ['equaliser', 'twinkle'] };
+function lightsFrom(tpl, fx, rows) { const a = new Uint8Array(LW * LMAX); for (let r = 0; r < rows; r++) for (let c = 0; c < LW; c++) a[r * LW + c] = LIGHT_TPL[tpl](c, r, rows); return { a, fx }; }
+const lightsEncode = Lt => JSON.stringify({ fx: Lt.fx, px: Array.from(Lt.a, v => v.toString(16)).join('').replace(/0+$/, '') });
+function lightsDecode(s) { try { const o = JSON.parse(s), a = new Uint8Array(LW * LMAX); for (let i = 0; i < a.length && i < o.px.length; i++) a[i] = parseInt(o.px[i], 16) || 0; return { a, fx: LIGHT_FX[o.fx] ? o.fx : 'still' }; } catch (_) { return null; } }
+// A building's lights: yours are what you painted; offline, each rival has a look of its own.
+function lightsOf(l) {
+  if (l.floors < 2) return null;
+  if (l.owner === 'you') {
+    if (!l.lights && CHAIN.on && !l.litTried) { l.litTried = true; const s = pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y); if (s) l.lights = lightsDecode(s); }
+    return l.lights || null;
+  }
+  const rl = !CHAIN.on && RIVAL_LIGHTS[l.owner]; if (!rl || l.floors < 3 || hash(l.x, l.y, 95) > 0.6) return null;
+  const k = l.owner + l.floors; if (!l.rl || l.rl.k !== k) { l.rl = lightsFrom(rl[0], rl[1], l.floors - 1); l.rl.k = k; }
+  return l.rl;
+}
+function saveLights(l) { if (CHAIN.on && l.lights) pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y, lightsEncode(l.lights)); }
+function drawLights(l, p) {
+  const Lt = lightsOf(l); if (!Lt) return;
+  const show = l.owner === 'you' && state.litShow && now() < state.litShow, nn = show ? 1 : Math.min(1, E.n * 1.4);
+  const K = LOOK[l.style], w0 = TW() * 0.78, h0 = TH() * 0.78, fp = CFG.floorPx * cam.z, R = l.floors - 1, t = state.time + l.x * 0.7 + l.y * 0.3, hk = hazeOf(l) * 0.6;
+  const floors = Math.min(l.floors, Math.floor(l.df + 0.001)), fx = Lt.fx, st = Math.floor(t * 2.2);
+  const pulse = fx === 'pulse' ? 0.62 + 0.38 * Math.sin(t * 1.5) : 1;
+  let sr = 0, sg = 0, sb = 0, n = 0;
+  for (let f = 1; f < floors; f++) {
+    const s = tierS(l, f), w = w0 * s, h = h0 * s, A = { x: p.x - w, y: p.y }, B = { x: p.x, y: p.y + h }, C = { x: p.x + w, y: p.y };
+    let r = f - 1; if (fx === 'rise') r = (((r - st) % R) + R) % R; else if (fx === 'fall') r = (r + st) % R;
+    for (let c = 0; c < LW; c++) {
+      const i = Lt.a[r * LW + (fx === 'drift' ? (c + st) % LW : c)]; if (!i) continue;
+      const side = c >= LW / 2 ? 1 : 0, cc = c % (LW / 2), P0 = side ? B : A, P1 = side ? C : B;
+      const bx = winBox(K, false, cc, K.cols), u0 = K.kind === 'band' ? 0.04 + 0.92 * cc / K.cols + 0.014 : bx[0], u1 = K.kind === 'band' ? 0.04 + 0.92 * (cc + 1) / K.cols - 0.014 : bx[1];
+      const v0 = f * fp + fp * Math.max(bx[2], 0.1), v1 = f * fp + fp * Math.min(bx[3], 0.92), a = lerpP(P0, P1, u0), b = lerpP(P0, P1, u1);
+      const k = pulse * (fx === 'twinkle' && hash(c + f * 9, st, l.x) < 0.22 ? 0.4 : 1) * (side ? 0.8 : 1), col = hex(ART_PAL[i]);
+      const day = mix(lit(K.kind === 'band' ? [176, 218, 250] : [124, 176, 226], side ? 0.7 : 1), lit(col, side ? 0.8 : 1), 0.55);
+      const out = mix(mix(day, [col[0] * k, col[1] * k, col[2] * k], nn), E.bot, hk);
+      poly([up(a, v0), up(b, v0), up(b, v1), up(a, v1)]); ctx.fillStyle = rgb(out); ctx.fill();
+      sr += col[0] * k; sg += col[1] * k; sb += col[2] * k; n++;
+    }
+  }
+  if (n && nn > 0.15) { const H = l.floors * fp, cover = n / (R * LW);   // the facade's own colour hangs in the air around it
+    qGlow(p.x, p.y - H * 0.5, Math.max(w0 * 1.25, H * 0.42), `rgba(${sr / n | 0},${sg / n | 0},${sb / n | 0},${0.1 * nn * (0.3 + 0.7 * cover)})`);
+    qGlow(p.x, p.y + h0 * 0.9, w0 * 1.5, `rgba(${sr / n | 0},${sg / n | 0},${sb / n | 0},${0.12 * nn * cover})`); }
+}
 // Everything about a building that doesn't animate: faces, windows, terraces, roof, props.
 function buildingBody(l, p) {
   const w0 = TW() * 0.78, h0 = TH() * 0.78, fp = CFG.floorPx * cam.z, H = l.df * fp, K = LOOK[l.style], snow = SEASON() === 'winter';
@@ -2074,6 +2172,7 @@ function drawBuilding(l, beacons) {
     const W2 = Math.ceil(w0) + 3, top = Math.ceil(H + h0 + 50 * cam.z) + 3, bot = Math.ceil(h0) + 3;
     blit(sprite(l, key, W2 * 2, top + bot, W2, top, q => { HAZE = hazeOf(l); try { buildingBody(l, q); } finally { HAZE = 0; } }), p);
   }
+  drawLights(l, p);
   const T = up(p, H), z = cam.z;
   if (l.floors >= 7 && Math.sin(state.time * 3 + l.x) > 0) { // antenna or spire light
     const lx = l.floors >= 12 ? T.x : T.x - w * 0.4, ly = T.y - (l.floors >= 12 ? 46 : 24) * z;
@@ -2284,12 +2383,14 @@ function drawPerf(frameMs) {
 let staticList = [], staticSig = '';
 function staticItems() {
   let sig = '' + ROT;
-  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : !l.owner ? 't' : '-');
+  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : l.park ? 'k' : !l.owner ? 't' : '-');
   if (sig === staticSig) return staticList;
   staticSig = sig; const items = [];
   for (const l of state.lots.values()) {
     if (l.floors > 0 || l.df > 0.05) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
     else if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
+    else if (l.park) { const pond = parkKind(l) === 'pond'; for (const t of PARK_TREES.get(l)) if (!pond || Math.hypot(t.x - l.x, t.y - l.y) > 0.36) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
+      if (hash(l.x, l.y, 58) < 0.7) items.push({ d: dsum(l.x + 0.4, l.y - 0.4), k: 5, o: { x: l.x + 0.4, y: l.y - 0.4 } }); }
     else if (!l.owner) { for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t }); items.push({ d: dsum(l.x, l.y) + 0.45, k: 11, o: l }); }
   }
   for (const m of LAMPS) items.push({ d: dsum(m.x, m.y), k: 5, o: m });
@@ -2572,7 +2673,7 @@ function drawFx() {
 function drawTooltip() {
   if (!state.hover || !state.mouse || drag) return;
   const l = lot(...state.hover); if (!l) return;
-  const text = !l.owner ? `Empty lot · ${lotPrice(l)} coin${facesMain(l) ? ' · main street' : ''}`
+  const text = l.park ? 'Park · kept by the city' : !l.owner ? `Empty lot · ${lotPrice(l)} coin${facesMain(l) ? ' · main street' : ''}${byPark(l) ? ' · by a park' : ''}`
     : `${l.owner === 'you' ? 'You' : RIVAL[l.owner].name} · ${l.floors} floor${l.floors === 1 ? '' : 's'}${l.ask ? ' · for sale at ' + l.ask : ''}`;
   ctx.font = '500 12px ui-sans-serif, system-ui, sans-serif'; const w = ctx.measureText(text).width + 20;
   const x = state.mouse.x + 14, y = state.mouse.y + 16;
@@ -2665,7 +2766,7 @@ function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = n
 // add a floor. Null when there is nothing to do (a rival's bare lot, the top
 // floor, a write in flight). The world shows it as a sign on the lot (drawActSign).
 function primaryAct() {
-  const l = state.selected && lot(...state.selected); if (!l || l.pending) return null;
+  const l = state.selected && lot(...state.selected); if (!l || l.pending || l.park) return null;
   let head, verb, cost, run;
   if (!l.owner) { head = 'FOR SALE'; verb = 'buy'; cost = lotPrice(l); run = () => buy(l); }
   else if (l.owner === 'you') {
@@ -2721,7 +2822,9 @@ function drawSaleSign(l) {
   const b = signBase(l); if (!onScreen(b, 40) || cam.z < 0.42) return;
   // Small and wordless from afar, so the city stays readable; the price shows up close or under the pointer.
   const hov = state.hover && state.hover[0] === l.x && state.hover[1] === l.y, near = hov || cam.z >= 1.3;
+  ctx.globalAlpha = hov ? 1 : 1 - 0.6 * E.n;   // after dark the signs stand back and the lit city leads
   signBoard(b, near ? Math.max(1, Math.min(1.5, cam.z * 0.85)) : Math.max(0.42, Math.min(0.62, cam.z * 0.5)), 'FOR SALE', near ? String(lotPrice(l)) : '', '', SIGN.sale, 0);
+  ctx.globalAlpha = 1;
 }
 // The selected lot's sign, above everything so a tower in front can't hide it:
 // what holding the lot does and what it costs. It fills as the lot is held.
@@ -2938,7 +3041,7 @@ document.getElementById('grindToggle').onchange = e => {
 
 // ---------------------------------------------------------------- ACTIONS
 function buy(l) {
-  const p = lotPrice(l); if (l.owner || l.pending) return;
+  const p = lotPrice(l); if (l.owner || l.pending || l.park) return;
   if (CHAIN.on) { chainAct('claim', l, { price: String(Math.round(p * CFG.askDefault)), style: l.style }, 'Buying', p); return; }
   if (state.coin < p) return;
   state.coin -= p; l.owner = 'you'; floatFx(l.x, l.y, `−${p} coin`, '#e57b6b', 10); SFX.coin();
@@ -2994,6 +3097,31 @@ function mountArtEditor() {
     document.querySelectorAll('#artPal .sw').forEach(x => x.classList.toggle('on', x === b)); });
   $('artTpl').onchange = e => { if (e.target.value) { a.set(ART_TEMPLATES[e.target.value]()); paint(); } };
   $('artClear').onclick = () => { a.fill(0); paint(); };
+  paint();
+}
+// Window painter: the grid is the building's windows, lowest floor at the bottom.
+function mountLightEditor(l) {
+  const cv2 = $('litEd'), g = cv2.getContext('2d'), S = 24, R = l.floors - 1;
+  const Lt = () => l.lights || (l.lights = { a: new Uint8Array(LW * LMAX), fx: $('litFx').value });
+  const changed = () => { state.litShow = now() + 6000; saveLights(l); paint(); };
+  const paint = () => {
+    const a = l.lights ? l.lights.a : null;
+    g.fillStyle = '#0c0e16'; g.fillRect(0, 0, cv2.width, cv2.height);
+    for (let r = 0; r < R; r++) for (let c = 0; c < LW; c++) { const i = a ? a[r * LW + c] : 0;
+      g.fillStyle = i ? ART_PAL[i] : '#1b2030'; g.fillRect(c * S + 2, (R - 1 - r) * S + 3, S - 4, S - 6); }
+    g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(LW / 2 * S - 0.5, 0, 1, cv2.height);
+  };
+  const at = e => { const r = cv2.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * LW), R - 1 - Math.floor((e.clientY - r.top) / r.height * R)]; };
+  let down = false, erase = false;
+  const put = e => { const [c, r] = at(e); if (c < 0 || r < 0 || c >= LW || r >= R) return; Lt().a[r * LW + c] = erase ? 0 : state.you.litPen; changed(); };
+  cv2.oncontextmenu = e => e.preventDefault();
+  cv2.onpointerdown = e => { down = true; erase = e.button === 2; state.artPainting = true; cv2.setPointerCapture(e.pointerId); put(e); };
+  cv2.onpointermove = e => { if (down) put(e); };
+  cv2.onpointerup = cv2.onpointercancel = () => { down = false; state.artPainting = false; };
+  document.querySelectorAll('#litPal .sw').forEach(b => b.onclick = () => { state.you.litPen = +b.dataset.i;
+    document.querySelectorAll('#litPal .sw').forEach(x => x.classList.toggle('on', x === b)); });
+  $('litTpl').onchange = e => { if (e.target.value) { l.lights = lightsFrom(e.target.value, $('litFx').value, R); e.target.value = ''; changed(); } };
+  $('litFx').onchange = e => { if (l.lights) { l.lights.fx = e.target.value; changed(); } };
   paint();
 }
 const $ = id => document.getElementById(id);
@@ -3086,7 +3214,8 @@ function renderPanelView() {
   }
   if (!state.selected) { el.innerHTML = `<h2>Skylot</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price, then hold it to buy it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
   if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">Curios walk here. Busy streets are near tall buildings and main streets.</div>`; return; }
-  const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
+  if (l.park) { el.innerHTML = `<h2>Park</h2><span class="tag">(${l.x},${l.y})</span><div class="muted" style="margin-top:6px">The city keeps this lot as a park. It is not for sale and nothing can be built on it. Lots that look onto a park cost ${Math.round((CFG.parkBonus - 1) * 100)}% more.</div>`; return; }
+  const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}${byPark(l) ? '<span class="tag">By a park</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
   if (!l.owner) {
     const p = lotPrice(l), wait = secsToAfford(p);
     el.innerHTML = `<h2>Empty lot</h2>${tags}
@@ -3117,6 +3246,12 @@ function renderPanelView() {
       ${l.lastSale ? `<div class="row"><span>Last sale</span><span>${l.lastSale.price} · day ${l.lastSale.day}</span></div>` : ''}
       <input type="number" id="askIn" min="1" step="1" value="${l.ask}" ${l.pending ? 'disabled' : ''} aria-label="Your price" style="width:100%;margin:6px 0">
       <div class="muted">Type a price and press Enter. Anyone can buy it at this price, at any time, and you get the whole price. A low price invites a buyout; a high one keeps it, at no cost.${!CHAIN.on && l.ask < investment(l) * CFG.rivalAppetite[1] * (facesMain(l) ? 1.25 : 1) ? ' <b style="color:var(--accent)">At this price a rival may buy it.</b>' : ''}</div>` : ''}
+      <h3>Night lights</h3>
+      ${l.floors < 2 ? '<div class="muted">Add a floor to get your first row of windows to paint.</div>' : `<div class="muted">Every window above the shop is one pixel, lit after dark. The line down the middle is the corner of your building. A new floor adds a row. Free to change.${CHAIN.on ? ' Lights aren’t on chain yet, so only you see them, on this device.' : ''}</div>
+      <canvas id="litEd" width="${LW * 24}" height="${(l.floors - 1) * 24}"></canvas>
+      <div id="litPal">${ART_PAL.map((c, i) => `<button class="sw ${i === state.you.litPen ? 'on' : ''}" data-i="${i}" title="${i ? c : 'ordinary window'}" style="background:${c || 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px'}"></button>`).join('')}</div>
+      <div class="grid2"><select id="litTpl"><option value="">Start from…</option>${Object.keys(LIGHT_TPL).map(k => `<option>${k}</option>`).join('')}</select>
+      <select id="litFx" title="How the picture moves">${Object.entries(LIGHT_FX).map(([k, v]) => `<option value="${k}" ${l.lights && l.lights.fx === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`}
       <h3>Your sign</h3>
       <div class="muted">Signs are pictures only, no words. Upload a picture or paint one${CHAIN.on ? '. Your sign is your brand on chain: it shows on all your buildings' : ''}.</div>
       <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp" title="PNG, JPEG or WebP; scaled down to 96 px">
@@ -3133,6 +3268,7 @@ function renderPanelView() {
       <h3>Rooftop decor</h3>
       <select id="decorSel">${DECOR.map((d, i) => `<option value="${d.id}" ${i >= decorUnlocked() ? 'disabled' : ''} ${(l.decor || 'none') === d.id ? 'selected' : ''}>${d.name}${i >= decorUnlocked() ? ` · ${i * 3} goals` : ''}</option>`).join('')}</select>
       <div class="muted">Cosmetic. One more unlocks for every 3 goals you complete.</div>`;
+    if ($('litEd')) mountLightEditor(l);
     // The price field is its own control: Enter, or leaving the field, sets it.
     if ($('askIn')) { $('askIn').onchange = e => setAsk(l, e.target.value); $('askIn').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; }
     $('signBtn').onclick = () => { if (saveSign(l, $('signText').value.trim(), b.icon, $('signColor').value, artEncode(state.you.draft), signImage(), $('linkIn').value.trim())) { state.you.draftImage = undefined; state.you.draftLink = undefined; } };
@@ -3521,7 +3657,7 @@ async function chainBoot() {
       : `Couldn't load the chain client: ${B && B.error ? B.error.message || B.error : 'this browser has no module scripts'}.`;
     renderPanel(); return;
   }
-  CHAIN.lib = B.lib; CHAIN.bridge = B;
+  CHAIN.lib = B.lib; CHAIN.bridge = B; setParks(B.lib.RULES && B.lib.RULES.parks);
   CHAIN.wallet = await B.wallet();   // waits briefly for lattice#initialized
   const loop = async () => { await chainSync(); setTimeout(loop, CHAIN_POLL_MS); };
   loop();

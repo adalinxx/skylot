@@ -49,6 +49,8 @@ There is no button to buy or raise: the controls are part of the city. Every emp
 
 - **Land and height:** lots are priced by location. Each floor costs more coin to burn than the last, and the skyline board ranks everyone's tallest building.
 - **Signs are art:** you paint your sign in a pixel editor, with no words. The only text ad is a banner towed by a plane, at 3 coin a letter. Other sky ads include taxi-top ads, the blimp, the plaza billboard and fireworks.
+- **Windows are a canvas:** every window above the shop is one pixel you paint from the shared palette, lit after dark. The picture is four windows on each of the two faces a view shows and one row per floor, so each floor you buy adds a row. It can rise, fall, drift, breathe or twinkle. Painting is free.
+- **Parks:** the city keeps 17 of its 144 lots as parks: a block by the lake, courtyards, and a strip in the east. A park is never for sale and never built on, and a lot that looks onto one costs 20% more.
 - **Marketplace:** every building is always for sale at its owner's price, with no taxes or fees. A bought building keeps its skyline rank, and bots and people play by the same rules.
 - **A living city:**
   - Walkers on the sidewalks.
