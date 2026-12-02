@@ -451,7 +451,7 @@ const VK = {
   bike: { len: 0.08, w: 0.03, vmax: 0.75, lane: 0.31 },
   police: { len: 0.22, w: 0.11, vmax: 2.3, lane: 0.2 },
 };
-const CAR_COLS = [[200, 64, 60], [60, 96, 160], [230, 230, 226], [52, 56, 64], [120, 160, 120], [180, 180, 186], [210, 140, 60], [90, 70, 120]];
+const CAR_COLS = [[236, 238, 242], [236, 238, 242], [34, 38, 48], [34, 38, 48], [176, 182, 192], [214, 66, 58], [48, 104, 214], [44, 196, 160]];
 // The highway runs off the map east along the main street and north up the other one.
 const HWY_LEN = 8;
 const isHighway = (x, y) => (y === MID && x >= N && x < N + HWY_LEN) || (x === MID && y < 0 && y >= -HWY_LEN);
@@ -1967,7 +1967,7 @@ function box(p, w, h, H, col) {
 const LOOK = {
   glass: { L: [96, 160, 226], R: [58, 110, 180], roof: [206, 214, 224], kind: 'band', cols: 4 },      // curtain wall
   brick: { L: [58, 64, 78], R: [40, 45, 58], roof: [86, 92, 106], kind: 'punch', cols: 3 },           // graphite cladding
-  stone: { L: [242, 242, 240], R: [198, 202, 210], roof: [226, 228, 232], kind: 'punch', cols: 2 },   // white concrete
+  stone: { L: [244, 244, 242], R: [200, 204, 212], roof: [226, 228, 232], kind: 'band', cols: 3, balcony: true },   // white concrete
 };
 function face(a, b, H, col, k0, k1) {
   poly([a, b, up(b, H), up(a, H)]);
@@ -1989,16 +1989,25 @@ const shopOpen = l => { let H = (clockH() + hash(l.x, l.y, 78) * 1.2) % 24; if (
 const winLit = (l, f, c, side, occ) => hash(l.x * 17 + f, l.y * 29 + c, side + 3) < occ;
 // Part of the building sprite key: changes only when a light or shutter would.
 const bldLights = l => (E.n > 0.04 ? occupancy(l) : '-') + (shopOpen(l) ? 'o' : 'c');
-function windows(l, P0, P1, fp, K, side) {
-  const floors = Math.floor(l.df + 0.001), n = E.n, nn = Math.min(1, n * 1.4);
+// Massing: a low building is one block. From 5 floors a tower steps back from a
+// two-floor podium with a planted terrace; from 10 the top two floors step back again.
+const tierS = (l, f) => l.floors >= 10 && f >= l.floors - 2 ? 0.62 : l.floors >= 5 && f >= 2 ? 0.8 : 1;
+const topS = l => l.floors ? tierS(l, l.floors - 1) : 1;
+// Where a window sits: [u0, u1] along its face, [v0, v1] up its floor.
+function winBox(K, store, c, cols) {
+  if (store) return [0.05, 0.95, 0.1, 0.7];
+  if (K.kind === 'band') return [0.04, 0.96, K.balcony ? 0.24 : 0.14, 0.92];
+  return [(c + 0.28) / cols, (c + 0.72) / cols, 0, 1];   // graphite: glazing in unbroken vertical strips
+}
+function windows(l, P0, P1, fp, K, side, f0, f1) {
+  const floors = Math.min(f1, Math.floor(l.df + 0.001)), n = E.n, nn = Math.min(1, n * 1.4), z = cam.z;
   const dayC = lit(K.kind === 'band' ? [176, 218, 250] : [124, 176, 226], side ? 0.7 : 1), dark = [26, 32, 54], warm = [255, 210, 138];
   const brand = signOf(l) ? hex(signOf(l).color) : [160, 160, 160], occ = occupancy(l), open = shopOpen(l);
-  for (let f = 0; f < floors; f++) {
-    const y0 = f * fp, store = f === 0;
-    const v0 = y0 + fp * (store ? 0.1 : K.kind === 'band' ? 0.14 : 0.2), v1 = y0 + fp * (store ? 0.7 : K.kind === 'band' ? 0.92 : 0.86);
-    const cols = K.kind === 'band' || store ? 1 : K.cols;
+  for (let f = f0; f < floors; f++) {
+    const y0 = f * fp, store = f === 0, cols = K.kind === 'band' || store ? 1 : K.cols;
+    let v0 = 0, v1 = 0;
     for (let c = 0; c < cols; c++) {
-      const u0 = cols === 1 ? 0.05 : (c + 0.14) / cols, u1 = cols === 1 ? 0.95 : (c + 0.86) / cols;
+      const [u0, u1, b0, b1] = winBox(K, store, c, cols); v0 = y0 + fp * b0; v1 = y0 + fp * b1;
       const a = lerpP(P0, P1, u0), b = lerpP(P0, P1, u1);
       poly([up(a, v0), up(b, v0), up(b, v1), up(a, v1)]);
       if (store && !open) { // roller shutter
@@ -2009,9 +2018,15 @@ function windows(l, P0, P1, fp, K, side) {
       const on = store || winLit(l, f, c, side, occ);
       ctx.fillStyle = hz(mix(dayC, on ? warm : dark, nn)); ctx.fill();
     }
-    if (K.kind === 'band' && !store && cam.z > 0.6) { // mullions
+    if (K.kind === 'band' && !store && z > 0.6) { // mullions
       ctx.strokeStyle = L(side ? K.R : K.L, 0.8); ctx.lineWidth = 1;
-      for (let c = 1; c < K.cols; c++) { const m = lerpP(P0, P1, 0.05 + 0.9 * c / K.cols); line(up(m, v0), up(m, v1)); }
+      for (let c = 1; c < K.cols; c++) { const m = lerpP(P0, P1, 0.04 + 0.92 * c / K.cols); line(up(m, v0), up(m, v1)); }
+    }
+    if (K.balcony && !store) { // a slab that stands proud of the face, planted on every other floor
+      const d = 1.6 * z, o = q => ({ x: q.x + (side ? d : -d), y: q.y + d * 0.5 - y0 - fp * 0.12 });
+      ctx.strokeStyle = L([255, 255, 255], side ? 0.84 : 1.02); ctx.lineWidth = Math.max(1.2, 2 * z); line(o(P0), o(P1));
+      if (f % 2 && z > 0.7) { ctx.fillStyle = L(SEASON() === 'winter' ? [236, 240, 246] : [84, 158, 104], side ? 0.85 : 1);
+        for (const u of [0.2, 0.5, 0.8]) { const q = o(lerpP(P0, P1, u)); ctx.beginPath(); ctx.arc(q.x, q.y - 1.8 * z, 1.9 * z, 0, 7); ctx.fill(); } }
     }
     if (store && open) { // awning in the brand color, rolled out while the shop is open
       const a = lerpP(P0, P1, 0.05), b = lerpP(P0, P1, 0.95), dz = fp * 0.12;
@@ -2020,30 +2035,43 @@ function windows(l, P0, P1, fp, K, side) {
     }
   }
 }
-// Everything about a building that doesn't animate: faces, windows, roof, props.
+// Everything about a building that doesn't animate: faces, windows, terraces, roof, props.
 function buildingBody(l, p) {
-  const w = TW() * 0.78, h = TH() * 0.78, fp = CFG.floorPx * cam.z, H = l.df * fp;
-  const K = LOOK[l.style], A = { x: p.x - w, y: p.y }, B = { x: p.x, y: p.y + h }, C = { x: p.x + w, y: p.y };
-  face(A, B, H, K.L, 0.8, 1.06); face(B, C, H, K.R, 0.74, 0.98);
-  if (l.style === 'glass') for (const [a, b, k] of [[A, B, 0.5], [B, C, 0.32]]) { // curtain wall reflects the sky
-    poly([a, b, up(b, H), up(a, H)]); const my = (a.y + b.y) / 2, g = ctx.createLinearGradient(0, my, 0, my - H);
-    g.addColorStop(0, hz(E.bot, 0)); g.addColorStop(1, hz(E.top, k)); ctx.fillStyle = g; ctx.fill(); }
-  windows(l, A, B, fp, K, 0); windows(l, B, C, fp, K, 1);
-  ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = 1; line(B, up(B, H));
-  if (K.kind !== 'band') { ctx.strokeStyle = L(K.L, 1.2); line(up(A, H - 1), up(B, H - 1)); ctx.strokeStyle = L(K.R, 1.15); line(up(B, H - 1), up(C, H - 1)); }
+  const w0 = TW() * 0.78, h0 = TH() * 0.78, fp = CFG.floorPx * cam.z, H = l.df * fp, K = LOOK[l.style], snow = SEASON() === 'winter';
+  const nf = Math.max(1, Math.ceil(l.df - 0.001));
+  let w = w0, h = h0;
+  for (let f = 0; f < nf;) {
+    const s = tierS(l, f); let g = f + 1; while (g < nf && tierS(l, g) === s) g++;
+    w = w0 * s; h = h0 * s;
+    const y0 = f * fp, Ht = Math.min(H, g * fp) - y0, q = up(p, y0);
+    const A = { x: q.x - w, y: q.y }, B = { x: q.x, y: q.y + h }, C = { x: q.x + w, y: q.y };
+    face(A, B, Ht, K.L, 0.8, 1.06); face(B, C, Ht, K.R, 0.74, 0.98);
+    if (l.style === 'glass') for (const [a, b, k] of [[A, B, 0.5], [B, C, 0.32]]) { // curtain wall reflects the sky
+      poly([a, b, up(b, Ht), up(a, Ht)]); const my = (a.y + b.y) / 2, gr = ctx.createLinearGradient(0, my, 0, my - Ht);
+      gr.addColorStop(0, hz(E.bot, 0)); gr.addColorStop(1, hz(E.top, k)); ctx.fillStyle = gr; ctx.fill(); }
+    windows(l, { x: p.x - w, y: p.y }, { x: p.x, y: p.y + h }, fp, K, 0, f, g); windows(l, { x: p.x, y: p.y + h }, { x: p.x + w, y: p.y }, fp, K, 1, f, g);
+    ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = 1; line(B, up(B, Ht));
+    if (g < nf) { // terrace where the next tier steps back: paving, a planted edge, a deck
+      const Tp = up(q, Ht);
+      diamond(Tp, w, h); ctx.fillStyle = L(snow ? [236, 240, 246] : K.roof, 1.1); ctx.fill();
+      diamond(Tp, w * 0.94, h * 0.94); ctx.fillStyle = L(snow ? [224, 230, 238] : [88, 162, 108]); ctx.fill();
+      diamond(Tp, w * 0.85, h * 0.85); ctx.fillStyle = L(snow ? [214, 222, 232] : K.roof, 0.9); ctx.fill();
+    }
+    f = g;
+  }
   const T = up(p, H);
-  const snow = SEASON() === 'winter';
+  if (K.kind !== 'band') { ctx.strokeStyle = L(K.L, 1.5); line({ x: T.x - w, y: T.y + 1 }, { x: T.x, y: T.y + h + 1 }); ctx.strokeStyle = L(K.R, 1.4); line({ x: T.x, y: T.y + h + 1 }, { x: T.x + w, y: T.y + 1 }); }
   diamond(T, w, h); ctx.fillStyle = L(snow ? [236, 240, 246] : K.roof, 1.12); ctx.fill();
   diamond({ x: T.x, y: T.y + h * 0.05 }, w * 0.8, h * 0.8); ctx.fillStyle = L(snow ? [214, 222, 232] : K.roof, 0.82); ctx.fill();
   roofProps(l, T, w, h);
 }
 function drawBuilding(l, beacons) {
-  const p = iso(l.x, l.y), w = TW() * 0.78, h = TH() * 0.78, fp = CFG.floorPx * cam.z, H = l.df * fp;
+  const p = iso(l.x, l.y), w0 = TW() * 0.78, h0 = TH() * 0.78, ts = topS(l), w = w0 * ts, h = h0 * ts, fp = CFG.floorPx * cam.z, H = l.df * fp;
   if (!onScreen({ x: p.x, y: p.y - H / 2 }, H + 60)) return;
   if (Math.abs(l.df - l.floors) > 0.001) buildingBody(l, p);      // growing: draw live
   else {
     const sc = signOf(l), key = [l.floors, l.style, sc && sc.color, l.decor, LK, cam.z.toFixed(3), bldLights(l), HZK(l), SEASON(), windK()].join('|');
-    const W2 = Math.ceil(w) + 3, top = Math.ceil(H + h + 50 * cam.z) + 3, bot = Math.ceil(h) + 3;
+    const W2 = Math.ceil(w0) + 3, top = Math.ceil(H + h0 + 50 * cam.z) + 3, bot = Math.ceil(h0) + 3;
     blit(sprite(l, key, W2 * 2, top + bot, W2, top, q => { HAZE = hazeOf(l); try { buildingBody(l, q); } finally { HAZE = 0; } }), p);
   }
   const T = up(p, H), z = cam.z;
@@ -2086,8 +2114,8 @@ function buildingLife(l, p, T, w, h, fp) {
     const K = LOOK[l.style], side = hash(l.x, l.y, 89) < 0.5 ? 0 : 1, f = 1 + Math.floor(hash(l.x, l.y, 90) * (l.floors - 1));
     const cols = K.kind === 'band' ? 1 : K.cols, c = Math.floor(hash(l.x, l.y, 92) * cols);
     if (!winLit(l, f, c, side, occupancy(l)) && K.kind !== 'band') return;
-    const A = { x: p.x - w, y: p.y }, B = { x: p.x, y: p.y + h }, C = { x: p.x + w, y: p.y }, P0 = side ? B : A, P1 = side ? C : B;
-    const u0 = cols === 1 ? 0.07 : (c + 0.22) / cols, u1 = cols === 1 ? 0.93 : (c + 0.78) / cols, v0 = f * fp + fp * 0.28, v1 = f * fp + fp * 0.8;
+    const k = tierS(l, f) / topS(l), A = { x: p.x - w * k, y: p.y }, B = { x: p.x, y: p.y + h * k }, C = { x: p.x + w * k, y: p.y }, P0 = side ? B : A, P1 = side ? C : B;
+    const [u0, u1, b0, b1] = winBox(K, false, c, cols), v0 = f * fp + fp * Math.max(b0, 0.2), v1 = f * fp + fp * Math.min(b1, 0.9);
     const a = lerpP(P0, P1, u0), b = lerpP(P0, P1, u1);
     ctx.save(); poly([up(a, v0), up(b, v0), up(b, v1), up(a, v1)]); ctx.clip();
     const s = 0.5 + 0.6 * Math.sin(state.time * 0.35 + l.x * 3), m = lerpP(a, b, s), bh = (v1 - v0) * 0.85;
@@ -2137,17 +2165,14 @@ function roofProps(l, T, w, h) {
     ctx.beginPath(); ctx.moveTo(c.x - hx, c.y - hy); ctx.lineTo(c.x - hx, c.y + hy); ctx.moveTo(c.x + hx, c.y - hy); ctx.lineTo(c.x + hx, c.y + hy);
     ctx.moveTo(c.x - hx, c.y); ctx.lineTo(c.x + hx, c.y); ctx.stroke();
   } else if (l.floors >= 5) { // rooftop garden
-    diamond({ x: T.x, y: T.y + h * 0.05 }, w * 0.7, h * 0.7); ctx.fillStyle = L([96, 140, 78]); ctx.fill();
+    diamond({ x: T.x, y: T.y + h * 0.05 }, w * 0.7, h * 0.7); ctx.fillStyle = L([92, 164, 112]); ctx.fill();
     for (let i = 0; i < 5; i++) { const a = hash(l.x, l.y, 60 + i) * 6.28, rr = 0.4 * hash(l.x, l.y, 70 + i);
       const q = { x: T.x + Math.cos(a) * w * rr, y: T.y + Math.sin(a) * h * rr };
-      ctx.beginPath(); ctx.arc(q.x, q.y - 2.5 * z, 3 * z, 0, 7); ctx.fillStyle = L([70 + i * 6, 128, 70], 0.9 + i * 0.05); ctx.fill(); }
-  } else if (l.floors >= 2 && r < 0.8) box({ x: T.x + w * 0.32, y: T.y + h * 0.12 }, w * 0.2, h * 0.2, 4 * z, [158, 160, 166]);
-  if (l.style === 'brick' && l.floors >= 3 && l.floors < 5) { // water tank
-    const q = { x: T.x - w * 0.3, y: T.y - h * 0.05 }, rr = 4.5 * z;
-    ctx.strokeStyle = L([70, 60, 55]); ctx.lineWidth = 1; line({ x: q.x - rr * 0.7, y: q.y }, { x: q.x - rr * 0.7, y: q.y - 4 * z }); line({ x: q.x + rr * 0.7, y: q.y }, { x: q.x + rr * 0.7, y: q.y - 4 * z });
-    ctx.fillStyle = L([132, 96, 70]); ctx.fillRect(q.x - rr, q.y - 12 * z, rr * 2, 8 * z);
-    ctx.beginPath(); ctx.ellipse(q.x, q.y - 12 * z, rr, rr * 0.45, 0, 0, 7); ctx.fillStyle = L([112, 82, 62]); ctx.fill();
-    poly([{ x: q.x - rr, y: q.y - 12 * z }, { x: q.x, y: q.y - 17 * z }, { x: q.x + rr, y: q.y - 12 * z }]); ctx.fillStyle = L([90, 70, 58]); ctx.fill();
+      ctx.beginPath(); ctx.arc(q.x, q.y - 2.5 * z, 3 * z, 0, 7); ctx.fillStyle = L([60 + i * 6, 140, 92], 0.9 + i * 0.05); ctx.fill(); }
+  } else if (l.floors >= 2 && r < 0.8) { // solar array
+    const R = (a, b) => ({ x: T.x + (a - b) * w, y: T.y + (a + b) * h - 1.5 * z });
+    for (const a0 of [-0.3, 0.02]) { poly([R(a0, -0.28), R(a0 + 0.26, -0.28), R(a0 + 0.26, 0.2), R(a0, 0.2)]); ctx.fillStyle = L([38, 64, 118]); ctx.fill();
+      ctx.strokeStyle = L([120, 160, 220], 1, 0.7); ctx.lineWidth = 1; line(R(a0 + 0.13, -0.28), R(a0 + 0.13, 0.2)); line(R(a0, -0.04), R(a0 + 0.26, -0.04)); }
   }
   if (l.floors >= 7 && l.floors < 12) { ctx.strokeStyle = L([200, 204, 212]); ctx.lineWidth = Math.max(1, 1.2 * z); line({ x: T.x - w * 0.4, y: T.y }, up({ x: T.x - w * 0.4, y: T.y }, 24 * z)); }
 }
@@ -2366,20 +2391,20 @@ function prismFoot(pts, base, H, col) {
 function taxiBody(c, o) {
   const z = cam.z, ax = c.dx, ay = c.dy, px = -ay, py = ax, K = VK[c.kind];
   const foot = (l, w, off = 0) => [[l + off, w], [l + off, -w], [-l + off, -w], [-l + off, w]].map(([a, b]) => step(o, ax * a + px * b, ay * a + py * b));
-  const glass = [70, 86, 110];
+  const glass = [30, 38, 54];
   switch (c.kind) {
     case 'taxi': {
-      prismFoot(foot(0.22, 0.11), 0, 4 * z, [240, 192, 58]); prismFoot(foot(0.11, 0.09), 4 * z, 2.6 * z, glass);
+      prismFoot(foot(0.22, 0.11), 0, 3.2 * z, [255, 200, 64]); prismFoot(foot(0.15, 0.095, -0.01), 3.2 * z, 2.4 * z, glass); prismFoot(foot(0.13, 0.09, -0.01), 5.6 * z, 0.5 * z, [255, 200, 64]);
       const ad = c.brand && c.brand !== 'pending' ? hex(brandInfo(c.brand).color) : [235, 235, 228];
-      prismFoot(foot(0.07, 0.025), 6.6 * z, 3.4 * z, ad); break;                       // rooftop ad board
+      prismFoot(foot(0.07, 0.025), 6.1 * z, 3.4 * z, ad); break;                       // rooftop ad board
     }
-    case 'car': prismFoot(foot(K.len, K.w), 0, 3.6 * z, c.col); prismFoot(foot(0.12, 0.092, -0.02), 3.6 * z, 2.3 * z, glass); prismFoot(foot(0.1, 0.088, -0.02), 5.9 * z, 0.6 * z, c.col); break;
+    case 'car': prismFoot(foot(K.len, K.w), 0, 3 * z, c.col); prismFoot(foot(K.len * 0.68, K.w * 0.9, -0.015), 3 * z, 2.2 * z, glass); prismFoot(foot(K.len * 0.56, K.w * 0.86, -0.015), 5.2 * z, 0.5 * z, c.col); break;
     case 'police': prismFoot(foot(K.len, K.w), 0, 3.6 * z, [236, 238, 242]); prismFoot(foot(K.len * 0.98, K.w * 1.01, 0), 1.2 * z, 1.1 * z, [40, 60, 130]);
       prismFoot(foot(0.12, 0.092, -0.02), 3.6 * z, 2.3 * z, glass); prismFoot(foot(0.03, 0.08), 5.9 * z, 1 * z, [60, 60, 70]); break;
-    case 'bus': prismFoot(foot(K.len, K.w), 0, 4 * z, [64, 140, 196]); prismFoot(foot(K.len, K.w), 4 * z, 3.2 * z, [150, 196, 220]);
-      prismFoot(foot(K.len, K.w), 7.2 * z, 1.2 * z, [64, 140, 196]); break;
+    case 'bus': prismFoot(foot(K.len, K.w), 0, 3.2 * z, [244, 246, 248]); prismFoot(foot(K.len * 0.98, K.w), 3.2 * z, 4 * z, glass);
+      prismFoot(foot(K.len, K.w), 7.2 * z, 1.2 * z, [44, 196, 160]); break;
     case 'van': prismFoot(foot(0.2, K.w, -0.07), 0, 8 * z, [238, 236, 230]); prismFoot(foot(0.07, K.w, 0.2), 0, 4 * z, [238, 236, 230]);
-      prismFoot(foot(0.03, K.w * 0.9, 0.16), 4 * z, 3 * z, glass); prismFoot(foot(0.2, K.w * 1.01, -0.07), 3 * z, 1.6 * z, [222, 120, 70]); break;
+      prismFoot(foot(0.03, K.w * 0.9, 0.16), 4 * z, 3 * z, glass); prismFoot(foot(0.2, K.w * 1.01, -0.07), 3 * z, 1.2 * z, [44, 196, 160]); break;
     case 'bike': {
       ctx.strokeStyle = L([40, 42, 50]); ctx.lineWidth = Math.max(1, 0.9 * z);
       const a = step(o, ax * 0.08, ay * 0.08), b = step(o, -ax * 0.08, -ay * 0.08);
@@ -2714,7 +2739,7 @@ function drawRanks() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `650 ${Math.round(9 * s)}px ui-sans-serif, system-ui, sans-serif`;
   state.ranks.forEach(([id, l], i) => {
     if (i >= 10 && id !== 'you') return;
-    const p = iso(l.x, l.y), x = Math.round(p.x + TW() * 0.62), y = Math.round(p.y - l.df * CFG.floorPx * cam.z + r * 0.4); if (!onScreen({ x, y }, 20)) return;
+    const p = iso(l.x, l.y), x = Math.round(p.x + TW() * 0.62 * topS(l)), y = Math.round(p.y - l.df * CFG.floorPx * cam.z + r * 0.4); if (!onScreen({ x, y }, 20)) return;
     const metal = ['#ffcf5c', '#dfe5ee', '#e59b63'][i];
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = metal || 'rgba(15,17,23,.86)'; ctx.fill();
     ctx.lineWidth = id === 'you' ? 2 : 1; ctx.strokeStyle = id === 'you' ? '#fff' : metal ? 'rgba(16,18,24,.35)' : 'rgba(255,255,255,.22)'; ctx.stroke();
@@ -2736,7 +2761,7 @@ function drawBoards() {
   if (onScreen(hp, 80)) { CTL.hangar = { x: hp.x, y: hp.y - 8 * z, r: 20 * z };
     CTL.flyBox = signBoard(fb, s, 'BANNERS', CFG.bannerPerChar + ' a letter', state.weather === 'storm' ? 'grounded today' : 'fly your words', SIGN.fly, 0); }
   const l = tallestOf('you'); if (!l) return;
-  const p = iso(l.x, l.y), x = Math.round(p.x - TW() * 0.62), y = Math.round(p.y - l.df * CFG.floorPx * z), r = 11 * s; if (!onScreen({ x, y }, 30)) return;
+  const p = iso(l.x, l.y), x = Math.round(p.x - TW() * 0.62 * topS(l)), y = Math.round(p.y - l.df * CFG.floorPx * z), r = 11 * s; if (!onScreen({ x, y }, 30)) return;
   const can = state.coin >= CFG.fireworksCost, k = holdK('fw'), box = { x: x - r * 1.4, y: y - r * 2.2, w: r * 2.8, h: r * 3 }, hov = m && inRect(box, m.x, m.y);
   CTL.fwBox = box;
   ctx.globalAlpha = can ? 1 : 0.55;
