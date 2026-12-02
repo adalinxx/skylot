@@ -23,13 +23,15 @@
   #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
   #game.can { cursor: pointer; }
   #game.dragging { cursor: grabbing; }
-  /* The selected lot's own button: what a click here does, and what it costs. */
-  #act { position: absolute; z-index: 5; transform: translateX(-50%); min-height: 44px; padding: 7px 16px; border-radius: 22px; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; line-height: 1.15; white-space: nowrap; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  /* The selected lot's label: what holding the lot does, and what it costs. Not a control: the lot is. */
+  #act { position: absolute; z-index: 5; transform: translateX(-50%); padding: 6px 14px 8px; border-radius: 10px; display: flex; flex-direction: column; align-items: center;
+    line-height: 1.2; white-space: nowrap; overflow: hidden; pointer-events: none; font-weight: 700; color: var(--accent);
+    background: rgba(20,23,32,.88); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.4); }
   #act[hidden] { display: none; }
-  #act small { font-size: 11px; font-weight: 600; opacity: .8; }
-  #act:disabled { opacity: 1; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); cursor: default; }
+  #act small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+  #act.off { color: var(--ink); }
   #act i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+  #game { -webkit-touch-callout: none; }
   #rankChip, #boardList li { cursor: pointer; }
   #moreChip, #sheetClose { display: none; }
   #game { touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -139,7 +141,7 @@
   <div class="chip opt" id="skyChip"><small>Sky ads &amp; spectacle</small><button id="flyBtn">✈ Fly your banner</button> <button id="fwBtn">🎆 Fireworks</button></div>
   <div class="chip bare" id="moreChip"><small>More</small><button class="secondary" id="moreBtn" aria-label="Goals, skyline board, log and view options">☰</button></div>
 </div>
-<button id="act" hidden><span id="actText"></span><small id="actSub"></small><i id="actFill"></i></button>
+<div id="act" role="status" hidden><span id="actText"></span><small id="actSub"></small><i id="actFill"></i></div>
 
 <div id="side">
   <button class="secondary" id="sheetClose" aria-label="Close">✕</button>
@@ -157,14 +159,14 @@
   <h2>Controls</h2>
   <div class="cols">
     <div><h3>Mouse &amp; trackpad</h3><dl>
-      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen; its button appears beside it</dd>
+      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen</dd><dt>Hold</dt><dd>On the selected lot: buy it, or raise it. Slide off to cancel</dd>
       <dt>Scroll / pinch</dt><dd>Zoom toward the pointer</dd><dt>Sideways scroll</dt><dd>Pan</dd><dt>Double-click</dt><dd>Zoom in on that spot</dd></dl></div>
     <div><h3>Keyboard</h3><dl>
       <dt>W A S D / arrows</dt><dd>Pan (hold Shift to go faster)</dd><dt>+ / −</dt><dd>Zoom</dd><dt>Q / E</dt><dd>Turn the city</dd>
-      <dt>F</dt><dd>Focus the selection</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Do what the selected lot's button says: buy it, or raise it</dd>
+      <dt>F</dt><dd>Focus the selection</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Buy or raise the selected lot</dd>
       <dt>Esc</dt><dd>Deselect / close</dd><dt>?</dt><dd>This help</dd></dl></div>
     <div><h3>Touch</h3><dl>
-      <dt>One finger</dt><dd>Pan; tap to select, then tap the lot's button</dd><dt>Two fingers</dt><dd>Pinch to zoom, drag to pan</dd><dt>Twist</dt><dd>Turn the city</dd></dl></div>
+      <dt>One finger</dt><dd>Pan; tap to select, then hold the lot to buy or raise it</dd><dt>Two fingers</dt><dd>Pinch to zoom, drag to pan</dd><dt>Twist</dt><dd>Turn the city</dd></dl></div>
   </div>
   <div style="margin-top:12px;text-align:right"><button id="helpClose">Got it</button></div>
 </div></div>
@@ -2263,7 +2265,8 @@ function draw() {
   drawGroundLayer(); drawShadows(); drawCloudShadows(); drawReflections(); drawBoats();
   for (const t of [state.hover, state.selected]) if (t) {
     const p = iso(...t); diamond(p, TW() * 0.92, TH() * 0.92);
-    ctx.strokeStyle = t === state.selected ? `rgba(242,180,90,${0.7 + 0.3 * Math.sin(state.time * 5)})` : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
+    if (t === state.selected && holdK() > 0) { ctx.fillStyle = `rgba(242,180,90,${0.15 + 0.5 * holdK()})`; ctx.fill(); }
+    ctx.strokeStyle = t === state.selected ? `rgba(242,180,90,${0.7 + 0.3 * Math.sin(state.time * 5)})` : 'rgba(255,255,255,.6)'; ctx.lineWidth = t === state.selected ? 2 + 3 * holdK() : 2; ctx.stroke();
   }
   const beacons = beaconSet(), statics = staticItems(), movers = [];
   // Movers are culled to the viewport, then sorted; statics are already sorted.
@@ -2535,11 +2538,12 @@ function drawTooltip() {
 //   fingers pinch-zoom and pan, twisting past 45 degrees turns the city.
 //   Keys: WASD/arrows pan (Shift = fast), +/- or PageUp/PageDown zoom, Q/E turn,
 //   H/Home recentre, F focus selection, Esc deselect, ? controls.
-// The game's own verbs sit on the lot: selecting one puts its button beside it
-// (buy, raise), and Space or Enter presses it (R still raises).
+// The game's own verbs are done to the lot itself: select it, then hold it to
+// buy or raise (a label beside it says which, and the cost). Releasing after the
+// hold fills acts; sliding off cancels. Space or Enter does the same (R still raises).
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Z_MIN = Math.pow(2, -12 / ZOOM_RUNGS), Z_MAX = Math.pow(2, 9 / ZOOM_RUNGS);
-const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
+const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, hold: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
   did: { pan: false, zoom: false, turn: false } };   // what the player has already done, so the hint teaches only the rest
 let drag = null;
 const viewW = () => innerWidth - sideW();
@@ -2612,19 +2616,21 @@ function primaryAct() {
   const l = state.selected && lot(...state.selected); if (!l) return null;
   if (l.pending) return null;   // the lot already shows "Raising…" while a write is on its way
   let verb, cost, run;
-  if (!l.owner) { verb = 'Buy lot'; cost = lotPrice(l); run = () => buy(l); }
+  if (!l.owner) { verb = 'buy'; cost = lotPrice(l); run = () => buy(l); }
   else if (l.owner === 'you') {
     if (!l.floors) return null;
     cost = floorCost(l); if (!isFinite(cost)) return { text: 'Top floor reached', off: true };
-    verb = `Raise to ${l.floors + 1} floors`; run = () => raise(l);
-  } else if (l.floors && l.ask) { verb = 'Buy building'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
+    verb = `raise to ${l.floors + 1} floors`; run = () => raise(l);
+  } else if (l.floors && l.ask) { verb = 'buy'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
   else return null;
-  const text = `${verb} · ${cost} coin`;
-  if (CHAIN.on && CHAIN.wallet && !CHAIN.me) return { text: 'Connect to play', sub: text, run: chainConnect };
-  const wait = secsToAfford(cost); if (!wait) return { text, run };
+  const text = `${verb} · ${cost} coin`, cap = t => t[0].toUpperCase() + t.slice(1);
+  if (CHAIN.on && CHAIN.wallet && !CHAIN.me) return { text: 'Hold to connect', sub: cap(text), run: chainConnect };
+  const wait = secsToAfford(cost); if (!wait) return { text: 'Hold to ' + text, ready: 'Release to ' + text, run };
   const sub = CHAIN.on ? (CHAIN.wallet ? 'needs more coin' : 'Selfhold couldn’t load') : !state.grinding ? 'grinding is off' : wait > 90 ? `in about ${Math.ceil(wait / 60)} min` : `in ${wait}s`;
-  return { text, sub, off: true, fill: CHAIN.on ? 0 : Math.min(1, state.coin / cost) };
+  return { text: cap(text), sub, off: true, fill: CHAIN.on ? 0 : Math.min(1, state.coin / cost) };
 }
+const HOLD_MS = 550, HOLD_DELAY = 140;
+const holdK = () => CTL.hold ? Math.max(0, Math.min(1, (now() - CTL.hold.t0 - HOLD_DELAY) / HOLD_MS)) : 0;
 function runPrimary() { const a = primaryAct(); if (a && !a.off && a.run) a.run(); }
 // Keeps the button under its lot, inside the view. Called every frame.
 let actKey = '';
@@ -2632,20 +2638,25 @@ function updateAct() {
   const el = $('act'), a = primaryAct(), l = a && lot(...state.selected), p = l && iso(l.x, l.y);
   const y0 = p && p.y + TH() + 10, floor = narrow() && document.body.classList.contains('sel') ? $('side').getBoundingClientRect().top : innerHeight;
   if (!a || p.x < 0 || p.x > viewW() || y0 < 0 || y0 > innerHeight) { if (!el.hidden) el.hidden = true; actKey = ''; return; }
-  const key = a.text + '|' + (a.sub || '') + '|' + !!a.off + '|' + Math.round((a.fill || 0) * 100);
-  if (key !== actKey) { actKey = key; $('actText').textContent = a.text; $('actSub').textContent = a.sub || ''; $('actSub').hidden = !a.sub;
-    el.disabled = !!a.off; $('actFill').style.width = (a.fill || 0) * 100 + '%'; el.hidden = false; }
+  const k = holdK(), text = k >= 1 && a.ready ? a.ready : a.text, fill = a.off ? a.fill || 0 : k;
+  const key = text + '|' + (a.sub || '') + '|' + !!a.off + '|' + Math.round(fill * 100);
+  if (key !== actKey) { actKey = key; $('actText').textContent = text; $('actSub').textContent = a.sub || ''; $('actSub').hidden = !a.sub;
+    el.classList.toggle('off', !!a.off); $('actFill').style.width = fill * 100 + '%'; el.hidden = false; }
   const half = el.offsetWidth / 2 + 6;
   el.style.left = Math.max(half, Math.min(viewW() - half, p.x)) + 'px';
   el.style.top = Math.max(8, Math.min(floor - el.offsetHeight - 8, y0)) + 'px';
 }
-document.getElementById('act').onclick = runPrimary;
+
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ }
   CTL.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); CTL.panT = null; CTL.glide = null;
   if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4, trail: [] };
-  else if (CTL.ptrs.size === 2) { drag = null; startGesture(); }
+  // Pressing the selected lot starts a hold; it acts on release once full.
+  CTL.hold = null;
+  if (CTL.ptrs.size === 1 && e.button === 0 && state.selected) { const t = pick(e.clientX, e.clientY), a = primaryAct();
+    if (t && t[0] === state.selected[0] && t[1] === state.selected[1] && a && !a.off) CTL.hold = { t0: now() }; }
+  else if (CTL.ptrs.size === 2) { drag = null; CTL.hold = null; startGesture(); }
 });
 function startGesture() {
   const [a, b] = [...CTL.ptrs.values()];
@@ -2664,15 +2675,16 @@ cv.addEventListener('pointermove', e => {
   }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (!drag.moved && Math.hypot(dx, dy) > drag.slop) { drag.moved = true; cv.classList.add('dragging'); }
+  if (!drag.moved && Math.hypot(dx, dy) > drag.slop) { drag.moved = true; CTL.hold = null; cv.classList.add('dragging'); }
   if (drag.moved) { cam.x = drag.cx + dx; cam.y = drag.cy + dy; CTL.did.pan = true;
     drag.trail.push({ x: e.clientX, y: e.clientY, t: now() }); if (drag.trail.length > 6) drag.trail.shift(); }
 });
 function endPointer(e, cancel) {
   if (!CTL.ptrs.has(e.pointerId)) return;
   CTL.ptrs.delete(e.pointerId);
+  const held = holdK() >= 1; CTL.hold = null;
   if (CTL.gest) { if (CTL.ptrs.size < 2) { CTL.gest = null; drag = null; snapZoom(viewW() / 2, innerHeight / 2); } return; }
-  if (drag && !drag.moved && !cancel && drag.btn === 0) selectAt(e.clientX, e.clientY);
+  if (drag && !drag.moved && !cancel && drag.btn === 0) { if (held) runPrimary(); else selectAt(e.clientX, e.clientY); }
   // Let go while still moving and the city glides on (not under reduced motion).
   if (drag && drag.moved && !cancel && !REDUCED && drag.trail.length > 1) {
     const a = drag.trail[0], b = drag.trail[drag.trail.length - 1], dt = (b.t - a.t) / 1000;
@@ -2922,7 +2934,7 @@ function renderPanelView() {
     const tb = $('taxiBtn'); if (tb) tb.onclick = () => rentTaxi(c);
     return;
   }
-  if (!state.selected) { el.innerHTML = `<h2>Skylot</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price; its button buys it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
+  if (!state.selected) { el.innerHTML = `<h2>Skylot</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price, then hold it to buy it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
   if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">Curios walk here. Busy streets are near tall buildings and main streets.</div>`; return; }
   const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
   if (!l.owner) {
@@ -2949,7 +2961,7 @@ function renderPanelView() {
     el.innerHTML = `<h2>Your building</h2>${tags}${common}
       ${l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)} for ${l.rentDays} more day(s) at ${l.rentPrice}/day.</div>` : ''}
       <div style="margin-top:10px"><button id="raiseBtn" ${wait || l.pending || !l.floors || !isFinite(c) ? 'disabled' : ''}>${!isFinite(c) ? 'Top floor reached' : l.floors ? `Raise to ${l.floors + 1} floors · ${c} coin` : 'Raise (after the purchase confirms)'}</button></div>
-      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : wait ? waitText(wait) : 'Burned coin is gone for good. Space raises.'}</div>
+      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : wait ? waitText(wait) : 'Burned coin is gone for good. Hold the building, or press Space, to raise.'}</div>
       ${l.floors ? `<h3>For sale</h3>
       <div class="row"><span>Your price</span><b>${l.ask} coin</b></div>
       <div class="row"><span>Coin burned into it</span><span>${investment(l)}</span></div>

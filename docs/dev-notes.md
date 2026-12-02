@@ -12,8 +12,8 @@ climb the skyline, while rivals race you, makes a player want to play one more d
 
 Open `index.html` in a browser. No build step, no server, no chain. (To play on a chain, see **Chain mode** below.)
 
-- Tap a lot: the button under it buys it, or counts down until grinding has earned enough.
-- Select your building to raise it (the button under it, or Space), put up a sign or change style.
+- Tap a lot, then hold it to buy it; its label counts down until grinding has earned enough.
+- Select your building and hold it (or press Space) to raise it; the panel has the sign and style.
 - Tap a rival's building to rent their sign for your ad.
 - See **Controls** below, or press `?` in the game. `index.html?demo` starts with a built-up lot.
 
@@ -27,13 +27,14 @@ Researched against city builders (Cities: Skylines, Factorio and OpenRCT2 key ma
 | Zoom | Wheel, one step per notch, toward the pointer; pinch zooms smoothly and settles on a step | `+` / `−`, PageUp / PageDown | Pinch |
 | Turn the city | ⟲ / ⟳ buttons; the compass between them turns back to north-up | Q / E | Twist past 45° |
 | Select | Click (double-click zooms in on that spot) | F focuses the selection, Esc deselects | Tap (an 8px slop separates taps from drags) |
-| Buy or raise | The button under the selected lot | Space or Enter (R still raises) | The button under the lot |
+| Buy or raise | Hold the selected lot and release; slide off to cancel | Space or Enter (R still raises) | Hold the selected lot |
 | Other | `?` button: the controls overlay. The rank chip and skyline board rows go to that building | H / Home recentres, ? opens help | ☰: goals, board, log and view options |
 
 What the controls are built on:
 
-- **The game's verbs sit on the lot.** The loop is look, pick, buy, raise. Buy and raise used to live in the side panel, far from the lot, and only raise had a key. Now a selected lot carries one button (`primaryAct()`): buy lot, raise, or buy building, with the cost. Space or Enter presses it.
-- **The button says what will happen before the click.** When the coin isn't there yet it is greyed, shows `in 12s` and fills as the coin arrives. It hides while a write is on its way, since the lot already shows "Raising…".
+- **The lot is the control.** The loop is look, pick, buy, raise. Buy and raise used to live in the side panel, far from the lot, and only raise had a key. Now the player selects a lot and holds it (`primaryAct()`): it fills over about 0.7 s, and releasing then buys or raises. There is no button on the map.
+- **Why a hold, not a second tap.** A burn can't be undone, so the act takes a deliberate gesture a stray click can't make, and sliding off cancels it. It fires on release because a wallet window may only open from a real pointer event.
+- **A label says what will happen first.** Beside the selected lot: `Hold to buy · 21 coin`, then `Release to buy`. When the coin isn't there yet it shows `in 12s` and a bar fills as the coin arrives. It hides while a write is on its way, since the lot already shows "Raising…".
 - **The cursor says what a click does.** An arrow over open ground, a hand over anything selectable, a closed hand while dragging. It used to be a grab hand everywhere.
 - **Controls are taught by use.** A first visit shows one hint at a time (drag, then zoom, then turn) and drops each as soon as the player has done it, in place of one line listing four controls for 25 seconds.
 - **Lists lead to places.** The rank chip selects your tallest building; a skyline board row selects that owner's.
