@@ -73,8 +73,8 @@
   .tabs { display: flex; gap: 4px; margin: 4px 0 8px; }
   .tab { flex: 1; background: var(--panel-2); color: var(--ink-soft); border: 1px solid var(--line); padding: 5px 8px; }
   #tiltBtn.on { background: var(--accent); color: #1b1f2a; }
-  .mkt { align-items: center; font-size: 13px; }
-  .mkt button { padding: 2px 8px; font-size: 12px; margin: 0; }
+  .mkt { align-items: center; font-size: 13px; cursor: pointer; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
+  .mkt:hover { background: var(--panel-2); }
   .tab.on { background: var(--accent); color: #1b1f2a; border-color: transparent; }
   #artEd { width: 100%; image-rendering: pixelated; border-radius: 6px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; display: block; margin: 6px 0; }
   #artPal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 4px; }
@@ -2893,15 +2893,13 @@ function renderPanelView() {
   if (state.selSpecial === 'market') {
     const all = [...state.lots.values()].filter(l => l.owner && l.floors && l.ask), mine = all.filter(l => l.owner === 'you');
     const others = all.filter(l => l.owner !== 'you').sort((a, b) => a.ask - b.ask);
-    const row = l => { const v = l.ask / investment(l); return `<div class="row mkt"><span title="${esc(ownerName(l.owner))} · (${l.x},${l.y})">${l.owner === 'you' ? '⭐' : esc(RIVAL[l.owner].icon)}${CHAIN.on && l.owner !== 'you' ? ` <span class="nm">${esc(RIVAL[l.owner].name)}</span> ·` : ''} ${l.floors} fl · #${heightRank(l)}${facesMain(l) ? ' · main' : ''}</span>
-      <span><b>${l.ask}</b> <small class="muted">${v.toFixed(1)}×</small> <button class="secondary go" data-k="${l.x},${l.y}">Show</button>${l.owner !== 'you' ? ` <button class="buy" data-k="${l.x},${l.y}" ${state.coin < l.ask || l.pending ? 'disabled' : ''}>Buy</button>` : ''}</span></div>`; };
-    el.innerHTML = `<h2>🏷 Marketplace</h2><div class="muted">Every building is always for sale at the price its owner sets. No taxes, no fees: the seller gets the whole price. The first purchase to confirm wins, and a bought building keeps its skyline rank. "×" is price over the coin burned into it.</div>
+    const row = l => { const v = l.ask / investment(l); return `<div class="row mkt go" data-k="${l.x},${l.y}" title="Show this building"><span title="${esc(ownerName(l.owner))} · (${l.x},${l.y})">${l.owner === 'you' ? '⭐' : esc(RIVAL[l.owner].icon)}${CHAIN.on && l.owner !== 'you' ? ` <span class="nm">${esc(RIVAL[l.owner].name)}</span> ·` : ''} ${l.floors} fl · #${heightRank(l)}${facesMain(l) ? ' · main' : ''}</span>
+      <span><b>${l.ask}</b> <small class="muted">${v.toFixed(1)}×</small></span></div>`; };
+    el.innerHTML = `<h2>🏷 Marketplace</h2><div class="muted">Every building is always for sale at the price its owner sets. No taxes, no fees: the seller gets the whole price. The first purchase to confirm wins, and a bought building keeps its skyline rank. "×" is price over the coin burned into it. Pick a building to go to it, then hold it to buy.</div>
       <h3>Cheapest first</h3><div class="mktlist">${others.slice(0, 12).map(row).join('') || '<div class="muted">Nothing listed.</div>'}</div>
       <h3>Your buildings</h3>${mine.map(row).join('') || '<div class="muted">You don\'t own a building yet.</div>'}
       <h3>Recent sales</h3>${state.sales.slice(0, CFG.recentSales).map(s => `<div class="row"><span>Day ${s.day} · (${s.x},${s.y}) ${s.floors}F</span><span>${esc(ownerName(s.from))} → ${esc(ownerName(s.to))} · <b>${s.price}</b></span></div>`).join('') || '<div class="muted">No sales yet.</div>'}`;
-    el.querySelectorAll('.go').forEach(b => b.onclick = () => { const [x, y] = b.dataset.k.split(',').map(Number); state.selSpecial = null; state.selected = [x, y];
-      const q = iso(x, y); cam.x = Math.round(cam.x + (innerWidth - sideW()) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); renderPanel(); });
-    el.querySelectorAll('.buy').forEach(b => b.onclick = () => { const [x, y] = b.dataset.k.split(',').map(Number); buyBuilding(lot(x, y), 'you'); renderPanel(); });
+    el.querySelectorAll('.go').forEach(b => b.onclick = () => showLot(lot(...b.dataset.k.split(',').map(Number))));
     return;
   }
   if (state.selSpecial === 'plaza') {
@@ -2941,9 +2939,8 @@ function renderPanelView() {
     const p = lotPrice(l), wait = secsToAfford(p);
     el.innerHTML = `<h2>Empty lot</h2>${tags}
       <div class="row"><span>Price</span><b>${p} coin</b></div>
-      <div style="margin-top:10px"><button id="buyBtn" ${wait || l.pending ? 'disabled' : ''}>Buy lot · ${p} coin</button></div>
-      <div class="muted" style="margin-top:6px">${l.pending ? 'Publishing…' : wait ? waitText(wait) : 'The coin is burned, and the lot is yours once the write confirms.'}</div>`;
-    $('buyBtn').onclick = () => buy(l); return;
+      <div class="muted" style="margin-top:6px">${l.pending ? 'Publishing…' : wait ? waitText(wait) : 'Hold the lot to buy it. The coin is burned, and the lot is yours once the write confirms.'}</div>`;
+    return;
   }
   const s = signOf(l), owner = esc(l.owner === 'you' ? 'You' : RIVAL[l.owner].name), link = s && checkLink(s.link);
   const handle = l.owner !== 'you' && RIVAL[l.owner].handle, mk = handle && checkLink(CHAIN.bridge.handleURL(handle));
@@ -2960,14 +2957,14 @@ function renderPanelView() {
     if (!state.you.draft) state.you.draft = artDecode(b.art);
     el.innerHTML = `<h2>Your building</h2>${tags}${common}
       ${l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)} for ${l.rentDays} more day(s) at ${l.rentPrice}/day.</div>` : ''}
-      <div style="margin-top:10px"><button id="raiseBtn" ${wait || l.pending || !l.floors || !isFinite(c) ? 'disabled' : ''}>${!isFinite(c) ? 'Top floor reached' : l.floors ? `Raise to ${l.floors + 1} floors · ${c} coin` : 'Raise (after the purchase confirms)'}</button></div>
-      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : wait ? waitText(wait) : 'Burned coin is gone for good. Hold the building, or press Space, to raise.'}</div>
+      <div class="row"><span>Next floor</span><b>${!isFinite(c) ? 'top floor reached' : c + ' coin'}</b></div>
+      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : !isFinite(c) ? '' : wait ? waitText(wait) : 'Hold the building, or press Space, to raise it. Burned coin is gone for good.'}</div>
       ${l.floors ? `<h3>For sale</h3>
       <div class="row"><span>Your price</span><b>${l.ask} coin</b></div>
       <div class="row"><span>Coin burned into it</span><span>${investment(l)}</span></div>
       ${l.lastSale ? `<div class="row"><span>Last sale</span><span>${l.lastSale.price} · day ${l.lastSale.day}</span></div>` : ''}
-      <div class="grid2"><input type="number" id="askIn" min="1" step="1" value="${l.ask}"><button class="secondary" id="askBtn" ${l.pending ? 'disabled' : ''}>Set price</button></div>
-      <div class="muted">Anyone can buy it at this price, at any time, and you get the whole price. A low price invites a buyout; a high one keeps it, at no cost.${!CHAIN.on && l.ask < investment(l) * CFG.rivalAppetite[1] * (facesMain(l) ? 1.25 : 1) ? ' <b style="color:var(--accent)">At this price a rival may buy it.</b>' : ''}</div>` : ''}
+      <input type="number" id="askIn" min="1" step="1" value="${l.ask}" ${l.pending ? 'disabled' : ''} aria-label="Your price" style="width:100%;margin:6px 0">
+      <div class="muted">Type a price and press Enter. Anyone can buy it at this price, at any time, and you get the whole price. A low price invites a buyout; a high one keeps it, at no cost.${!CHAIN.on && l.ask < investment(l) * CFG.rivalAppetite[1] * (facesMain(l) ? 1.25 : 1) ? ' <b style="color:var(--accent)">At this price a rival may buy it.</b>' : ''}</div>` : ''}
       <h3>Your sign</h3>
       <div class="muted">Signs are pictures only, no words. Upload a picture or paint one${CHAIN.on ? '. Your sign is your brand on chain: it shows on all your buildings' : ''}.</div>
       <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp" title="PNG, JPEG or WebP; scaled down to 96 px">
@@ -2984,8 +2981,8 @@ function renderPanelView() {
       <h3>Rooftop decor</h3>
       <select id="decorSel">${DECOR.map((d, i) => `<option value="${d.id}" ${i >= decorUnlocked() ? 'disabled' : ''} ${(l.decor || 'none') === d.id ? 'selected' : ''}>${d.name}${i >= decorUnlocked() ? ` · ${i * 3} goals` : ''}</option>`).join('')}</select>
       <div class="muted">Cosmetic. One more unlocks for every 3 goals you complete.</div>`;
-    $('raiseBtn').onclick = () => raise(l);
-    if ($('askBtn')) $('askBtn').onclick = () => setAsk(l, $('askIn').value);
+    // The price field is its own control: Enter, or leaving the field, sets it.
+    if ($('askIn')) { $('askIn').onchange = e => setAsk(l, e.target.value); $('askIn').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; }
     $('signBtn').onclick = () => { if (saveSign(l, $('signText').value.trim(), b.icon, $('signColor').value, artEncode(state.you.draft), signImage(), $('linkIn').value.trim())) { state.you.draftImage = undefined; state.you.draftLink = undefined; } };
     $('styleSel').onchange = e => { if (CHAIN.on) chainAct('restyle', l, { style: e.target.value }, 'Restyling'); else l.style = e.target.value; };
     mountImageInput();
@@ -2997,15 +2994,13 @@ function renderPanelView() {
   const sale = l.floors && l.ask ? `<h3>For sale</h3><div class="row"><span>Price</span><b>${l.ask} coin</b></div>
     <div class="row"><span>Coin burned into it</span><span>${investment(l)}</span></div>
     ${l.lastSale ? `<div class="row"><span>Last sale</span><span>${l.lastSale.price} · day ${l.lastSale.day}</span></div>` : ''}
-    <div style="margin-top:8px"><button id="buyBldBtn" ${secsToAfford(l.ask) || l.pending ? 'disabled' : ''}>Buy building · ${l.ask} coin</button></div>
-    <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : secsToAfford(l.ask) ? waitText(secsToAfford(l.ask)) : 'You get the lot, every floor and its skyline rank. Your sign goes up.'}</div>` : '';
+    <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : secsToAfford(l.ask) ? waitText(secsToAfford(l.ask)) : 'Hold the building to buy it. You get the lot, every floor and its skyline rank, and your sign goes up.'}</div>` : '';
   el.innerHTML = `<h2>${owner}</h2>${tags}${common}${sale}
     ${l.rentedBy === 'you' ? `<div class="muted">Your ad is up here for ${l.rentDays} more day(s).</div>` :
       l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)}.</div>` : CHAIN.on ? '' :
       `<div style="margin-top:10px"><button id="rentBtn" ${state.coin < ask * CFG.rentDays || l.pending ? 'disabled' : ''}>Advertise here · ${ask * CFG.rentDays} coin / ${CFG.rentDays} days</button></div>
        <div class="muted" style="margin-top:4px">Your sign shows on their building, and its views count for you.</div>`}`;
   const rb = $('rentBtn'); if (rb) rb.onclick = () => rentSign(l);
-  const bb = $('buyBldBtn'); if (bb) bb.onclick = () => { buyBuilding(l, 'you'); renderPanel(); };
 }
 // The panel, plus what every view shares: chain status, the connect button, and a sign's link.
 function renderPanel() {
