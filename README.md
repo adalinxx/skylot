@@ -41,7 +41,7 @@ http://localhost:8000/?node=http://127.0.0.1:29391&chain=Nexus/testnet/skylot-e2
 | Buy or raise | Hold the selected lot or its sign, then let go; slide off to cancel | Space or Enter | Hold the selected lot or its sign |
 | Other | Click the coin line to switch grinding on or off | H recentre, B marketplace, M sound, T tilt-shift, `.` speed, I dashboard, ? help | Tap the coin line for grinding |
 
-The screen is the city. Your coin is one line of text in the corner, news passes by as one line under it, and each owner's tallest building wears its skyline rank at the roofline. The older dashboard (top bar, goals, skyline board, log, sky ads) is behind the **I** key.
+The screen is the city. Your coin is one line of text in the corner, news passes by as one line under it, and each owner's tallest building wears its skyline rank at the roofline. The market keeps a board in the plaza, the airfield (or any plane overhead) books a banner, and the rocket on your tallest roof, held, sets off fireworks. The older dashboard (top bar, goals, skyline board, log, sky ads) is behind the **I** key.
 
 There is no button to buy or raise: the controls are part of the city. Every empty lot has a **FOR SALE** sign. Select a lot and its sign grows to show the price and what holding it does (**hold to buy**); your own building's sign reads **ADD A FLOOR**. Hold the lot or the sign until it fills, then let go. When you can't afford it yet, the sign says how long grinding will take. On a phone the city fills the screen and a selection opens as a sheet from the bottom.
 

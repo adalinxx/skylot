@@ -157,7 +157,7 @@
   <h2>Controls</h2>
   <div class="cols">
     <div><h3>Mouse &amp; trackpad</h3><dl>
-      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen</dd><dt>Hold</dt><dd>On the selected lot: buy it, or raise it. Slide off to cancel</dd>
+      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen. The MARKET board in the plaza lists buildings; the airfield, or any plane, books a banner</dd><dt>Hold</dt><dd>On the selected lot: buy it, or raise it. On the rocket on your tallest roof: fireworks. Slide off to cancel</dd>
       <dt>Scroll / pinch</dt><dd>Zoom toward the pointer</dd><dt>Sideways scroll</dt><dd>Pan</dd><dt>Double-click</dt><dd>Zoom in on that spot</dd></dl></div>
     <div><h3>Keyboard</h3><dl>
       <dt>W A S D / arrows</dt><dd>Pan (hold Shift to go faster)</dd><dt>+ / −</dt><dd>Zoom</dd><dt>Q / E</dt><dd>Turn the city</dd>
@@ -881,7 +881,11 @@ function rentBlimp() {
   note(`Your brand is on the blimp for ${CFG.blimpDays} days.`); renderPanel();
 }
 const inRect = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-function pickSpecial(sx, sy) { if (CHAIN.on) return null;   // blimp and plaza rentals aren't on chain yet
+function pickSpecial(sx, sy) {
+  if (inRect(CTL.mktBox, sx, sy)) return 'market';
+  if (CHAIN.on) return null;   // sky ads and the plaza screen aren't on chain yet
+  const h = CTL.hangar;
+  if (inRect(CTL.flyBox, sx, sy) || (h && Math.hypot(sx - h.x, sy - h.y) < h.r) || state.planes.some(p => p.rects && p.rects.some(r => inRect(r, sx, sy)))) return 'flight';
   return inRect(state.blimp.rect, sx, sy) ? 'blimp' : inRect(state.plaza.rect, sx, sy) ? 'plaza' : null; }
 const RAIN = new Float32Array(400 * 3).map((_, j) => { const i = (j / 3) | 0, k = j % 3; return k === 0 ? 620 + hash(i, 41) * 320 : hash(i, 42 + k - 1); });
 function drawWeather() {
@@ -2291,6 +2295,7 @@ function draw() {
   drawClouds();
   drawFireworks();
   drawRanks();
+  drawBoards();
   drawActSign();
   drawFx();
   drawTooltip();
@@ -2439,7 +2444,7 @@ function drawPlaneBody(d, s, stripe, night) {
 function drawPlanes() {
   const z = cam.z, d0 = DPR();
   for (const p of state.planes) {
-    const pr = ROT & 2, x = (p.s + p.u) / 2, y = (p.s - p.u) / 2, g = isoR(x, y, pr), P = up(g, p.alt * z), d = pr ? -p.dir : p.dir, s = 1.25 * z;
+    p.rects = null; const pr = ROT & 2, x = (p.s + p.u) / 2, y = (p.s - p.u) / 2, g = isoR(x, y, pr), P = up(g, p.alt * z), d = pr ? -p.dir : p.dir, s = 1.25 * z;
     if (ROT & 1 && p.alt < 45) continue;   // quarter turn: a plane still on the runway isn't drawn (its side view can't face down the screen)
     if (P.x < -600 || P.x > innerWidth + 600) continue;
     // shadow on the ground, pushed by the sun
@@ -2471,7 +2476,8 @@ function drawPlanes() {
     ctx.beginPath(); ctx.moveTo(lead.x, lead.y - 3 * z + wave(0)); ctx.lineTo(lead.x, lead.y + bh + 4 * z + wave(0)); ctx.stroke();
     ctx.fillStyle = 'rgba(30,32,40,.95)'; ctx.beginPath(); ctx.arc(lead.x, lead.y + bh + 5 * z + wave(0), 1.8 * z, 0, 7); ctx.fill();
     const bx = d === 1 ? lead.x - bw : lead.x;
-    countAdView(p, p.brand, { x: bx, y: lead.y, w: bw, h: bh }, true); SKYADS.now.push({ x: P.x - 20 * s, y: P.y - 11 * s, w: 40 * s, h: 24 * s });
+    p.rects = [{ x: bx, y: lead.y, w: bw, h: bh }, { x: P.x - 20 * s, y: P.y - 11 * s, w: 40 * s, h: 24 * s }];
+    countAdView(p, p.brand, p.rects[0], true); SKYADS.now.push(p.rects[1]);
     // the plane
     ctx.save(); ctx.translate(Math.round(P.x * d0) / d0, Math.round(P.y * d0) / d0);
     drawPlaneBody(d, s, brandInfo(p.brand).color, E.n > 0.6);
@@ -2546,7 +2552,7 @@ function drawTooltip() {
 // hold fills acts; sliding off cancels. Space or Enter does the same (R still raises).
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Z_MIN = Math.pow(2, -12 / ZOOM_RUNGS), Z_MAX = Math.pow(2, 9 / ZOOM_RUNGS);
-const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, hold: null, signBox: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
+const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, hold: null, signBox: null, mktBox: null, flyBox: null, fwBox: null, hangar: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
   did: { pan: false, zoom: false, turn: false } };   // what the player has already done, so the hint teaches only the rest
 let drag = null;
 const viewW = () => innerWidth - sideW();
@@ -2631,7 +2637,7 @@ function primaryAct() {
   return { l, head, cost, foot, off: true, fill: CHAIN.on ? 0 : Math.min(1, state.coin / cost) };
 }
 const HOLD_MS = 550, HOLD_DELAY = 140;
-const holdK = () => CTL.hold ? Math.max(0, Math.min(1, (now() - CTL.hold.t0 - HOLD_DELAY) / HOLD_MS)) : 0;
+const holdK = (w = 'act') => CTL.hold && CTL.hold.w === w ? Math.max(0, Math.min(1, (now() - CTL.hold.t0 - HOLD_DELAY) / HOLD_MS)) : 0;
 function runPrimary() { const a = primaryAct(); if (a && !a.off && a.run) a.run(); }
 // A signboard on a post, as an estate agent plants one: a coloured header, the
 // price, and for the selected lot a line saying what holding it does. `base`
@@ -2683,6 +2689,35 @@ function drawRanks() {
     ctx.fillStyle = i < 3 ? '#1b1f2a' : '#f1ece2'; ctx.fillText(i + 1, x, y + 0.5);
   });
 }
+// What isn't a lot still has a place in the city: the market keeps a board in the
+// plaza, the banner office one at the airfield, and your tallest roof a rocket.
+// A click on a board opens it; the rocket is a burn, so it is held like a lot.
+function drawBoards() {
+  CTL.mktBox = CTL.flyBox = CTL.fwBox = CTL.hangar = null; if (cam.z < 0.5) return;
+  const z = cam.z, s = Math.max(0.9, Math.min(1.4, z)), m = state.mouse;
+  let low = 0; for (const l of state.lots.values()) if (l.owner && l.owner !== 'you' && l.floors && l.ask && (!low || l.ask < low)) low = l.ask;
+  const g = iso(MID + 0.42, MID - 0.42);
+  if (onScreen(g, 60)) CTL.mktBox = signBoard(g, s, 'MARKET', low ? 'from ' + low : 'nothing listed', 'buy & sell', '#2c5d8f', 0);
+  if (CHAIN.on) return;   // banner flights and fireworks aren't on chain yet
+  const R = RUNWAY, at = (u, v) => iso((R.s + v + u) / 2, (R.s + v - u) / 2), hp = at(R.u0 + 1.2, 1.3), fb = at(R.u0 + 2.6, 2.1);
+  if (onScreen(hp, 80)) { CTL.hangar = { x: hp.x, y: hp.y - 8 * z, r: 20 * z };
+    CTL.flyBox = signBoard(fb, s, 'BANNERS', CFG.bannerPerChar + ' a letter', state.weather === 'storm' ? 'grounded today' : 'fly your words', '#7a4fa0', 0); }
+  const l = tallestOf('you'); if (!l) return;
+  const p = iso(l.x, l.y), x = Math.round(p.x - TW() * 0.62), y = Math.round(p.y - l.df * CFG.floorPx * z), r = 11 * s; if (!onScreen({ x, y }, 30)) return;
+  const can = state.coin >= CFG.fireworksCost, k = holdK('fw'), box = { x: x - r * 1.4, y: y - r * 2.2, w: r * 2.8, h: r * 3 }, hov = m && inRect(box, m.x, m.y);
+  CTL.fwBox = box;
+  ctx.globalAlpha = can ? 1 : 0.55;
+  ctx.fillStyle = '#6b4a2e'; ctx.fillRect(Math.round(x - r * 0.75), Math.round(y - r * 0.35), Math.round(r * 1.5), Math.round(r * 0.7));   // crate
+  ctx.fillStyle = '#f1ece2'; ctx.fillRect(Math.round(x - r * 0.22), Math.round(y - r * 1.5), Math.round(r * 0.44), Math.round(r * 1.2));    // rocket body
+  ctx.fillStyle = '#c8402f'; ctx.beginPath(); ctx.moveTo(x - r * 0.3, y - r * 1.5); ctx.lineTo(x, y - r * 2.05); ctx.lineTo(x + r * 0.3, y - r * 1.5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - r * 0.22, y - r * 0.7); ctx.lineTo(x - r * 0.5, y - r * 0.3); ctx.lineTo(x - r * 0.22, y - r * 0.3); ctx.moveTo(x + r * 0.22, y - r * 0.7); ctx.lineTo(x + r * 0.5, y - r * 0.3); ctx.lineTo(x + r * 0.22, y - r * 0.3); ctx.fill();
+  ctx.globalAlpha = 1;
+  if (k > 0) { ctx.beginPath(); ctx.arc(x, y - r * 0.9, r * 1.45, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.strokeStyle = '#f2b45a'; ctx.lineWidth = 3; ctx.stroke(); }
+  if (hov || k > 0) { const t = k >= 1 ? 'let go' : can ? `Fireworks · ${CFG.fireworksCost} coin · hold` : `Fireworks · ${CFG.fireworksCost} coin`;
+    ctx.font = `700 ${Math.round(8 * s)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(t).width + 10 * s, ty = y - r * 2.9;
+    ctx.fillStyle = 'rgba(27,31,42,.88)'; roundRect(x - tw / 2, ty - 7 * s, tw, 14 * s, 4 * s); ctx.fill(); ctx.fillStyle = '#f1ece2'; ctx.fillText(t, x, ty + 0.5); }
+}
 // A press on the selected lot, or on its sign, is a hold.
 function onSelected(sx, sy) {
   const b = CTL.signBox; if (b && sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return true;
@@ -2696,7 +2731,10 @@ cv.addEventListener('pointerdown', e => {
   if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4, trail: [] };
   // Pressing the selected lot starts a hold; it acts on release once full.
   CTL.hold = null;
-  if (CTL.ptrs.size === 1 && e.button === 0 && state.selected) { const a = primaryAct(); if (a && !a.off && onSelected(e.clientX, e.clientY)) CTL.hold = { t0: now() }; }
+  if (CTL.ptrs.size === 1 && e.button === 0) {
+    if (inRect(CTL.fwBox, e.clientX, e.clientY)) { if (state.coin >= CFG.fireworksCost) CTL.hold = { t0: now(), w: 'fw' }; }
+    else if (state.selected) { const a = primaryAct(); if (a && !a.off && onSelected(e.clientX, e.clientY)) CTL.hold = { t0: now(), w: 'act' }; }
+  }
   else if (CTL.ptrs.size === 2) { drag = null; CTL.hold = null; startGesture(); }
 });
 function startGesture() {
@@ -2723,9 +2761,11 @@ cv.addEventListener('pointermove', e => {
 function endPointer(e, cancel) {
   if (!CTL.ptrs.has(e.pointerId)) return;
   CTL.ptrs.delete(e.pointerId);
-  const held = holdK() >= 1; CTL.hold = null;
+  const w = CTL.hold && CTL.hold.w, held = !!w && holdK(w) >= 1; CTL.hold = null;
   if (CTL.gest) { if (CTL.ptrs.size < 2) { CTL.gest = null; drag = null; snapZoom(viewW() / 2, innerHeight / 2); } return; }
-  if (drag && !drag.moved && !cancel && drag.btn === 0) { const b = CTL.signBox; if (held) runPrimary(); else if (!(b && e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h)) selectAt(e.clientX, e.clientY); }
+  if (drag && !drag.moved && !cancel && drag.btn === 0) { const b = CTL.signBox; if (held) { if (w === 'fw') buyFireworks(); else runPrimary(); }
+    else if (inRect(CTL.fwBox, e.clientX, e.clientY)) toast(state.coin >= CFG.fireworksCost ? `Hold the rocket to launch fireworks · ${CFG.fireworksCost} coin` : `Fireworks cost ${CFG.fireworksCost} coin`);
+    else if (!(b && e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h)) selectAt(e.clientX, e.clientY); }
   // Let go while still moving and the city glides on (not under reduced motion).
   if (drag && drag.moved && !cancel && !REDUCED && drag.trail.length > 1) {
     const a = drag.trail[0], b = drag.trail[drag.trail.length - 1], dt = (b.t - a.t) / 1000;
@@ -2739,10 +2779,10 @@ cv.addEventListener('pointercancel', e => endPointer(e, true));
 cv.addEventListener('dblclick', e => { selectAt(e.clientX, e.clientY); focusScreen(e.clientX, e.clientY, 1); });
 addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') { state.mouse = null; state.hover = null; return; }
-  const t = pick(e.clientX, e.clientY); state.hover = t && lot(...t) ? t : null;
+  const t = inRect(CTL.fwBox, e.clientX, e.clientY) ? null : pick(e.clientX, e.clientY); state.hover = t && lot(...t) ? t : null;
   state.mouse = e.target === cv ? { x: e.clientX, y: e.clientY } : null;
   // The cursor says what a click would do: a hand over anything that can be selected.
-  cv.classList.toggle('can', !!(state.mouse && !drag && (state.hover || pickSpecial(e.clientX, e.clientY) || pickTaxi(e.clientX, e.clientY))));
+  cv.classList.toggle('can', !!(state.mouse && !drag && (state.hover || inRect(CTL.fwBox, e.clientX, e.clientY) || pickSpecial(e.clientX, e.clientY) || pickTaxi(e.clientX, e.clientY))));
 });
 // Wheel: there is no reliable way to tell a mouse wheel from a trackpad, so:
 // ctrl+wheel (trackpad pinch, Ctrl+scroll) zooms smoothly; sideways scroll pans;
