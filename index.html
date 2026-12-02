@@ -25,7 +25,16 @@
   #game.dragging { cursor: grabbing; }
   #game { -webkit-touch-callout: none; }
   #rankChip, #boardList li { cursor: pointer; }
-  #moreChip, #sheetClose { display: none; }
+  #sheetClose { display: none; }
+  /* The screen is the city. Coin is one line of text; news is one passing line; rank is on the
+     rooftops. The old dashboard (chips, goals, board, log) is behind the I key: body.more. */
+  body:not(.more) .hud > .chip, body:not(.more) #side > .card:not(#panel):not(#talk), body:not(.more):not(.sel) #side { display: none; }
+  #purse { position: absolute; left: 14px; top: 10px; z-index: 4; cursor: pointer; font-size: 13px; color: var(--ink); text-shadow: 0 1px 3px rgba(0,0,0,.8), 0 0 10px rgba(0,0,0,.5); user-select: none; -webkit-user-select: none; }
+  #purse b { color: var(--accent); font-size: 20px; }
+  body.more #purse, body.more #toastBox { display: none; }
+  #toastBox { position: absolute; left: 12px; top: 44px; z-index: 4; max-width: min(400px, calc(100% - 24px)); }
+  #toastBox[hidden] { display: none; }
+  #toastBox .toast { background: rgba(30,34,46,.88); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
   #game { touch-action: none; user-select: none; -webkit-user-select: none; }
   .turn { display: inline-flex; gap: 2px; vertical-align: middle; }
   .turn button, #helpBtn { font-size: 16px; padding: 4px 9px; min-width: 34px; }
@@ -99,10 +108,7 @@
   @media (max-width: 760px) {
     .hud { right: 8px; left: 8px; top: 8px; gap: 6px; }
     .chip { padding: 6px 9px; }
-    .hud .opt { display: none; }
-    body.more .hud .opt { display: revert; }
-    body.more .hud { max-height: calc(54vh - 24px); overflow-y: auto; pointer-events: auto; }   /* the menu: top bar above, sheet below, no overlap */
-    #moreChip { display: block; }
+    body.more .hud { max-height: calc(54vh - 24px); overflow-y: auto; pointer-events: auto; }   /* the dashboard: top bar above, sheet below, no overlap */
     #side { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46vh; overflow-y: auto; display: none; }
     body.sel #side, body.more #side { display: flex; }
     #side > .card { flex-shrink: 0; }
@@ -121,7 +127,7 @@
 <div id="tilt"><div class="tt"></div><div class="tb"></div></div>
 
 <div class="hud">
-  <div class="chip"><small>Coin</small><b id="coin">0</b></div>
+  <div class="chip"><small>Coin</small><b id="coinChip">0</b></div>
   <div class="chip" id="grindChip"><small id="grindTitle">GPU grinding for sponsor</small><span id="grindRate"></span>
     <div><label class="muted"><input type="checkbox" id="grindToggle" checked> grinding</label></div></div>
   <div class="chip opt"><small>Day</small><span id="day"></span><div class="bar"><div id="dayBar"></div></div></div>
@@ -131,7 +137,6 @@
   <div class="chip bare"><small>View</small><span class="opt"><button class="secondary" id="clockBtn">🕒 Game time</button> <button class="secondary" id="tiltBtn">🔍 Tilt-shift</button></span> <span class="turn"><button class="secondary" id="rotL" title="Turn the city left (Q)" aria-label="Turn left">⟲</button><button class="secondary" id="compassBtn" aria-label="Compass"><span id="compass">▲</span></button><button class="secondary" id="rotR" title="Turn the city right (E)" aria-label="Turn right">⟳</button></span> <button class="secondary" id="helpBtn" title="Controls (?)" aria-label="Controls">?</button></div>
   <div class="chip bare"><small>Marketplace</small><button id="mktBtn">🏷 Buy &amp; sell</button></div>
   <div class="chip opt" id="skyChip"><small>Sky ads &amp; spectacle</small><button id="flyBtn">✈ Fly your banner</button> <button id="fwBtn">🎆 Fireworks</button></div>
-  <div class="chip bare" id="moreChip"><small>More</small><button class="secondary" id="moreBtn" aria-label="Goals, skyline board, log and view options">☰</button></div>
 </div>
 
 <div id="side">
@@ -145,6 +150,8 @@
   <div class="card" id="log"></div>
 </div>
 
+<div id="purse" title="Your coin. Click to switch grinding on or off."><b id="coin">0</b> coin <span id="purseRate"></span></div>
+<div id="toastBox" hidden></div>
 <div class="hint"><span id="hintText"></span></div>
 <div id="help" hidden role="dialog" aria-label="Controls"><div class="card">
   <h2>Controls</h2>
@@ -155,7 +162,8 @@
     <div><h3>Keyboard</h3><dl>
       <dt>W A S D / arrows</dt><dd>Pan (hold Shift to go faster)</dd><dt>+ / −</dt><dd>Zoom</dd><dt>Q / E</dt><dd>Turn the city</dd>
       <dt>F</dt><dd>Focus the selection</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Buy or raise the selected lot</dd>
-      <dt>Esc</dt><dd>Deselect / close</dd><dt>?</dt><dd>This help</dd></dl></div>
+      <dt>Esc</dt><dd>Deselect / close</dd><dt>B</dt><dd>Marketplace</dd><dt>I</dt><dd>Goals, skyline board, log and sky ads</dd>
+      <dt>M · T · .</dt><dd>Sound · tilt-shift · game speed</dd><dt>?</dt><dd>This help</dd></dl></div>
     <div><h3>Touch</h3><dl>
       <dt>One finger</dt><dd>Pan; tap to select, then hold the lot to buy or raise it</dd><dt>Two fingers</dt><dd>Pinch to zoom, drag to pan</dd><dt>Twist</dt><dd>Turn the city</dd></dl></div>
   </div>
@@ -200,7 +208,8 @@ const CFG = {
 };
 
 // Under 760 px the side column becomes a bottom sheet, and the city takes the whole width.
-const narrow = () => innerWidth <= 760, sideW = () => narrow() ? 0 : 344;
+// Elsewhere the column is there only while it has something to show: a selection, or the dashboard.
+const narrow = () => innerWidth <= 760, sideW = () => narrow() || !/\b(sel|more)\b/.test(document.body.className) ? 0 : 344;
 // ---------------------------------------------------------------- CHAIN MODE
 // With ?node=<url>&chain=<path> (or the defaults below) the city's land,
 // buildings and brands come from a Lattice chain (docs/chain.md), and buying,
@@ -2281,6 +2290,7 @@ function draw() {
   drawPlanes();
   drawClouds();
   drawFireworks();
+  drawRanks();
   drawActSign();
   drawFx();
   drawTooltip();
@@ -2659,6 +2669,20 @@ function drawActSign() {
   const k = holdK(), s = Math.max(1.25, Math.min(1.9, cam.z * 1.3));
   CTL.signBox = signBoard(b, s, a.head, a.cost + ' coin', a.off ? a.foot : k >= 1 ? 'let go' : a.foot, a.head === 'FOR SALE' ? '#c8402f' : '#2f7d5b', a.off ? a.fill || 0 : k);
 }
+// The skyline board, worn by the buildings: each owner's tallest carries its rank
+// at the roofline. Gold, silver, bronze, then plain; yours is ringed.
+function drawRanks() {
+  if (!state.ranks || cam.z < 0.5) return;
+  const s = Math.max(0.9, Math.min(1.5, cam.z)), r = 8 * s;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${Math.round(9.5 * s)}px system-ui, sans-serif`;
+  state.ranks.forEach(([id, l], i) => {
+    if (i >= 10 && id !== 'you') return;
+    const p = iso(l.x, l.y), x = Math.round(p.x + TW() * 0.62), y = Math.round(p.y - l.df * CFG.floorPx * cam.z + r * 0.4); if (!onScreen({ x, y }, 20)) return;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = ['#f2c14e', '#cfd6df', '#d08a55'][i] || '#2f3545'; ctx.fill();
+    ctx.lineWidth = id === 'you' ? 2.5 : 1; ctx.strokeStyle = id === 'you' ? '#fff' : 'rgba(27,31,42,.7)'; ctx.stroke();
+    ctx.fillStyle = i < 3 ? '#1b1f2a' : '#f1ece2'; ctx.fillText(i + 1, x, y + 0.5);
+  });
+}
 // A press on the selected lot, or on its sign, is a hold.
 function onSelected(sx, sy) {
   const b = CTL.signBox; if (b && sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return true;
@@ -2783,6 +2807,12 @@ addEventListener('keydown', e => {
     case 'Equal': case 'NumpadAdd': case 'PageUp': zoomStep(1, cx, cy); e.preventDefault(); break;
     case 'Minus': case 'NumpadSubtract': case 'PageDown': zoomStep(-1, cx, cy); e.preventDefault(); break;
     case 'KeyH': case 'Home': recenter(); break;
+    // What the top bar's buttons did. I brings the bar and the cards back.
+    case 'KeyM': sfxInit(); sfxSet(!sfx.on); toast(sfx.on ? 'Sound on.' : 'Sound off.'); break;
+    case 'KeyT': $('tiltBtn').click(); break;
+    case 'Period': $('speedBtn').click(); toast(`Game speed ${state.speed}×.`); break;
+    case 'KeyB': $('mktBtn').click(); break;
+    case 'KeyI': document.body.classList.toggle('more'); break;
     case 'KeyF': focusSelection(); break;
     case 'KeyR': { const l = state.selected && lot(...state.selected); if (l && l.owner === 'you') raise(l); break; }
     case 'Escape': if (!$('help').hidden) toggleHelp(false); else { document.body.classList.remove('more'); deselect(); } break;
@@ -2793,7 +2823,8 @@ addEventListener('keyup', e => CTL.keys.delete(e.code));
 addEventListener('blur', () => CTL.keys.clear());
 function recenter() { CTL.zoomT = null; CTL.panT = null; CTL.glide = null; centerCam(); }
 document.getElementById('sheetClose').onclick = deselect;
-document.getElementById('moreBtn').onclick = () => { const on = !document.body.classList.contains('more'); deselect(); document.body.classList.toggle('more', on); };
+// The coin line is also the grinding switch.
+document.getElementById('purse').onclick = () => { const t = document.getElementById('grindToggle'); t.checked = !t.checked; t.onchange({ target: t }); toast(t.checked ? 'Grinding coin.' : 'Grinding paused.'); };
 // The rank chip and the skyline board are ways to a building, not only readouts.
 document.getElementById('rankChip').onclick = () => { const mine = skyline().find(([id]) => id === 'you'); if (mine) showLot(mine[1]); };
 document.getElementById('boardList').onclick = e => { const li = e.target.closest('li'); if (li && li.dataset.k) showLot(lot(...li.dataset.k.split(',').map(Number))); };
@@ -2872,9 +2903,12 @@ function note(text) { state.log.unshift({ text }); renderLog(); }
 function offer(text, accept) {
   const item = { text, offer: true, accept, done: false }; state.log.unshift(item); renderLog();
 }
+let toastUntil = 0;
+function toast(text) { const b = $('toastBox'); b.innerHTML = ''; const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; b.append(d); b.hidden = false; toastUntil = now() + 2500; }
 function renderLog() {
   const el = $('log'); el.innerHTML = '';
-  state.log.slice(0, 30).forEach(item => {
+  const box = $('toastBox'); box.innerHTML = ''; box.hidden = !state.log.length; toastUntil = now() + 7000;
+  state.log.slice(0, 30).forEach((item, i) => {
     const d = document.createElement('div'); d.className = 'toast' + (item.offer ? ' offer' : ''); d.textContent = item.text;
     if (item.offer && !item.done) {
       const a = document.createElement('div'); a.className = 'actions';
@@ -2885,6 +2919,9 @@ function renderLog() {
       a.append(yes, no); d.append(a);
     }
     el.append(d);
+    // The newest line passes by on the map; an open offer waits there for its answer.
+    const open = state.log.find(o => o.offer && !o.done);
+    if (item === (open || state.log[0])) { const c = d.cloneNode(true), bs = c.querySelectorAll('button'), src = d.querySelectorAll('button'); bs.forEach((b, k) => b.onclick = src[k].onclick); box.append(c); if (open) toastUntil = Infinity; }
   });
 }
 function secsToAfford(cost) {
@@ -3023,7 +3060,7 @@ function renderPanelView() {
 function renderPanel() {
   renderPanelView();
   const sel = !!(state.selected || state.selSpecial || state.selTaxi);
-  document.body.classList.toggle('sel', sel); if (sel) document.body.classList.remove('more');
+  document.body.classList.toggle('sel', sel); if (sel && narrow()) document.body.classList.remove('more');
   const el = $('panel');
   if (CHAIN.on) el.insertAdjacentHTML('afterbegin', chainBar());
   const cb = $('connectBtn'); if (cb) cb.onclick = chainConnect;
@@ -3084,7 +3121,7 @@ function renderBoard() {
     fireworks(list[0][1], brandInfo(leader).color, 10);
     note(`🎆 ${brandName(leader)} now has the tallest building in town! The city celebrates.`); startCrowd(list[0][1]);
   }
-  state.leader = leader;
+  state.leader = leader; state.ranks = list;
   const rank = list.findIndex(([id]) => id === 'you') + 1;
   const shown = list.map((e, i) => [...e, i + 1]).filter(([id], i) => i < 5 || id === 'you');
   $('boardList').innerHTML = shown.map(([id, l, n]) => `<li value="${n}" data-k="${l.x},${l.y}" title="Show this building" class="${id === 'you' ? 'you' : ''}">${esc(brandName(id))} · ${l.floors} floors</li>`).join('');
@@ -3175,7 +3212,9 @@ function grindText() {
   return `${g.rate ? rate : 'warming up'} ${g.device} · ${g.earned} earned${g.payoutAt ? `, paid at ${g.payoutAt}` : ''}`;
 }
 function renderHud() {
-  $('coin').textContent = CHAIN.on ? (CHAIN.balance === null ? '—' : String(CHAIN.balance)) : Math.floor(state.coin);
+  $('coin').textContent = $('coinChip').textContent = CHAIN.on ? (CHAIN.balance === null ? '—' : String(CHAIN.balance)) : Math.floor(state.coin);
+  $('purseRate').textContent = '· ' + grindText();
+  if (now() > toastUntil) $('toastBox').hidden = true;
   if (E) $('vignette').style.opacity = (0.7 + 0.5 * E.n).toFixed(2);
   $('flyBtn').textContent = `✈ Fly a banner · ${CFG.bannerPerChar}/letter`; $('flyBtn').disabled = state.weather === 'storm';
   $('fwBtn').textContent = `🎆 Fireworks · ${CFG.fireworksCost}`; $('fwBtn').disabled = state.coin < CFG.fireworksCost;
@@ -3195,7 +3234,7 @@ function renderHud() {
   else if (!owns.length) hint = (CHAIN.on ? (!CHAIN.me ? '' : state.grinding ? 'Your device is grinding coin. ' : 'Switch on Grinding coin to earn coin. ') : 'Your device is grinding for a sponsor. ') + 'Tap lots to compare prices: edge lots are cheapest, main-street lots get the most foot traffic.';
   else if (!owns.some(l => l.sign)) hint = 'Select your building and put up a sign. It counts a view each time it shows up legibly on another player’s screen.';
   else if (owns.every(l => l.floors < 3)) hint = 'Raise your building: every floor climbs the skyline board, and taller signs are easier to spot.';
-  else hint = CHAIN.on ? 'Climb the skyline: the top bar shows how many floors you need to pass the next building owner.' : 'Climb the skyline: the top bar shows how many floors you need to pass the next rival. They are raising too.';
+  else hint = `Climb the skyline: the numbers on the rooftops are the ranks. You are ${$('rank').textContent}.`;
   $('hintText').textContent = hint;
 }
 

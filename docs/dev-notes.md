@@ -28,7 +28,7 @@ Researched against city builders (Cities: Skylines, Factorio and OpenRCT2 key ma
 | Turn the city | ⟲ / ⟳ buttons; the compass between them turns back to north-up | Q / E | Twist past 45° |
 | Select | Click (double-click zooms in on that spot) | F focuses the selection, Esc deselects | Tap (an 8px slop separates taps from drags) |
 | Buy or raise | Hold the selected lot and release; slide off to cancel | Space or Enter (R still raises) | Hold the selected lot |
-| Other | `?` button: the controls overlay. The rank chip and skyline board rows go to that building | H / Home recentres, ? opens help | ☰: goals, board, log and view options |
+| Other | The coin line switches grinding on or off | H / Home recentres, B marketplace, M sound, T tilt-shift, `.` speed, I dashboard, ? help | The coin line |
 
 What the controls are built on:
 
@@ -38,9 +38,10 @@ What the controls are built on:
 - **The world carries its own controls.** Every empty lot has a small FOR SALE sign on a post (`drawSaleSign`), wordless from afar and priced up close or under the pointer. The selected lot's sign (`drawActSign`) is larger and drawn above the city so a tower can't hide it: FOR SALE or ADD A FLOOR, the cost, and `hold to buy`, then `let go`. It fills as the lot is held. When the coin isn't there yet it shows `in 12s` and fills as the coin arrives. It goes while a write is on its way, since the lot already shows "Raising…". Nothing about buying or raising is an HTML control.
 - **The cursor says what a click does.** An arrow over open ground, a hand over anything selectable, a closed hand while dragging. It used to be a grab hand everywhere.
 - **Controls are taught by use.** A first visit shows one hint at a time (drag, then zoom, then turn) and drops each as soon as the player has done it, in place of one line listing four controls for 25 seconds.
-- **Lists lead to places.** The rank chip selects your tallest building; a skyline board row selects that owner's.
+- **The screen is the city.** The top bar's nine tiles and the goals, board and log cards are off by default (`body.more`, the I key, brings them back). Coin is one line of text, which is also the grinding switch. The newest log line passes by under it for a few seconds; a rent offer waits there with its two answers. The skyline board is worn by the buildings: each owner's tallest carries its rank at the roofline (`drawRanks`). Day, season and weather were already in the picture. Sound, tilt-shift, speed and the marketplace are keys.
+- **Lists lead to places.** With the dashboard open, the rank chip selects your tallest building and a skyline board row selects that owner's.
 - **A dragged city keeps moving.** Releasing a drag while moving glides on and slows down (off under `prefers-reduced-motion`).
-- **A phone shows the city.** Under 760 px the side column, which used to cover the whole screen, becomes a bottom sheet that opens with a selection; the selected lot is moved clear of it. Goals, the board, the log and the view options are behind ☰.
+- **A phone shows the city.** Under 760 px the side column, which used to cover the whole screen, becomes a bottom sheet that opens with a selection; the selected lot is moved clear of it. A phone has no I key, so the dashboard, and with it banners and fireworks, is desktop-only for now.
 
 - Wheel events can't reliably tell a mouse from a trackpad. So ctrl+wheel (which is how a trackpad pinch arrives) zooms continuously, sideways scroll pans, and vertical scroll is summed into zoom steps so a trackpad isn't twitchy.
 - Zoom eases between steps, and sprites are cached per step, so the view is pixel-crisp once it settles. Turning cross-fades the previous frame for about 240 ms. Both easing and the cross-fade are off under `prefers-reduced-motion`.
