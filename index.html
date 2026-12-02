@@ -1456,8 +1456,8 @@ function hsl(h, s, l) { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 
 // [time of day, night, sky top, sky bottom, light multiplier]
 const SKY = [
   [0.00, 0.50, [64, 72, 128], [236, 158, 128], [1.00, 0.84, 0.80]],
-  [0.10, 0.00, [92, 150, 214], [196, 222, 240], [1.04, 1.04, 1.02]],
-  [0.50, 0.00, [92, 150, 214], [196, 222, 240], [1.04, 1.04, 1.02]],
+  [0.10, 0.00, [86, 156, 232], [214, 234, 248], [1.04, 1.04, 1.03]],
+  [0.50, 0.00, [86, 156, 232], [214, 234, 248], [1.04, 1.04, 1.03]],
   [0.62, 0.20, [86, 96, 170], [252, 172, 112], [1.06, 0.90, 0.74]],
   [0.72, 0.70, [38, 38, 92], [176, 88, 112], [0.62, 0.52, 0.68]],
   [0.80, 1.00, [10, 14, 36], [30, 34, 72], [0.36, 0.40, 0.60]],
@@ -1679,7 +1679,7 @@ function drawGroundTiles(m) {
     if (isHighway(x, y)) { drawHighway(x, y, p, w, h); continue; }
     diamond(p, w + 0.6, h + 0.6);
     if (isLake(x, y)) {
-      ctx.fillStyle = SEASON() === 'winter' ? L([198, 214, 228]) : rgb(mix(lit([64, 116, 156]), E.top, 0.35)); ctx.fill();
+      ctx.fillStyle = SEASON() === 'winter' ? L([208, 222, 236]) : rgb(mix(lit([70, 140, 204]), E.top, 0.3)); ctx.fill();
       if (hash(x, y, 31) < 0.35) { ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,220,160,.3)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = 1;
         line({ x: p.x - w * 0.3, y: Math.round(p.y) + 0.5 }, { x: p.x + w * 0.1, y: Math.round(p.y) + 0.5 }); }
     } else { ctx.fillStyle = L(grass(hash(x, y) * 10, 0)); ctx.fill(); }
@@ -1687,7 +1687,7 @@ function drawGroundTiles(m) {
 }
 function drawStreet(x, y, p, w, h) {
   const wet = state.wet || 0;
-  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(mix(isMain(x, y) ? [84, 86, 96] : [70, 73, 82], [46, 50, 62], wet * 0.45)); ctx.fill();
+  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(mix(isMain(x, y) ? [66, 70, 82] : [58, 62, 74], [38, 42, 54], wet * 0.45)); ctx.fill();
   if (SEASON() === 'winter') { diamond(p, w * 0.98, h * 0.98); ctx.fillStyle = L([200, 206, 216], 1, 0.35); ctx.fill(); }
   if (wet > 0.1 && hash(x, y, 51) < 0.55) { // puddles mirror the sky
     const q = step(p, (hash(x, y, 52) - 0.5) * 0.5, (hash(x, y, 53) - 0.5) * 0.5);
@@ -1695,7 +1695,7 @@ function drawStreet(x, y, p, w, h) {
     ctx.fillStyle = rgb(mix(E.top, E.bot, 0.4), 0.55 * wet); ctx.fill();
   }
   // sidewalks: a 0.16-tile strip with a curb, on each edge that borders a lot, plus corner squares
-  const walk = L([182, 178, 168]), curb = L([128, 126, 122]), S0 = 0.34, open = (a, b) => inGrid(a, b) && isStreet(a, b);
+  const walk = L([218, 221, 226]), curb = L([164, 169, 178]), S0 = 0.34, open = (a, b) => inGrid(a, b) && isStreet(a, b);
   const quad = (a, b, c2, d2) => { poly([step(p, ...a), step(p, ...b), step(p, ...c2), step(p, ...d2)]); ctx.fill(); };
   ctx.fillStyle = walk;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1717,7 +1717,7 @@ function drawStreet(x, y, p, w, h) {
   ctx.lineWidth = Math.max(1, 1.3 * cam.z);
   if (ax && ay) {
     // crosswalks on each side that leads to more road
-    ctx.strokeStyle = L([235, 232, 222], 1, 0.55); ctx.beginPath();
+    ctx.strokeStyle = L([244, 246, 250], 1, 0.7); ctx.beginPath();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (!inGrid(x + dx, y + dy) || !isStreet(x + dx, y + dy)) continue;
       for (let k = -3; k <= 3; k++) {
@@ -1730,32 +1730,32 @@ function drawStreet(x, y, p, w, h) {
   } else {
     const [dx, dy] = ax ? [1, 0] : [0, 1];
     if (isMain(x, y)) {
-      ctx.strokeStyle = L([238, 190, 80], 1, 0.9);
+      ctx.strokeStyle = L([255, 200, 96], 1, 0.85);
       for (const o of [-0.035, 0.035]) line(step(p, -dx * 0.5 - dy * o, -dy * 0.5 + dx * o), step(p, dx * 0.5 - dy * o, dy * 0.5 + dx * o));
     } else {
-      ctx.strokeStyle = L([235, 235, 225], 1, 0.55);
+      ctx.strokeStyle = L([244, 246, 250], 1, 0.5);
       line(step(p, -dx * 0.18, -dy * 0.18), step(p, dx * 0.18, dy * 0.18));
     }
   }
 }
 function drawHighway(x, y, p, w, h) {
-  diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L([88, 124, 74]); ctx.fill();
+  diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(grass(0, 0)); ctx.fill();
   const [dx, dy] = y === MID ? [1, 0] : [0, 1], q = (a, b) => step(p, dx * a - dy * b, dy * a + dx * b);
-  poly([q(-0.5, -0.42), q(0.5, -0.42), q(0.5, 0.42), q(-0.5, 0.42)]); ctx.fillStyle = L([78, 80, 90]); ctx.fill();
+  poly([q(-0.5, -0.42), q(0.5, -0.42), q(0.5, 0.42), q(-0.5, 0.42)]); ctx.fillStyle = L([62, 66, 78]); ctx.fill();
   ctx.lineWidth = Math.max(1, 1.2 * cam.z);
-  ctx.strokeStyle = L([235, 235, 225], 1, 0.7); line(q(-0.5, -0.36), q(0.5, -0.36)); line(q(-0.5, 0.36), q(0.5, 0.36));
-  ctx.strokeStyle = L([238, 190, 80], 1, 0.9); line(q(-0.3, 0), q(0.3, 0));
+  ctx.strokeStyle = L([244, 246, 250], 1, 0.6); line(q(-0.5, -0.36), q(0.5, -0.36)); line(q(-0.5, 0.36), q(0.5, 0.36));
+  ctx.strokeStyle = L([255, 200, 96], 1, 0.85); line(q(-0.3, 0), q(0.3, 0));
 }
 // Grass by season (v: per-tile variation; park: slightly brighter for city lots).
 function grass(v, park) {
-  const b = { spring: [84, 134, 76], summer: [80, 124, 72], autumn: [136, 128, 70], winter: [214, 220, 230] }[SEASON()];
-  return SEASON() === 'winter' ? [b[0] + v * 0.3, b[1] + v * 0.3, b[2] + v * 0.2] : [b[0] + v + park * 6, b[1] + v + park * 16, b[2] + park * 6];
+  const b = { spring: [104, 164, 122], summer: [96, 156, 114], autumn: [158, 150, 100], winter: [224, 230, 238] }[SEASON()];
+  return SEASON() === 'winter' ? [b[0] + v * 0.3, b[1] + v * 0.3, b[2] + v * 0.2] : [b[0] + v * 0.45 + park * 8, b[1] + v * 0.45 + park * 12, b[2] + v * 0.3 + park * 8];
 }
 function drawLotGround(l, p, w, h) {
-  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L([172, 168, 156]); ctx.fill();
-  diamond(p, w * 0.86, h * 0.86);
+  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L([218, 221, 226]); ctx.fill();
+  diamond(p, w * 0.88, h * 0.88);
   if (!l.owner) ctx.fillStyle = L(grass(hash(l.x, l.y) * 16, 1));
-  else ctx.fillStyle = L(l.owner === 'you' ? [182, 168, 132] : [150, 148, 142]);
+  else ctx.fillStyle = L(l.owner === 'you' ? [232, 214, 178] : [190, 194, 202]);
   ctx.fill();
 }
 
@@ -1868,7 +1868,7 @@ function treeBody(t, p) {
   ctx.fillStyle = L([96, 70, 50]); ctx.fillRect(p.x - 1.1 * z, p.y - 7 * z, 2.2 * z, 7 * z);
   const S = SEASON(), tint = Math.round(hash(t.seed, 1) * 3);
   if (hash(t.seed, 2) < 0.35) { // conifer: evergreen, snow-capped in winter
-    const c = [52 * g, 104 * g, 70];
+    const c = [44 * g, 112 * g, 92];
     for (let i = 0; i < 3; i++) { const by = p.y - (5 + i * 5) * z, r = (7 - i * 1.8) * z;
       poly([{ x: p.x, y: by - 9 * z }, { x: p.x + r, y: by }, { x: p.x - r, y: by }]); ctx.fillStyle = L(c, 0.85 + i * 0.12); ctx.fill();
       if (S === 'winter') { poly([{ x: p.x, y: by - 9 * z }, { x: p.x + r * 0.45, y: by - 5 * z }, { x: p.x - r * 0.45, y: by - 5 * z }]); ctx.fillStyle = L([240, 244, 250]); ctx.fill(); } }
@@ -1877,11 +1877,11 @@ function treeBody(t, p) {
     for (const [a, l] of [[-0.9, 8], [-0.3, 10], [0.4, 9], [0.95, 7], [0, 12]]) { const b = { x: p.x, y: p.y - 6 * z }; ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.sin(a) * l * z, b.y - Math.cos(a) * l * z); }
     ctx.stroke();
   } else {
-    const c = S === 'autumn' ? [[214, 120, 52], [226, 172, 64], [190, 76, 54], [168, 150, 62]][tint] : [74 * g, 128 * g, 70];
+    const c = S === 'autumn' ? [[214, 120, 52], [226, 172, 64], [190, 76, 54], [168, 150, 62]][tint] : [78 * g, 158 * g, 110];
     const blob = (x, y, r, k) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = L(c, k); ctx.fill(); };
     blob(p.x + 1 * z, p.y - 11 * z, 7.5 * z, 0.75); blob(p.x - 1 * z, p.y - 13 * z, 6.5 * z, 1); blob(p.x - 2.5 * z, p.y - 15 * z, 3.2 * z, 1.2);
-    if (S === 'spring' && tint < 2) { ctx.fillStyle = L([244, 178, 206]); // blossom
-      for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(p.x + (hash(t.seed, 10 + i) - 0.5) * 12 * z, p.y - (8 + hash(t.seed, 20 + i) * 9) * z, 1.2 * z, 0, 7); ctx.fill(); } }
+    if (S === 'spring' && tint < 2) { ctx.fillStyle = L([255, 214, 228]); // blossom
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(p.x + (hash(t.seed, 10 + i) - 0.5) * 12 * z, p.y - (8 + hash(t.seed, 20 + i) * 9) * z, 1.2 * z, 0, 7); ctx.fill(); } }
   }
 }
 // Trees share sprites by look (type, tint, size), so a few dozen sprites cover hundreds of trees.
@@ -1965,9 +1965,9 @@ function box(p, w, h, H, col) {
 
 // ---- buildings
 const LOOK = {
-  glass: { L: [118, 168, 212], R: [76, 118, 164], roof: [146, 172, 196], kind: 'band', cols: 4 },
-  brick: { L: [192, 112, 84], R: [146, 80, 60], roof: [126, 100, 92], kind: 'punch', cols: 3 },
-  stone: { L: [224, 212, 190], R: [172, 160, 142], roof: [182, 174, 160], kind: 'punch', cols: 2 },
+  glass: { L: [96, 160, 226], R: [58, 110, 180], roof: [206, 214, 224], kind: 'band', cols: 4 },      // curtain wall
+  brick: { L: [58, 64, 78], R: [40, 45, 58], roof: [86, 92, 106], kind: 'punch', cols: 3 },           // graphite cladding
+  stone: { L: [242, 242, 240], R: [198, 202, 210], roof: [226, 228, 232], kind: 'punch', cols: 2 },   // white concrete
 };
 function face(a, b, H, col, k0, k1) {
   poly([a, b, up(b, H), up(a, H)]);
@@ -1991,14 +1991,14 @@ const winLit = (l, f, c, side, occ) => hash(l.x * 17 + f, l.y * 29 + c, side + 3
 const bldLights = l => (E.n > 0.04 ? occupancy(l) : '-') + (shopOpen(l) ? 'o' : 'c');
 function windows(l, P0, P1, fp, K, side) {
   const floors = Math.floor(l.df + 0.001), n = E.n, nn = Math.min(1, n * 1.4);
-  const dayC = lit(K.kind === 'band' ? [178, 212, 238] : [150, 176, 200], side ? 0.72 : 1), dark = [26, 32, 54], warm = [255, 210, 138];
+  const dayC = lit(K.kind === 'band' ? [176, 218, 250] : [124, 176, 226], side ? 0.7 : 1), dark = [26, 32, 54], warm = [255, 210, 138];
   const brand = signOf(l) ? hex(signOf(l).color) : [160, 160, 160], occ = occupancy(l), open = shopOpen(l);
   for (let f = 0; f < floors; f++) {
     const y0 = f * fp, store = f === 0;
-    const v0 = y0 + fp * (store ? 0.1 : 0.28), v1 = y0 + fp * (store ? 0.66 : 0.8);
+    const v0 = y0 + fp * (store ? 0.1 : K.kind === 'band' ? 0.14 : 0.2), v1 = y0 + fp * (store ? 0.7 : K.kind === 'band' ? 0.92 : 0.86);
     const cols = K.kind === 'band' || store ? 1 : K.cols;
     for (let c = 0; c < cols; c++) {
-      const u0 = cols === 1 ? 0.07 : (c + 0.22) / cols, u1 = cols === 1 ? 0.93 : (c + 0.78) / cols;
+      const u0 = cols === 1 ? 0.05 : (c + 0.14) / cols, u1 = cols === 1 ? 0.95 : (c + 0.86) / cols;
       const a = lerpP(P0, P1, u0), b = lerpP(P0, P1, u1);
       poly([up(a, v0), up(b, v0), up(b, v1), up(a, v1)]);
       if (store && !open) { // roller shutter
@@ -2011,7 +2011,7 @@ function windows(l, P0, P1, fp, K, side) {
     }
     if (K.kind === 'band' && !store && cam.z > 0.6) { // mullions
       ctx.strokeStyle = L(side ? K.R : K.L, 0.8); ctx.lineWidth = 1;
-      for (let c = 1; c < K.cols; c++) { const m = lerpP(P0, P1, 0.07 + 0.86 * c / K.cols); line(up(m, v0), up(m, v1)); }
+      for (let c = 1; c < K.cols; c++) { const m = lerpP(P0, P1, 0.05 + 0.9 * c / K.cols); line(up(m, v0), up(m, v1)); }
     }
     if (store && open) { // awning in the brand color, rolled out while the shop is open
       const a = lerpP(P0, P1, 0.05), b = lerpP(P0, P1, 0.95), dz = fp * 0.12;
@@ -2025,11 +2025,11 @@ function buildingBody(l, p) {
   const w = TW() * 0.78, h = TH() * 0.78, fp = CFG.floorPx * cam.z, H = l.df * fp;
   const K = LOOK[l.style], A = { x: p.x - w, y: p.y }, B = { x: p.x, y: p.y + h }, C = { x: p.x + w, y: p.y };
   face(A, B, H, K.L, 0.8, 1.06); face(B, C, H, K.R, 0.74, 0.98);
-  if (l.style === 'glass') for (const [a, b, k] of [[A, B, 0.34], [B, C, 0.22]]) { // curtain wall reflects the sky
+  if (l.style === 'glass') for (const [a, b, k] of [[A, B, 0.5], [B, C, 0.32]]) { // curtain wall reflects the sky
     poly([a, b, up(b, H), up(a, H)]); const my = (a.y + b.y) / 2, g = ctx.createLinearGradient(0, my, 0, my - H);
     g.addColorStop(0, hz(E.bot, 0)); g.addColorStop(1, hz(E.top, k)); ctx.fillStyle = g; ctx.fill(); }
   windows(l, A, B, fp, K, 0); windows(l, B, C, fp, K, 1);
-  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1; line(B, up(B, H));
+  ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = 1; line(B, up(B, H));
   if (K.kind !== 'band') { ctx.strokeStyle = L(K.L, 1.2); line(up(A, H - 1), up(B, H - 1)); ctx.strokeStyle = L(K.R, 1.15); line(up(B, H - 1), up(C, H - 1)); }
   const T = up(p, H);
   const snow = SEASON() === 'winter';
@@ -2052,7 +2052,7 @@ function drawBuilding(l, beacons) {
     ctx.beginPath(); ctx.arc(lx, ly, 2 * z, 0, 7); ctx.fillStyle = '#ff5a4a'; ctx.fill();
     ctx.globalCompositeOperation = 'lighter'; glow(lx, ly, 8 * z, 'rgba(255,80,60,.6)'); ctx.globalCompositeOperation = 'source-over';
   }
-  if (l.owner === 'you') { diamond(T, w, h); ctx.strokeStyle = '#f2b45a'; ctx.lineWidth = 2; ctx.stroke(); }
+  if (l.owner === 'you') { diamond(T, w, h); ctx.strokeStyle = '#ffb84a'; ctx.lineWidth = 2; ctx.stroke(); }
   if (z > 0.7 && Math.abs(l.df - l.floors) < 0.001) { buildingLife(l, p, T, w, h, fp); }
   drawStreetLife(l, p);
   if (beacons.has(l)) beam(T);
@@ -3104,7 +3104,7 @@ function renderPanelView() {
       <div class="grid2"><input type="text" id="signText" maxlength="18" title="Your name on the skyline board (not shown on signs)" value="${esc(b.text)}">
       <select id="signColor" title="Neon frame colour">${SIGN_COLORS.map(c => `<option value="${c}" ${c === b.color ? 'selected' : ''} style="color:${c}">■ frame</option>`).join('')}</select></div>
       <div class="grid2"><button class="secondary" id="signBtn" ${l.pending || !l.floors ? 'disabled' : ''}>${l.sign ? 'Update sign' : 'Put up sign'}</button>
-      <select id="styleSel">${Object.keys(STYLES).map(k => `<option ${k === l.style ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+      <select id="styleSel">${Object.keys(STYLES).map(k => `<option value="${k}" ${k === l.style ? 'selected' : ''}>${{ brick: 'graphite', stone: 'concrete' }[k] || k}</option>`).join('')}</select></div>
       <h3>Rooftop decor</h3>
       <select id="decorSel">${DECOR.map((d, i) => `<option value="${d.id}" ${i >= decorUnlocked() ? 'disabled' : ''} ${(l.decor || 'none') === d.id ? 'selected' : ''}>${d.name}${i >= decorUnlocked() ? ` · ${i * 3} goals` : ''}</option>`).join('')}</select>
       <div class="muted">Cosmetic. One more unlocks for every 3 goals you complete.</div>`;
