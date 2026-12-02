@@ -34,11 +34,14 @@ http://localhost:8000/?node=http://127.0.0.1:29391&chain=Nexus/testnet/skylot-e2
 
 | | Mouse & trackpad | Keyboard | Touch |
 |---|---|---|---|
-| Pan | Drag; sideways scroll | W A S D / arrows (Shift = fast) | One finger |
+| Pan | Drag, and let go moving to glide; sideways scroll | W A S D / arrows (Shift = fast) | One finger |
 | Zoom | Scroll or pinch, toward the pointer | `+` / `−` | Pinch |
 | Turn the city | ⟲ / ⟳ (the compass turns back to north) | Q / E | Twist |
 | Select | Click; double-click zooms in | F focus, Esc deselect | Tap |
-| Other | | H recentre, R raise your building, ? help | |
+| Buy or raise | Click the button under the selected lot | Space or Enter | Tap the button under the lot |
+| Other | Click your rank, or a row of the skyline board, to go to that building | H recentre, ? help | ☰ opens goals, the board and view options |
+
+Selecting a lot puts one button beside it: **Buy lot**, **Raise**, or **Buy building**, with its cost. When you can't afford it yet, the button says how long grinding will take. On a phone the city fills the screen and a selection opens as a sheet from the bottom.
 
 ## What's in it
 

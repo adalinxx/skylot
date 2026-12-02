@@ -12,8 +12,8 @@ climb the skyline, while rivals race you, makes a player want to play one more d
 
 Open `index.html` in a browser. No build step, no server, no chain. (To play on a chain, see **Chain mode** below.)
 
-- Tap a lot to see its price; buy it once grinding has earned enough.
-- Select your building to put up a sign, change style, or raise it (button or `R`).
+- Tap a lot: the button under it buys it, or counts down until grinding has earned enough.
+- Select your building to raise it (the button under it, or Space), put up a sign or change style.
 - Tap a rival's building to rent their sign for your ad.
 - See **Controls** below, or press `?` in the game. `index.html?demo` starts with a built-up lot.
 
@@ -23,17 +23,27 @@ Researched against city builders (Cities: Skylines, Factorio and OpenRCT2 key ma
 
 | | Mouse & trackpad | Keyboard | Touch |
 |---|---|---|---|
-| Pan | Drag with any button; sideways two-finger scroll | W A S D or arrows (Shift = fast) | One-finger drag |
+| Pan | Drag with any button, gliding on if released while moving; sideways two-finger scroll | W A S D or arrows (Shift = fast) | One-finger drag |
 | Zoom | Wheel, one step per notch, toward the pointer; pinch zooms smoothly and settles on a step | `+` / `−`, PageUp / PageDown | Pinch |
 | Turn the city | ⟲ / ⟳ buttons; the compass between them turns back to north-up | Q / E | Twist past 45° |
 | Select | Click (double-click zooms in on that spot) | F focuses the selection, Esc deselects | Tap (an 8px slop separates taps from drags) |
-| Other | `?` button: the controls overlay | H / Home recentres, R raises your building, ? opens help | |
+| Buy or raise | The button under the selected lot | Space or Enter (R still raises) | The button under the lot |
+| Other | `?` button: the controls overlay. The rank chip and skyline board rows go to that building | H / Home recentres, ? opens help | ☰: goals, board, log and view options |
+
+What the controls are built on:
+
+- **The game's verbs sit on the lot.** The loop is look, pick, buy, raise. Buy and raise used to live in the side panel, far from the lot, and only raise had a key. Now a selected lot carries one button (`primaryAct()`): buy lot, raise, or buy building, with the cost. Space or Enter presses it.
+- **The button says what will happen before the click.** When the coin isn't there yet it is greyed, shows `in 12s` and fills as the coin arrives. It hides while a write is on its way, since the lot already shows "Raising…".
+- **The cursor says what a click does.** An arrow over open ground, a hand over anything selectable, a closed hand while dragging. It used to be a grab hand everywhere.
+- **Controls are taught by use.** A first visit shows one hint at a time (drag, then zoom, then turn) and drops each as soon as the player has done it, in place of one line listing four controls for 25 seconds.
+- **Lists lead to places.** The rank chip selects your tallest building; a skyline board row selects that owner's.
+- **A dragged city keeps moving.** Releasing a drag while moving glides on and slows down (off under `prefers-reduced-motion`).
+- **A phone shows the city.** Under 760 px the side column, which used to cover the whole screen, becomes a bottom sheet that opens with a selection; the selected lot is moved clear of it. Goals, the board, the log and the view options are behind ☰.
 
 - Wheel events can't reliably tell a mouse from a trackpad. So ctrl+wheel (which is how a trackpad pinch arrives) zooms continuously, sideways scroll pans, and vertical scroll is summed into zoom steps so a trackpad isn't twitchy.
 - Zoom eases between steps, and sprites are cached per step, so the view is pixel-crisp once it settles. Turning cross-fades the previous frame for about 240 ms. Both easing and the cross-fade are off under `prefers-reduced-motion`.
 - Keys are ignored while typing in a field or when Cmd, Ctrl or Alt is held, so browser shortcuts like Cmd+R still work. A clamp keeps part of the city on screen.
-- First visit: the hint bar shows the basic controls for 25 seconds.
-- Not done: rebinding keys, pan inertia, and a trackpad "scroll pans" setting.
+- Not done: rebinding keys, and a trackpad "scroll pans" setting (a mouse wheel and a trackpad can't be told apart reliably, and a wrong guess would make a wheel pan).
 
 ## What is simulated
 

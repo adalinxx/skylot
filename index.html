@@ -20,8 +20,18 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; }
+  #game.can { cursor: pointer; }
   #game.dragging { cursor: grabbing; }
+  /* The selected lot's own button: what a click here does, and what it costs. */
+  #act { position: absolute; z-index: 5; transform: translateX(-50%); min-height: 44px; padding: 7px 16px; border-radius: 22px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; line-height: 1.15; white-space: nowrap; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  #act[hidden] { display: none; }
+  #act small { font-size: 11px; font-weight: 600; opacity: .8; }
+  #act:disabled { opacity: 1; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); cursor: default; }
+  #act i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+  #rankChip, #boardList li { cursor: pointer; }
+  #moreChip, #sheetClose { display: none; }
   #game { touch-action: none; user-select: none; -webkit-user-select: none; }
   .turn { display: inline-flex; gap: 2px; vertical-align: middle; }
   .turn button, #helpBtn { font-size: 16px; padding: 4px 9px; min-width: 34px; }
@@ -90,6 +100,25 @@
   body.talk #side > .card { flex-shrink: 0; }
   #talk[hidden] { display: none; }
   #talkBox iframe { display: block; width: 100%; height: 160px; border: 0; margin-top: 8px; background: transparent; }
+  /* Phone: the city fills the screen. A selection opens its panel as a bottom sheet;
+     the rest (goals, board, log, view options) waits behind the menu button. */
+  @media (max-width: 760px) {
+    .hud { right: 8px; left: 8px; top: 8px; gap: 6px; }
+    .chip { padding: 6px 9px; }
+    .hud .opt { display: none; }
+    body.more .hud .opt { display: revert; }
+    body.more .hud { max-height: calc(54vh - 24px); overflow-y: auto; pointer-events: auto; }   /* the menu: top bar above, sheet below, no overlap */
+    #moreChip { display: block; }
+    #side { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46vh; overflow-y: auto; display: none; }
+    body.sel #side, body.more #side { display: flex; }
+    #side > .card { flex-shrink: 0; }
+    body.sel #side > .card:not(#panel), body.more:not(.sel) #panel, #side > #talk { display: none; }
+    #log { flex: none; max-height: 30vh; }
+    body.sel #sheetClose { display: block; position: absolute; right: 8px; top: 8px; z-index: 6; min-width: 44px; min-height: 36px; padding: 4px 9px; }
+    .hud .chip.bare > small { display: none; } .hud .chip.bare button { margin-top: 0; }
+    .hint { left: 8px; right: 8px; bottom: 8px; }
+    body.sel .hint, body.more .hint { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -101,16 +130,19 @@
   <div class="chip"><small>Coin</small><b id="coin">0</b></div>
   <div class="chip" id="grindChip"><small id="grindTitle">GPU grinding for sponsor</small><span id="grindRate"></span>
     <div><label class="muted"><input type="checkbox" id="grindToggle" checked> grinding</label></div></div>
-  <div class="chip"><small>Day</small><span id="day"></span><div class="bar"><div id="dayBar"></div></div></div>
-  <div class="chip"><small>Your skyline rank</small><span id="rank">—</span></div>
-  <div class="chip"><small>Speed</small><button class="secondary" id="speedBtn">1×</button></div>
-  <div class="chip"><small>Sound</small><button class="secondary" id="soundBtn">🔊</button></div>
-  <div class="chip"><small>View</small><button class="secondary" id="clockBtn">🕒 Game time</button> <button class="secondary" id="tiltBtn">🔍 Tilt-shift</button> <span class="turn"><button class="secondary" id="rotL" title="Turn the city left (Q)" aria-label="Turn left">⟲</button><button class="secondary" id="compassBtn" aria-label="Compass"><span id="compass">▲</span></button><button class="secondary" id="rotR" title="Turn the city right (E)" aria-label="Turn right">⟳</button></span> <button class="secondary" id="helpBtn" title="Controls (?)" aria-label="Controls">?</button></div>
-  <div class="chip"><small>Marketplace</small><button id="mktBtn">🏷 Buy &amp; sell</button></div>
-  <div class="chip" id="skyChip"><small>Sky ads &amp; spectacle</small><button id="flyBtn">✈ Fly your banner</button> <button id="fwBtn">🎆 Fireworks</button></div>
+  <div class="chip opt"><small>Day</small><span id="day"></span><div class="bar"><div id="dayBar"></div></div></div>
+  <div class="chip" id="rankChip" title="Show your tallest building"><small>Your skyline rank</small><span id="rank">—</span></div>
+  <div class="chip opt"><small>Speed</small><button class="secondary" id="speedBtn">1×</button></div>
+  <div class="chip opt"><small>Sound</small><button class="secondary" id="soundBtn">🔊</button></div>
+  <div class="chip bare"><small>View</small><span class="opt"><button class="secondary" id="clockBtn">🕒 Game time</button> <button class="secondary" id="tiltBtn">🔍 Tilt-shift</button></span> <span class="turn"><button class="secondary" id="rotL" title="Turn the city left (Q)" aria-label="Turn left">⟲</button><button class="secondary" id="compassBtn" aria-label="Compass"><span id="compass">▲</span></button><button class="secondary" id="rotR" title="Turn the city right (E)" aria-label="Turn right">⟳</button></span> <button class="secondary" id="helpBtn" title="Controls (?)" aria-label="Controls">?</button></div>
+  <div class="chip bare"><small>Marketplace</small><button id="mktBtn">🏷 Buy &amp; sell</button></div>
+  <div class="chip opt" id="skyChip"><small>Sky ads &amp; spectacle</small><button id="flyBtn">✈ Fly your banner</button> <button id="fwBtn">🎆 Fireworks</button></div>
+  <div class="chip bare" id="moreChip"><small>More</small><button class="secondary" id="moreBtn" aria-label="Goals, skyline board, log and view options">☰</button></div>
 </div>
+<button id="act" hidden><span id="actText"></span><small id="actSub"></small><i id="actFill"></i></button>
 
 <div id="side">
+  <button class="secondary" id="sheetClose" aria-label="Close">✕</button>
   <div class="card" id="panel"></div>
   <div class="card" id="talk" hidden><h2 id="talkTitle">Talk about this building</h2>
     <div class="muted">Comments by Riposte, signed with Selfhold's passkey window. Commenting needs no coin.</div>
@@ -125,14 +157,14 @@
   <h2>Controls</h2>
   <div class="cols">
     <div><h3>Mouse &amp; trackpad</h3><dl>
-      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen</dd>
+      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen; its button appears beside it</dd>
       <dt>Scroll / pinch</dt><dd>Zoom toward the pointer</dd><dt>Sideways scroll</dt><dd>Pan</dd><dt>Double-click</dt><dd>Zoom in on that spot</dd></dl></div>
     <div><h3>Keyboard</h3><dl>
       <dt>W A S D / arrows</dt><dd>Pan (hold Shift to go faster)</dd><dt>+ / −</dt><dd>Zoom</dd><dt>Q / E</dt><dd>Turn the city</dd>
-      <dt>F</dt><dd>Focus the selection</dd><dt>H</dt><dd>Recentre the city</dd><dt>R</dt><dd>Raise your selected building</dd>
+      <dt>F</dt><dd>Focus the selection</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Do what the selected lot's button says: buy it, or raise it</dd>
       <dt>Esc</dt><dd>Deselect / close</dd><dt>?</dt><dd>This help</dd></dl></div>
     <div><h3>Touch</h3><dl>
-      <dt>One finger</dt><dd>Pan; tap to select</dd><dt>Two fingers</dt><dd>Pinch to zoom, drag to pan</dd><dt>Twist</dt><dd>Turn the city</dd></dl></div>
+      <dt>One finger</dt><dd>Pan; tap to select, then tap the lot's button</dd><dt>Two fingers</dt><dd>Pinch to zoom, drag to pan</dd><dt>Twist</dt><dd>Turn the city</dd></dl></div>
   </div>
   <div style="margin-top:12px;text-align:right"><button id="helpClose">Got it</button></div>
 </div></div>
@@ -174,6 +206,8 @@ const CFG = {
   daysPerSeason: 3,
 };
 
+// Under 760 px the side column becomes a bottom sheet, and the city takes the whole width.
+const narrow = () => innerWidth <= 760, sideW = () => narrow() ? 0 : 344;
 // ---------------------------------------------------------------- CHAIN MODE
 // With ?node=<url>&chain=<path> (or the defaults below) the city's land,
 // buildings and brands come from a Lattice chain (docs/chain.md), and buying,
@@ -1504,14 +1538,14 @@ function unproject(sx, sy) {
 }
 // Turn the view a quarter, keeping the world point at the middle of the view where it is.
 function turnView(dir) {
-  const sx = (innerWidth - 344) / 2, sy = innerHeight / 2 + 70, [wx, wy] = unproject(sx, sy);   // the point centerCam() frames
+  const sx = (innerWidth - sideW()) / 2, sy = innerHeight / 2 + 70, [wx, wy] = unproject(sx, sy);   // the point centerCam() frames
   ROT = (ROT + dir + 4) % 4; rotBoost = 2;
   const [a, b] = rotXY(wx, wy, ROT);
   cam.x = Math.round(sx - (a - b) * CFG.tileW / 2 * cam.z); cam.y = Math.round(sy - (a + b) * CFG.tileH / 2 * cam.z);
   OUT_TREES.sort((p, q) => dsum(p.x, p.y) - dsum(q.x, q.y));
 }
 function centerCam() {
-  const viewW = innerWidth - 344;
+  const viewW = innerWidth - sideW();
   cam.z = rungZ(Math.min(1.3, Math.max(0.5, viewW / (N * CFG.tileW) * 1.1)));
   cam.x = Math.round(viewW / 2); cam.y = Math.round(innerHeight / 2 - (N - 1) * CFG.tileH / 2 * cam.z + 70);
 }
@@ -2467,7 +2501,7 @@ function countAdView(obj, brand, box, sky = false) {
   if (sky) SKYADS.now.push(box);
   if (brand === 'you' || brand === 'pending' || cam.z < 0.45) return;
   if (!sky && hiddenBySky(box)) return;
-  if (box.x < 0 || box.y < 0 || box.x + box.w > innerWidth - 344 || box.y + box.h > innerHeight) return;
+  if (box.x < 0 || box.y < 0 || box.x + box.w > innerWidth - sideW() || box.y + box.h > innerHeight) return;
   if (state.time - obj.lastView < CFG.humanViewEverySec) return;
   obj.lastView = state.time; obj.viewsToday++;
 }
@@ -2500,16 +2534,22 @@ function drawTooltip() {
 //   two-finger sideways scroll pans. Touch: one finger pans, tap selects, two
 //   fingers pinch-zoom and pan, twisting past 45 degrees turns the city.
 //   Keys: WASD/arrows pan (Shift = fast), +/- or PageUp/PageDown zoom, Q/E turn,
-//   H/Home recentre, F focus selection, Esc deselect, ? controls, R raise.
+//   H/Home recentre, F focus selection, Esc deselect, ? controls.
+// The game's own verbs sit on the lot: selecting one puts its button beside it
+// (buy, raise), and Space or Enter presses it (R still raises).
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Z_MIN = Math.pow(2, -12 / ZOOM_RUNGS), Z_MAX = Math.pow(2, 9 / ZOOM_RUNGS);
-const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null };
+const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
+  did: { pan: false, zoom: false, turn: false } };   // what the player has already done, so the hint teaches only the rest
 let drag = null;
-const viewW = () => innerWidth - 344;
+const viewW = () => innerWidth - sideW();
+// Where a focused lot should sit. On a phone that is midway between the top bar and the open sheet.
+const viewCY = () => narrow() && document.body.classList.contains('sel')
+  ? (document.querySelector('.hud').getBoundingClientRect().bottom + document.getElementById('side').getBoundingClientRect().top) / 2 : innerHeight / 2 + 40;
 const clampZ = z => Math.max(Z_MIN, Math.min(Z_MAX, z));
 // Zoom to nz keeping the screen point (sx, sy) over the same spot of the city.
 function zoomAt(nz, sx, sy) {
-  nz = clampZ(nz); cam.x = sx - (sx - cam.x) * nz / cam.z; cam.y = sy - (sy - cam.y) * nz / cam.z; cam.z = nz; lastWheel = now();
+  nz = clampZ(nz); CTL.did.zoom = true; cam.x = sx - (sx - cam.x) * nz / cam.z; cam.y = sy - (sy - cam.y) * nz / cam.z; cam.z = nz; lastWheel = now();
 }
 // Zoom by whole rungs (sprites are cached per rung), eased unless reduced motion is on.
 function zoomStep(dir, sx, sy) {
@@ -2522,7 +2562,7 @@ const snapZoom = (sx, sy) => { CTL.zoomT = { z: rungZ(cam.z), sx, sy }; };
 function panBy(dx, dy) { cam.x += dx; cam.y += dy; if (CTL.zoomT) { CTL.zoomT.sx += dx; CTL.zoomT.sy += dy; } }
 // Glide the world point at screen (sx, sy) to the middle of the view.
 function focusScreen(sx, sy, zoomIn) {
-  const cx = viewW() / 2, cy = innerHeight / 2 + 40;
+  const cx = viewW() / 2, cy = viewCY();
   if (zoomIn) zoomStep(zoomIn, sx, sy);
   if (REDUCED) { panBy(cx - sx, cy - sy); return; }
   CTL.panT = { dx: cx - sx, dy: cy - sy };
@@ -2543,7 +2583,9 @@ function updateCamera(dt) {
   const k = CTL.keys, fast = k.has('ShiftLeft') || k.has('ShiftRight') ? 2.4 : 1, v = 620 * fast * dt;
   const ax = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
   const ay = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
-  if (ax || ay) { const n = Math.hypot(ax, ay); panBy(-ax / n * v, -ay / n * v); }
+  if (ax || ay) { const n = Math.hypot(ax, ay); panBy(-ax / n * v, -ay / n * v); CTL.did.pan = true; }
+  // A released drag keeps moving and slows down, as a thing pushed would.
+  if (CTL.glide) { const g = CTL.glide; panBy(g.vx * dt, g.vy * dt); const f = Math.exp(-dt / 0.22); g.vx *= f; g.vy *= f; if (Math.hypot(g.vx, g.vy) < 30) CTL.glide = null; }
   if (CTL.snapAt && now() > CTL.snapAt && !CTL.gest) { CTL.snapAt = 0; snapZoom(CTL.focus.x, CTL.focus.y); }
   const e = 1 - Math.exp(-dt / 0.045);
   if (CTL.zoomT) { const t = CTL.zoomT, lz = Math.log2(cam.z), tz = Math.log2(t.z), nz = Math.abs(tz - lz) < 0.004 ? t.z : Math.pow(2, lz + (tz - lz) * e);
@@ -2552,19 +2594,57 @@ function updateCamera(dt) {
     panBy(dx, dy); t.dx -= dx; t.dy -= dy; if (!t.dx && !t.dy) CTL.panT = null; }
   clampCam();
   // integer camera when settled keeps sprites pixel-crisp
-  if (!CTL.zoomT && !CTL.panT && !CTL.gest && !drag) { cam.x = Math.round(cam.x); cam.y = Math.round(cam.y); }
+  if (!CTL.zoomT && !CTL.panT && !CTL.glide && !CTL.gest && !drag) { cam.x = Math.round(cam.x); cam.y = Math.round(cam.y); }
 }
 function selectAt(sx, sy) {
   const sp = pickSpecial(sx, sy), tx = sp ? null : pickTaxi(sx, sy);
   state.selSpecial = sp; state.selTaxi = tx; state.selected = null;
   if (!sp && !tx) { const t = pick(sx, sy); state.selected = t && lot(...t) ? t : null; }
   renderPanel();
+  if (narrow()) focusSelection();   // lift it clear of the sheet
 }
+function deselect() { state.selected = null; state.selSpecial = null; state.selTaxi = null; renderPanel(); }
+// Select a lot from a list or a chip, and bring it into view.
+function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = null; state.selected = [l.x, l.y]; renderPanel(); focusSelection(); }
+// The one thing a player most likely wants from the selected lot: buy it, or
+// raise it. Null when there is nothing to do (a rival's bare lot, a write in flight).
+function primaryAct() {
+  const l = state.selected && lot(...state.selected); if (!l) return null;
+  if (l.pending) return null;   // the lot already shows "Raising…" while a write is on its way
+  let verb, cost, run;
+  if (!l.owner) { verb = 'Buy lot'; cost = lotPrice(l); run = () => buy(l); }
+  else if (l.owner === 'you') {
+    if (!l.floors) return null;
+    cost = floorCost(l); if (!isFinite(cost)) return { text: 'Top floor reached', off: true };
+    verb = `Raise to ${l.floors + 1} floors`; run = () => raise(l);
+  } else if (l.floors && l.ask) { verb = 'Buy building'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
+  else return null;
+  const text = `${verb} · ${cost} coin`;
+  if (CHAIN.on && CHAIN.wallet && !CHAIN.me) return { text: 'Connect to play', sub: text, run: chainConnect };
+  const wait = secsToAfford(cost); if (!wait) return { text, run };
+  const sub = CHAIN.on ? (CHAIN.wallet ? 'needs more coin' : 'Selfhold couldn’t load') : !state.grinding ? 'grinding is off' : wait > 90 ? `in about ${Math.ceil(wait / 60)} min` : `in ${wait}s`;
+  return { text, sub, off: true, fill: CHAIN.on ? 0 : Math.min(1, state.coin / cost) };
+}
+function runPrimary() { const a = primaryAct(); if (a && !a.off && a.run) a.run(); }
+// Keeps the button under its lot, inside the view. Called every frame.
+let actKey = '';
+function updateAct() {
+  const el = $('act'), a = primaryAct(), l = a && lot(...state.selected), p = l && iso(l.x, l.y);
+  const y0 = p && p.y + TH() + 10, floor = narrow() && document.body.classList.contains('sel') ? $('side').getBoundingClientRect().top : innerHeight;
+  if (!a || p.x < 0 || p.x > viewW() || y0 < 0 || y0 > innerHeight) { if (!el.hidden) el.hidden = true; actKey = ''; return; }
+  const key = a.text + '|' + (a.sub || '') + '|' + !!a.off + '|' + Math.round((a.fill || 0) * 100);
+  if (key !== actKey) { actKey = key; $('actText').textContent = a.text; $('actSub').textContent = a.sub || ''; $('actSub').hidden = !a.sub;
+    el.disabled = !!a.off; $('actFill').style.width = (a.fill || 0) * 100 + '%'; el.hidden = false; }
+  const half = el.offsetWidth / 2 + 6;
+  el.style.left = Math.max(half, Math.min(viewW() - half, p.x)) + 'px';
+  el.style.top = Math.max(8, Math.min(floor - el.offsetHeight - 8, y0)) + 'px';
+}
+document.getElementById('act').onclick = runPrimary;
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ }
-  CTL.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); CTL.panT = null;
-  if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4 };
+  CTL.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); CTL.panT = null; CTL.glide = null;
+  if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4, trail: [] };
   else if (CTL.ptrs.size === 2) { drag = null; startGesture(); }
 });
 function startGesture() {
@@ -2579,19 +2659,26 @@ cv.addEventListener('pointermove', e => {
     const z = clampZ(g.z0 * Math.hypot(b.x - a.x, b.y - a.y) / g.d0);
     cam.x = m.x - (g.m0.x - g.cx) * z / g.z0; cam.y = m.y - (g.m0.y - g.cy) * z / g.z0; cam.z = z; lastWheel = now();
     let da = Math.atan2(b.y - a.y, b.x - a.x) - g.a0; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (Math.abs(da) > Math.PI / 4) { turnView(da > 0 ? 1 : -1); startGesture(); }
+    if (Math.abs(da) > Math.PI / 4) { turnView(da > 0 ? 1 : -1); renderCompass(); CTL.did.turn = true; startGesture(); }
     return;
   }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) > drag.slop) { drag.moved = true; cv.classList.add('dragging'); }
-  if (drag.moved) { cam.x = drag.cx + dx; cam.y = drag.cy + dy; }
+  if (drag.moved) { cam.x = drag.cx + dx; cam.y = drag.cy + dy; CTL.did.pan = true;
+    drag.trail.push({ x: e.clientX, y: e.clientY, t: now() }); if (drag.trail.length > 6) drag.trail.shift(); }
 });
 function endPointer(e, cancel) {
   if (!CTL.ptrs.has(e.pointerId)) return;
   CTL.ptrs.delete(e.pointerId);
   if (CTL.gest) { if (CTL.ptrs.size < 2) { CTL.gest = null; drag = null; snapZoom(viewW() / 2, innerHeight / 2); } return; }
   if (drag && !drag.moved && !cancel && drag.btn === 0) selectAt(e.clientX, e.clientY);
+  // Let go while still moving and the city glides on (not under reduced motion).
+  if (drag && drag.moved && !cancel && !REDUCED && drag.trail.length > 1) {
+    const a = drag.trail[0], b = drag.trail[drag.trail.length - 1], dt = (b.t - a.t) / 1000;
+    if (dt > 0.01 && now() - b.t < 60) { const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, v = Math.hypot(vx, vy), k = Math.min(1, 2600 / v);
+      if (v > 250) CTL.glide = { vx: vx * k, vy: vy * k }; }
+  }
   drag = null; cv.classList.remove('dragging');
 }
 cv.addEventListener('pointerup', e => endPointer(e, false));
@@ -2601,15 +2688,17 @@ addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') { state.mouse = null; state.hover = null; return; }
   const t = pick(e.clientX, e.clientY); state.hover = t && lot(...t) ? t : null;
   state.mouse = e.target === cv ? { x: e.clientX, y: e.clientY } : null;
+  // The cursor says what a click would do: a hand over anything that can be selected.
+  cv.classList.toggle('can', !!(state.mouse && !drag && (state.hover || pickSpecial(e.clientX, e.clientY) || pickTaxi(e.clientX, e.clientY))));
 });
 // Wheel: there is no reliable way to tell a mouse wheel from a trackpad, so:
 // ctrl+wheel (trackpad pinch, Ctrl+scroll) zooms smoothly; sideways scroll pans;
 // vertical scroll zooms one rung per notch (accumulated, so trackpads aren't twitchy).
 cv.addEventListener('wheel', e => {
-  e.preventDefault();
+  e.preventDefault(); CTL.glide = null;
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
   if (e.ctrlKey) { CTL.zoomT = null; zoomAt(cam.z * Math.exp(-dy * 0.012), e.clientX, e.clientY); CTL.focus = { x: e.clientX, y: e.clientY }; CTL.snapAt = now() + 160; return; }
-  if (Math.abs(dx) > Math.abs(dy)) { panBy(-dx, 0); return; }
+  if (Math.abs(dx) > Math.abs(dy)) { panBy(-dx, 0); CTL.did.pan = true; return; }
   if (now() - CTL.wheelT > 220) CTL.wheelAcc = 0;
   CTL.wheelT = now(); CTL.wheelAcc += dy;
   while (Math.abs(CTL.wheelAcc) >= 50) { const d = CTL.wheelAcc > 0 ? -1 : 1; CTL.wheelAcc -= -d * 50; zoomStep(d, e.clientX, e.clientY); if (Math.abs(CTL.wheelAcc) < 50) break; }
@@ -2618,7 +2707,7 @@ cv.addEventListener('wheel', e => {
 // previous frame (skipped under reduced motion).
 function turnWithFade(dir) {
   if (!REDUCED) { const c = newCanvas(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); CTL.rot = { c, t0: now(), dir }; }
-  turnView(dir); renderCompass();
+  turnView(dir); renderCompass(); CTL.did.turn = true;
 }
 function drawTurnFade() {
   const r = CTL.rot; if (!r) return;
@@ -2654,10 +2743,12 @@ const typing = e => { const t = e.target; return t && (t.isContentEditable || ['
 const CAM_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'];
 addEventListener('keydown', e => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (CAM_KEYS.includes(e.code)) { CTL.keys.add(e.code); CTL.panT = null; if (e.code.startsWith('Arrow')) e.preventDefault(); return; }
+  if (CAM_KEYS.includes(e.code)) { CTL.keys.add(e.code); CTL.panT = null; CTL.glide = null; if (e.code.startsWith('Arrow')) e.preventDefault(); return; }
   if (e.repeat && !['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'PageUp', 'PageDown'].includes(e.code)) return;
-  const cx = viewW() / 2, cy = innerHeight / 2 + 40;
+  const cx = viewW() / 2, cy = viewCY();
   switch (e.code) {
+    // The selected lot's button. A focused button keeps Space and Enter for itself.
+    case 'Space': case 'Enter': case 'NumpadEnter': if (e.target.tagName !== 'BUTTON' && primaryAct()) { runPrimary(); e.preventDefault(); } break;
     case 'KeyQ': turnWithFade(-1); break;
     case 'KeyE': turnWithFade(1); break;
     case 'Equal': case 'NumpadAdd': case 'PageUp': zoomStep(1, cx, cy); e.preventDefault(); break;
@@ -2665,13 +2756,18 @@ addEventListener('keydown', e => {
     case 'KeyH': case 'Home': recenter(); break;
     case 'KeyF': focusSelection(); break;
     case 'KeyR': { const l = state.selected && lot(...state.selected); if (l && l.owner === 'you') raise(l); break; }
-    case 'Escape': if (!$('help').hidden) toggleHelp(false); else { state.selected = null; state.selSpecial = null; state.selTaxi = null; renderPanel(); } break;
+    case 'Escape': if (!$('help').hidden) toggleHelp(false); else { document.body.classList.remove('more'); deselect(); } break;
     case 'Slash': if (e.shiftKey) toggleHelp(); break;
   }
 });
 addEventListener('keyup', e => CTL.keys.delete(e.code));
 addEventListener('blur', () => CTL.keys.clear());
-function recenter() { CTL.zoomT = null; CTL.panT = null; centerCam(); }
+function recenter() { CTL.zoomT = null; CTL.panT = null; CTL.glide = null; centerCam(); }
+document.getElementById('sheetClose').onclick = deselect;
+document.getElementById('moreBtn').onclick = () => { const on = !document.body.classList.contains('more'); deselect(); document.body.classList.toggle('more', on); };
+// The rank chip and the skyline board are ways to a building, not only readouts.
+document.getElementById('rankChip').onclick = () => { const mine = skyline().find(([id]) => id === 'you'); if (mine) showLot(mine[1]); };
+document.getElementById('boardList').onclick = e => { const li = e.target.closest('li'); if (li && li.dataset.k) showLot(lot(...li.dataset.k.split(',').map(Number))); };
 document.getElementById('rotL').onclick = () => turnWithFade(-1);
 document.getElementById('rotR').onclick = () => turnWithFade(1);
 document.getElementById('compassBtn').onclick = () => { if (!ROT) return; if (ROT === 2) turnView(1); turnWithFade(ROT === 1 ? -1 : 1); };   // back to north-up
@@ -2792,7 +2888,7 @@ function renderPanelView() {
       <h3>Your buildings</h3>${mine.map(row).join('') || '<div class="muted">You don\'t own a building yet.</div>'}
       <h3>Recent sales</h3>${state.sales.slice(0, CFG.recentSales).map(s => `<div class="row"><span>Day ${s.day} · (${s.x},${s.y}) ${s.floors}F</span><span>${esc(ownerName(s.from))} → ${esc(ownerName(s.to))} · <b>${s.price}</b></span></div>`).join('') || '<div class="muted">No sales yet.</div>'}`;
     el.querySelectorAll('.go').forEach(b => b.onclick = () => { const [x, y] = b.dataset.k.split(',').map(Number); state.selSpecial = null; state.selected = [x, y];
-      const q = iso(x, y); cam.x = Math.round(cam.x + (innerWidth - 344) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); renderPanel(); });
+      const q = iso(x, y); cam.x = Math.round(cam.x + (innerWidth - sideW()) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); renderPanel(); });
     el.querySelectorAll('.buy').forEach(b => b.onclick = () => { const [x, y] = b.dataset.k.split(',').map(Number); buyBuilding(lot(x, y), 'you'); renderPanel(); });
     return;
   }
@@ -2826,7 +2922,7 @@ function renderPanelView() {
     const tb = $('taxiBtn'); if (tb) tb.onclick = () => rentTaxi(c);
     return;
   }
-  if (!state.selected) { el.innerHTML = `<h2>Skylot</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price. Edge lots are cheapest; main-street lots get the most foot traffic. Drag to pan, scroll or pinch to zoom, Q / E to turn the city. Press ? for all controls.</div>`; return; }
+  if (!state.selected) { el.innerHTML = `<h2>Skylot</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price; its button buys it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
   if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">Curios walk here. Busy streets are near tall buildings and main streets.</div>`; return; }
   const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
   if (!l.owner) {
@@ -2853,7 +2949,7 @@ function renderPanelView() {
     el.innerHTML = `<h2>Your building</h2>${tags}${common}
       ${l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)} for ${l.rentDays} more day(s) at ${l.rentPrice}/day.</div>` : ''}
       <div style="margin-top:10px"><button id="raiseBtn" ${wait || l.pending || !l.floors || !isFinite(c) ? 'disabled' : ''}>${!isFinite(c) ? 'Top floor reached' : l.floors ? `Raise to ${l.floors + 1} floors · ${c} coin` : 'Raise (after the purchase confirms)'}</button></div>
-      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : wait ? waitText(wait) : 'Burned coin is gone for good. Press R to raise.'}</div>
+      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : wait ? waitText(wait) : 'Burned coin is gone for good. Space raises.'}</div>
       ${l.floors ? `<h3>For sale</h3>
       <div class="row"><span>Your price</span><b>${l.ask} coin</b></div>
       <div class="row"><span>Coin burned into it</span><span>${investment(l)}</span></div>
@@ -2902,6 +2998,8 @@ function renderPanelView() {
 // The panel, plus what every view shares: chain status, the connect button, and a sign's link.
 function renderPanel() {
   renderPanelView();
+  const sel = !!(state.selected || state.selSpecial || state.selTaxi);
+  document.body.classList.toggle('sel', sel); if (sel) document.body.classList.remove('more');
   const el = $('panel');
   if (CHAIN.on) el.insertAdjacentHTML('afterbegin', chainBar());
   const cb = $('connectBtn'); if (cb) cb.onclick = chainConnect;
@@ -2910,7 +3008,7 @@ function renderPanel() {
   const mb = $('monikerBtn'), h = l && l.owner && l.owner !== 'you' && RIVAL[l.owner] && RIVAL[l.owner].handle;
   if (mb && h) mb.onclick = () => openLink(CHAIN.bridge.handleURL(h));
   const db = $('disconnectBtn'); if (db) db.onclick = chainDisconnect;
-  renderTalk();
+  renderTalk(); updateAct();
 }
 // Comments by Riposte, in their own card that renderPanel never rebuilds.
 // Riposte runs on its own chain, so comments work in both modes:
@@ -2965,7 +3063,7 @@ function renderBoard() {
   state.leader = leader;
   const rank = list.findIndex(([id]) => id === 'you') + 1;
   const shown = list.map((e, i) => [...e, i + 1]).filter(([id], i) => i < 5 || id === 'you');
-  $('boardList').innerHTML = shown.map(([id, l, n]) => `<li value="${n}" class="${id === 'you' ? 'you' : ''}">${esc(brandName(id))} · ${l.floors} floors</li>`).join('');
+  $('boardList').innerHTML = shown.map(([id, l, n]) => `<li value="${n}" data-k="${l.x},${l.y}" title="Show this building" class="${id === 'you' ? 'you' : ''}">${esc(brandName(id))} · ${l.floors} floors</li>`).join('');
   if (rank) {
     state.stats.bestRank = Math.min(state.stats.bestRank, rank);
     if (state.lastRank && rank < state.lastRank) {
@@ -3064,7 +3162,12 @@ function renderHud() {
   $('dayBar').style.width = (state.dayT / CFG.dayLengthSec * 100) + '%';
   const owns = [...state.lots.values()].filter(l => l.owner === 'you');
   let hint;
-  if (FIRST_RUN && state.time < 25) hint = 'Drag to pan · scroll or pinch to zoom · Q / E to turn the city · press ? for all controls';
+  // First visit: one control at a time, and only those not used yet.
+  const touch = matchMedia('(pointer: coarse)').matches, d = CTL.did;
+  const teach = !FIRST_RUN || now() > 120000 ? '' : !d.pan ? 'Drag to look around the city.' : !d.zoom ? (touch ? 'Pinch to zoom.' : 'Scroll to zoom in and out.')
+    : !d.turn ? (touch ? 'Twist two fingers to turn the city and see behind the towers.' : 'Press Q or E to turn the city and see behind the towers.') : '';
+  if (FIRST_RUN && d.pan && d.zoom && d.turn) { FIRST_RUN = false; pref('seenControls', '1'); }
+  if (teach) hint = teach;
   else if (!owns.length) hint = (CHAIN.on ? (!CHAIN.me ? '' : state.grinding ? 'Your device is grinding coin. ' : 'Switch on Grinding coin to earn coin. ') : 'Your device is grinding for a sponsor. ') + 'Tap lots to compare prices: edge lots are cheapest, main-street lots get the most foot traffic.';
   else if (!owns.some(l => l.sign)) hint = 'Select your building and put up a sign. It counts a view each time it shows up legibly on another player’s screen.';
   else if (owns.every(l => l.floors < 3)) hint = 'Raise your building: every floor climbs the skyline board, and taller signs are easier to spot.';
@@ -3306,7 +3409,7 @@ function frame(now) {
   if (perf.on) performance.measure('sim', 'sim-start');
   updateCamera(dt);
   draw();
-  drawTurnFade();
+  drawTurnFade(); updateAct();
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; renderHud(); renderBoard(); renderGoals();
     const k = JSON.stringify([state.sales.length, state.selSpecial === 'market' && [...state.lots.values()].map(l => l.ask + (l.pending ? 'p' : '')).join(), state.selected && lot(...state.selected) && lot(...state.selected).ask, state.selSpecial, state.plaza.holder, state.plaza.top && state.plaza.top.amt, state.plaza.viewsToday, state.blimp.brand, state.blimp.days, state.blimp.viewsToday, state.selTaxi && [state.selTaxi.id, state.selTaxi.brand, state.selTaxi.days, state.selTaxi.viewsToday], state.selected, Math.floor(state.coin), state.selected && lot(...state.selected) && [lot(...state.selected).viewsToday, lot(...state.selected).floors, !!lot(...state.selected).pending, lot(...state.selected).owner, lot(...state.selected).style], CHAIN.on && [CHAIN.error, CHAIN.synced, CHAIN.me, CHAIN.wallet === undefined ? 0 : CHAIN.wallet ? 1 : 2, CHAIN.brandKey, String(CHAIN.balance)]]);
     if (k !== panelKey && !state.artPainting && !(document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName))) { panelKey = k; renderPanel(); } }
@@ -3354,9 +3457,9 @@ if (location.search.includes('demo') && !CHAIN.on) {
   // ?zoom=2 centers the camera on your banner plane (for close-up screenshots)
   const zp = new URLSearchParams(location.search).get('zoom');
   const at = qs.get('at');   // ?zoom=2&at=8,4 centres on a tile instead of the plane
-  if (zp && at) { cam.z = +zp; const [ax, ay] = at.split(',').map(Number), q = iso(ax, ay); cam.x = Math.round(cam.x + (innerWidth - 344) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); }
+  if (zp && at) { cam.z = +zp; const [ax, ay] = at.split(',').map(Number), q = iso(ax, ay); cam.x = Math.round(cam.x + (innerWidth - sideW()) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); }
   else if (zp) { cam.z = +zp; const q = up(iso((pl.s + pl.u) / 2, (pl.s - pl.u) / 2), pl.alt * cam.z);
-    cam.x = Math.round(cam.x + (innerWidth - 344) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); }
+    cam.x = Math.round(cam.x + (innerWidth - sideW()) / 2 - q.x); cam.y = Math.round(cam.y + innerHeight / 2 - q.y); }
 }
 
 // ?bench: time 120 forced draws (getImageData forces the canvas to rasterize, so
