@@ -17,11 +17,10 @@ export const isLot = (x, y) =>
   x % RULES.streetEvery !== 0 && y % RULES.streetEvery !== 0;
 export const lotKey = (x, y) => `lot/${x},${y}`;
 export const bldKey = (x, y) => `bld/${x},${y}`;
-export const holdKey = (x, y) => `hold/${x},${y}`;
+export const openKey = (x, y) => `open/${x},${y}`;
+export const CREATOR_KEY = "city/creator";
 export const artKey = (x, y) => `art/${x},${y}`;
 export const resKey = (who, name) => `res/${who}/${name}`;
-/** Millionths of a coin: the unit of a holding balance. */
-export const MICRO = 1_000_000n;
 export const brandKey = (who) => `user/${who}/brand`;
 
 /** The burn to claim the lot at x,y. */
@@ -55,30 +54,6 @@ export function parseBld(value) {
   return { floors, style: m[2], at: Number(m[3]), value };
 }
 export const bldValue = (floors, style, at) => `${floors} ${style} ${Math.round(at)}`;
-
-/** A lot's holding record: its prepaid balance in millionths of a coin, settled up to `at` (ms). */
-export function parseHold(value) {
-  const m = typeof value === "string" && /^([0-9]+) ([0-9]+)$/.exec(value);
-  if (!m || !DECIMAL.test(m[1]) || !DECIMAL.test(m[2])) return undefined;
-  return { paid: BigInt(m[1]), at: Number(m[2]), value };
-}
-export const holdValue = (paid, at) => `${paid} ${Math.round(at)}`;
-/**
- * What holding a lot priced at `price` cost between `from` and `to` (ms), in
- * millionths of a coin: the policy's own arithmetic. The charge is on the
- * posted price, or on the lot's claim price `base` if that is more.
- */
-export function holdingDue(price, base, from, to) {
-  if (to < from) throw new Error("Time does not run backwards");
-  return (price > base ? price : base) * BigInt(RULES.holdPpmPerDay) * BigInt(Math.round(to) - Math.round(from)) / BigInt(RULES.dayMs);
-}
-/** A lot's holding at `now`: what is due, what is left, and whether its balance has run out. */
-export function holding(lot, now) {
-  const base = lotPrice(lot.x, lot.y), perDay = (lot.price > base ? lot.price : base) * BigInt(RULES.holdPpmPerDay);
-  if (!lot.hold) return { due: 0n, left: 0n, lapsed: true, perDay };
-  const due = holdingDue(lot.price, base, lot.hold.at, Math.max(now, lot.hold.at));
-  return { due, left: lot.hold.paid > due ? lot.hold.paid - due : 0n, lapsed: lot.hold.paid < due, perDay };
-}
 
 /**
  * A lot's painting: `<motion>;<windows>;<ground>;<based on>`. Windows are 8
@@ -138,13 +113,11 @@ export async function city(state) {
     const m = /^lot\/([0-9]+),([0-9]+)$/.exec(key), lot = parseLot(value);
     if (!m || !lot) continue;
     const x = Number(m[1]), y = Number(m[2]);
-    if (isLot(x, y)) lots.set(`${x},${y}`, { x, y, ...lot, bld: undefined, hold: undefined, art: undefined });
+    if (isLot(x, y)) lots.set(`${x},${y}`, { x, y, ...lot, bld: undefined, art: undefined });
   }
-  for (const [prefix, field, parse] of [["hold/", "hold", parseHold], ["art/", "art", parseArt]]) {
-    for await (const [key, value] of state.list(prefix)) {
-      const m = /^[a-z]+\/([0-9]+),([0-9]+)$/.exec(key), lot = m && lots.get(`${m[1]},${m[2]}`);
-      if (lot) lot[field] = parse(value);
-    }
+  for await (const [key, value] of state.list("art/")) {
+    const m = /^art\/([0-9]+),([0-9]+)$/.exec(key), lot = m && lots.get(`${m[1]},${m[2]}`);
+    if (lot) lot.art = parseArt(value);
   }
   for await (const [key, value] of state.list("bld/")) {
     const m = /^bld\/([0-9]+),([0-9]+)$/.exec(key), lot = m && lots.get(`${m[1]},${m[2]}`);
@@ -155,58 +128,50 @@ export async function city(state) {
     const value = await state.get(brandKey(owner));
     if (value !== undefined) { const b = parseBrand(value); if (b) brands.set(owner, b); }
   }
-  return { lots, brands };
+  // Lots the creator has released for claiming, and who the creator is.
+  const open = new Set();
+  for await (const [key, value] of state.list("open/")) {
+    const m = /^open\/([0-9]+),([0-9]+)$/.exec(key);
+    if (m && value === "1" && isLot(Number(m[1]), Number(m[2]))) open.add(`${m[1]},${m[2]}`);
+  }
+  const creator = await state.get(CREATOR_KEY);
+  return { lots, brands, open, creator: typeof creator === "string" && ADDRESS.test(creator) ? creator : undefined };
 }
 
 // ---- writes: each returns { actions, payments } for one act, named against
 // what the writer read, so a stale view is refused, never misapplied.
 
-/**
- * The holding action a change to `lot` carries, settled at `now`, and the burn
- * it owes. The holder may add `topUp` coin; a holder whose balance has run out
- * pays what is owed. Someone else taking a lot whose balance has run out burns
- * its claim price, which becomes the new balance.
- */
-function settlement(lot, now, { topUp = 0n, holderSigns = true } = {}) {
-  if (!lot.hold) throw new Error("This lot has no holding record");
-  const base = lotPrice(lot.x, lot.y), old = lot.hold, at = Math.max(Math.round(now), old.at), due = holdingDue(lot.price, base, old.at, at);
-  const action = (paid) => ({ key: holdKey(lot.x, lot.y), oldValue: old.value, newValue: holdValue(paid, at) });
-  if (!holderSigns && old.paid < due) return { action: action((base + topUp) * MICRO), burn: base + topUp, lapsed: true };
-  const burn = topUp + (old.paid < due ? (due - old.paid + MICRO - 1n) / MICRO : 0n);
-  return { action: action(old.paid + burn * MICRO - due), burn, lapsed: false };
-}
 const burns = (...amounts) => { const total = amounts.reduce((sum, amount) => sum + amount, 0n); return total > 0n ? [{ to: BURN, amount: total }] : []; };
 
 /**
- * Claim an empty lot: burn its price, which is also its first holding
- * balance, and list it at `price`. With a `style` the claim also puts up a
- * 1-floor building; without one the lot stays bare. `prepay` adds to the balance.
+ * Claim a lot the creator has released: burn its price and list it at
+ * `price`. With a `style` the claim also puts up a 1-floor building; without
+ * one the lot stays bare. Naming the release record unchanged shows the lot
+ * is released.
  */
-export function claim(x, y, owner, price, style, now, prepay = 0n) {
+export function claim(x, y, owner, price, style, now) {
   return {
     actions: [
       { key: lotKey(x, y), newValue: lotValue(owner, price) },
-      { key: holdKey(x, y), newValue: holdValue((lotPrice(x, y) + prepay) * MICRO, now) },
+      { key: openKey(x, y), oldValue: "1", newValue: "1" },
       ...(style ? [{ key: bldKey(x, y), newValue: bldValue(1, style, now) }] : []),
     ],
-    payments: burns(lotPrice(x, y), prepay),
+    payments: burns(lotPrice(x, y)),
   };
 }
 /**
  * Build: the first floor on a bare lot is free; each later floor burns its
- * cost. Names the lot (unchanged, or at a new `price`, which settles its
- * holding) to prove ownership.
+ * cost. Names the lot (unchanged, or at a new `price`) to prove ownership.
  */
 export function raise(lot, now, price, style = "glass") {
-  const { bld } = lot, relist = price !== undefined && price !== lot.price, s = relist ? settlement(lot, now) : undefined;
+  const { bld } = lot;
   return {
     actions: [
-      { key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: relist ? lotValue(lot.owner, price) : lot.value },
-      ...(s ? [s.action] : []),
+      { key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: price === undefined ? lot.value : lotValue(lot.owner, price) },
       bld ? { key: bldKey(lot.x, lot.y), oldValue: bld.value, newValue: bldValue(bld.floors + 1, bld.style, now) }
         : { key: bldKey(lot.x, lot.y), newValue: bldValue(1, style, now) },
     ],
-    payments: burns(bld ? floorCost(bld.floors) : 0n, s ? s.burn : 0n),
+    payments: burns(bld ? floorCost(bld.floors) : 0n),
   };
 }
 /** Change a building's style, at no cost. */
@@ -217,27 +182,30 @@ export const restyle = (lot, style) => ({
   ],
   payments: [],
 });
-/** The owner sets a new price, settling the holding up to `now` at the old one. */
-export function reprice(lot, price, now) {
-  const s = settlement(lot, now);
-  return { actions: [{ key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: lotValue(lot.owner, price) }, s.action], payments: burns(s.burn) };
-}
-/** The owner burns `coin` into the lot's holding balance. */
-export function topUp(lot, now, coin) {
-  const s = settlement(lot, now, { topUp: coin });
-  return { actions: [{ key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: lot.value }, s.action], payments: burns(s.burn) };
-}
-/**
- * `buyer` takes the lot and lists it at `price`: paying its owner the listed
- * price and inheriting the holding balance, or, if the balance has run out,
- * burning the lot's claim price and paying the owner nothing.
- */
-export function buy(lot, buyer, price, now) {
+/** The owner sets a new price. */
+export const reprice = (lot, price) => ({
+  actions: [{ key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: lotValue(lot.owner, price) }],
+  payments: [],
+});
+/** `buyer` takes the lot at its listed price, and lists it at `price`. */
+export function buy(lot, buyer, price) {
   if (lot.owner === buyer) throw new Error("You already own it");
-  const s = settlement(lot, now, { holderSigns: false });
   return {
-    actions: [{ key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: lotValue(buyer, price) }, s.action],
-    payments: s.lapsed ? burns(s.burn) : [{ to: lot.owner, amount: lot.price }],
+    actions: [{ key: lotKey(lot.x, lot.y), oldValue: lot.value, newValue: lotValue(buyer, price) }],
+    payments: [{ to: lot.owner, amount: lot.price }],
+  };
+}
+/** The first to name themselves creator founds the city; the creator may hand it on. */
+export const found = (who, old) => ({ actions: [{ key: CREATOR_KEY, ...(old !== undefined && { oldValue: old }), newValue: who }], payments: [] });
+/** The creator releases lots for claiming (or withdraws ones nobody has claimed): `lots` is [[x, y], ...]. */
+export function release(creator, lots, withdraw = false) {
+  for (const [x, y] of lots) if (!isLot(x, y)) throw new Error(`(${x},${y}) is not a lot`);
+  return {
+    actions: [
+      { key: CREATOR_KEY, oldValue: creator, newValue: creator },
+      ...lots.map(([x, y]) => (withdraw ? { key: openKey(x, y), oldValue: "1" } : { key: openKey(x, y), newValue: "1" })),
+    ],
+    payments: [],
   };
 }
 /** The owner paints the lot: `art` is { motion, windows, ground, basedOn }. */
@@ -310,7 +278,7 @@ export async function explain(state, act, balance) {
       if (was && is && was.price !== is.price) return `The price changed to ${is.price} before your write landed.`;
     }
     if (key.startsWith("bld/")) return "The building changed before your write landed.";
-    if (key.startsWith("hold/")) return "The lot's holding was settled by another write first. Try again.";
+    if (key.startsWith("open/")) return now === undefined ? "The city's creator hasn't released this lot yet." : "The lot's release changed before your write landed. Try again.";
     return "Something changed before your write landed. Try again.";
   }
   const owed = act.payments.reduce((s, p) => s + p.amount, 0n);

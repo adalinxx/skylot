@@ -75,13 +75,9 @@ class Tx {
   burn(amount) {
     return this.pay(BURN, amount);
   }
-  /** The holding record a claim opens, with nothing above the claim's own burn. */
+  /** Names the lot's release record unchanged, as a claim does: the creator has released it. */
   open(key) {
-    return this.write(`hold/${key}`, undefined, `0 ${NOW}`);
-  }
-  /** A holding record settled again at the moment it was last settled: nothing is due. */
-  settle(key) {
-    return this.write(`hold/${key}`, `1000000 ${NOW}`, `1000000 ${NOW}`);
+    return this.write(`open/${key}`, "1", "1");
   }
   ok(timestamp = NOW) {
     return run(context(body(this.actions, this.signers, this.coin), { timestamp }));
@@ -97,7 +93,7 @@ const claim = (who, key, burn) =>
     .write(`bld/${key}`, undefined, bld(1, "glass", NOW))
     .burn(burn);
 const raise = (old, next, burn, signer = ALICE) =>
-  by(signer).write("lot/1,1", lot(signer, 20), lot(signer, 20)).settle("1,1").write("bld/1,1", old, next).burn(burn);
+  by(signer).write("lot/1,1", lot(signer, 20), lot(signer, 20)).write("bld/1,1", old, next).burn(burn);
 
 test("the burn address is the dag-cbor CIDv1 of sha256(\"skylot:burn\")", () => {
   assert.equal(cidV1DagCbor(utf8("skylot:burn")), BURN);
@@ -128,7 +124,7 @@ test("a claim burns its price and builds one floor, signed by the new holder", (
   assert.ok(claim(ALICE, "1,1", 12).burn(8).ok());
   assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").write("bld/1,1", undefined, bld(1, "glass", NOW)).ok());
   assert.ok(by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").burn(20).ok(), "a claim may leave the lot bare");
-  assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).burn(20).ok(), "a claim opens its holding record");
+  assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).burn(20).ok(), "a lot is claimed only once it is released");
   assert.ok(
     !by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").write("bld/1,1", undefined, bld(2, "glass", NOW)).burn(34).ok(),
   );
@@ -160,24 +156,24 @@ test("lot keys and values have one spelling", () => {
 });
 
 test("the holder reprices or gives away a lot, but never deletes it", () => {
-  assert.ok(by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 10_000)).settle("1,1").ok());
-  assert.ok(by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(BOB, 1)).settle("1,1").ok());
-  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20)).settle("1,1").ok());
-  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), ALICE).settle("1,1").ok());
+  assert.ok(by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 10_000)).ok());
+  assert.ok(by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(BOB, 1)).ok());
+  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20)).ok());
+  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), ALICE).ok());
 });
 
 test("anyone else takes a lot by paying its holder the listed price", () => {
-  const buy = (paid) => by(BOB).write("lot/1,1", lot(ALICE, 50), lot(BOB, 900)).settle("1,1").pay(BOB, -paid).pay(ALICE, paid);
+  const buy = (paid) => by(BOB).write("lot/1,1", lot(ALICE, 50), lot(BOB, 900)).pay(BOB, -paid).pay(ALICE, paid);
   assert.ok(buy(50).ok());
   assert.ok(!buy(49).ok());
-  assert.ok(!by(BOB).write("lot/1,1", lot(ALICE, 50), lot(BOB, 900)).settle("1,1").ok());
-  assert.ok(!by(BOB).write("lot/1,1", lot(ALICE, 50), lot(BOB, 900)).settle("1,1").burn(50).ok());
+  assert.ok(!by(BOB).write("lot/1,1", lot(ALICE, 50), lot(BOB, 900)).ok());
+  assert.ok(!by(BOB).write("lot/1,1", lot(ALICE, 50), lot(BOB, 900)).burn(50).ok());
   // Several lots from one holder are paid for together.
   const many = (paid) =>
     by(BOB)
-      .write("lot/1,1", lot(ALICE, 50), lot(BOB, 9)).settle("1,1")
-      .write("lot/2,1", lot(ALICE, 30), lot(BOB, 9)).settle("2,1")
-      .write("lot/3,1", lot(CAROL, 7), lot(BOB, 9)).settle("3,1")
+      .write("lot/1,1", lot(ALICE, 50), lot(BOB, 9))
+      .write("lot/2,1", lot(ALICE, 30), lot(BOB, 9))
+      .write("lot/3,1", lot(CAROL, 7), lot(BOB, 9))
       .pay(ALICE, paid)
       .pay(CAROL, 7);
   assert.ok(many(80).ok());
@@ -185,7 +181,7 @@ test("anyone else takes a lot by paying its holder the listed price", () => {
   // The buyer raises the bought building in the same transaction.
   const build = (burn) =>
     by(BOB)
-      .write("lot/1,1", lot(ALICE, 50), lot(BOB, 9)).settle("1,1")
+      .write("lot/1,1", lot(ALICE, 50), lot(BOB, 9))
       .write("bld/1,1", bld(3, "glass", 5), bld(4, "brick", NOW))
       .pay(ALICE, 50)
       .burn(burn);
@@ -196,7 +192,7 @@ test("anyone else takes a lot by paying its holder the listed price", () => {
 test("a lot held by the burn address is bought on top of every burn", () => {
   const tx = (burned) =>
     by(BOB)
-      .write("lot/1,1", lot(BURN, 30), lot(BOB, 9)).settle("1,1")
+      .write("lot/1,1", lot(BURN, 30), lot(BOB, 9))
       .write("lot/2,1", undefined, lot(BOB, 9)).open("2,1")
       .write("bld/2,1", undefined, bld(1, "glass", NOW))
       .burn(burned);
@@ -214,7 +210,7 @@ test("each new floor burns 14 × 2^(floors − 1), one floor at a time", () => {
   assert.ok(!raise(bld(30, "glass", 5), bld(31, "glass", NOW), 10n ** 15n).ok());
   assert.ok(!raise(bld(1, "glass", 5), bld(3, "glass", NOW), 10n ** 15n).ok());
   assert.ok(!raise(bld(3, "glass", 5), bld(2, "glass", NOW), 0).ok());
-  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).settle("1,1").write("bld/1,1", bld(3, "glass", 5)).ok());
+  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", bld(3, "glass", 5)).ok());
 });
 
 test("a restyle is free and keeps its time", () => {
@@ -236,9 +232,9 @@ test("a changed time is within ten minutes of the block's timestamp", () => {
 test("only the lot's signing holder builds", () => {
   const up = [bld(1, "glass", 5), bld(2, "glass", NOW)];
   assert.ok(!by(ALICE).write("bld/1,1", ...up).burn(14).ok());
-  assert.ok(!by(BOB).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).settle("1,1").write("bld/1,1", ...up).pay(ALICE, 20).burn(14).ok());
-  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(BOB, 20)).settle("1,1").write("bld/1,1", ...up).burn(14).ok());
-  assert.ok(by(ALICE, BOB).write("lot/1,1", lot(ALICE, 20), lot(BOB, 20)).settle("1,1").write("bld/1,1", ...up).burn(14).ok());
+  assert.ok(!by(BOB).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", ...up).pay(ALICE, 20).burn(14).ok());
+  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(BOB, 20)).write("bld/1,1", ...up).burn(14).ok());
+  assert.ok(by(ALICE, BOB).write("lot/1,1", lot(ALICE, 20), lot(BOB, 20)).write("bld/1,1", ...up).burn(14).ok());
   // A building is created only with its lot.
   assert.ok(by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", undefined, bld(1, "glass", NOW)).ok(), "the first floor is free on a bare lot");
   assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", undefined, bld(2, "glass", NOW)).burn(14).ok());
@@ -319,21 +315,18 @@ test("chain/spec.json names the committed module, which is this build", () => {
   assert.equal(spec.maxBlockSize, 1000000);
 });
 
-test("holding: a change settles the charge, and a lot whose balance ran out is taken by burning", () => {
-  const DAY = rules.dayMs, held = (signers, next, paid, left) =>
-    by(...signers).write("lot/1,1", lot(ALICE, 100), next).write("hold/1,1", `${paid} ${NOW - 10 * DAY}`, `${left} ${NOW}`);
-  // Ten days at a price of 100 cost ten coin.
-  assert.ok(held([ALICE], lot(ALICE, 300), 15_000_000, 5_000_000).ok());
-  assert.ok(!held([ALICE], lot(ALICE, 300), 15_000_000, 5_000_001).ok());
-  assert.ok(held([ALICE], lot(ALICE, 300), 15_000_000, 5_000_001).burn(1).ok());
-  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 100), lot(ALICE, 300)).ok(), "a change needs its settlement");
-  // A buyer pays the holder and inherits what is left.
-  assert.ok(held([BOB], lot(BOB, 50), 15_000_000, 5_000_000).pay(ALICE, 100).ok());
-  assert.ok(!held([BOB], lot(BOB, 50), 15_000_000, 5_000_000).pay(ALICE, 99).ok());
-  // Run out: taken for the claim price (20), burned, with nothing to the old holder.
-  assert.ok(held([BOB], lot(BOB, 50), 9_999_999, 20_000_000).burn(20).ok());
-  assert.ok(!held([BOB], lot(BOB, 50), 9_999_999, 20_000_000).burn(19).ok());
-  assert.ok(!held([BOB], lot(BOB, 50), 9_999_999, 0).pay(ALICE, 100).ok());
+test("the creator founds the city and releases its lots", () => {
+  assert.ok(by(ALICE).write("city/creator", undefined, ALICE).ok());
+  assert.ok(!by(BOB).write("city/creator", undefined, ALICE).ok());
+  assert.ok(by(ALICE).write("city/creator", ALICE, BOB).ok());
+  assert.ok(!by(BOB).write("city/creator", ALICE, BOB).ok());
+  const as = (who) => by(who).write("city/creator", ALICE, ALICE);
+  assert.ok(as(ALICE).write("open/1,1", undefined, "1").write("open/2,1", undefined, "1").ok());
+  assert.ok(as(ALICE).write("open/1,1", "1").ok());
+  assert.ok(!as(BOB).write("open/1,1", undefined, "1").ok());
+  assert.ok(!by(ALICE).write("open/1,1", undefined, "1").ok());
+  // A claimant can't release the lot in the claim itself.
+  assert.ok(!by(BOB).write("lot/1,1", undefined, lot(BOB, 9)).write("open/1,1", undefined, "1").burn(20).ok());
 });
 
 test("paintings and resident slots", () => {

@@ -4,15 +4,14 @@
 //! enforces"); every number is from `chain/rules.json`, embedded in
 //! `rules.rs`. Seven key shapes are allowed, and any other key is refused:
 //!
-//! - `lot/<x>,<y>`: `<holder>@<price>`. Claimed by burning the lot's price.
-//!   The holder may change it in any way but delete it; anyone else may take
-//!   it by paying the old holder its listed price in the same transaction,
-//!   or, once its holding balance has run out, by burning the lot's price.
-//! - `hold/<x>,<y>`: `<paid> <at>`: the lot's prepaid holding balance in
-//!   millionths of a coin, settled up to the time `at`. Opened by the claim
-//!   and settled by every change to the lot. Holding burns
-//!   `HOLD_PPM_PER_DAY` millionths of the posted price a day (never less than
-//!   that share of the lot's claim price) from the balance.
+//! - `city/creator`: the address of the city's creator. Whoever writes it
+//!   first is the creator; only they hand it on.
+//! - `open/<x>,<y>`: `1` once the creator has released the lot for claiming.
+//!   Only the creator writes it; anyone may name it unchanged.
+//! - `lot/<x>,<y>`: `<holder>@<price>`. A released lot is claimed by burning
+//!   its price. The holder may change it in any way but delete it; anyone
+//!   else may take it by paying the old holder its listed price in the same
+//!   transaction.
 //! - `bld/<x>,<y>`: `<floors> <style> <at>`, written only alongside an action
 //!   on `lot/<x>,<y>` whose new holder signs. Each new floor burns its cost.
 //! - `art/<x>,<y>`: the lot's painting (windows and ground), written by the
@@ -57,7 +56,8 @@ fn check(context: &[u8]) -> Option<()> {
         let action = action?;
         let owed = match Key::parse(action.key)? {
             Key::Lot(lot) => check_lot(&body, &action, &lot)?,
-            Key::Hold(lot) => check_hold(&body, &action, &lot, now)?,
+            Key::Creator => check_creator(&body, &action).map(|()| 0)?,
+            Key::Open(lot) => check_open(&body, &action, &lot).map(|()| 0)?,
             Key::Building(lot) => check_building(&body, &action, &lot, now)?,
             Key::Art(lot) => check_art(&body, &action, &lot).map(|()| 0)?,
             Key::Resident { owner } => check_resident(&body, &action, owner)?,
@@ -65,13 +65,8 @@ fn check(context: &[u8]) -> Option<()> {
         };
         burn = burn.checked_add(owed)?;
     }
-    // Every key reaching here parsed, so `lot/` names a lot. A lot whose
-    // balance has run out is taken by burning, not by paying its holder.
-    body.check_payments(|key| {
-        key.strip_prefix(b"lot/")
-            .and_then(Lot::parse)
-            .is_some_and(|lot| !lapsed(&body, &lot))
-    })?;
+    // Every key reaching here parsed, so `lot/` names a lot.
+    body.check_payments(|key| key.starts_with(b"lot/"))?;
     if burn > 0 && body.credited(BURN)? < burn {
         return None;
     }
@@ -103,8 +98,9 @@ impl<'a> Lot<'a> {
 }
 
 enum Key<'a> {
+    Creator,
+    Open(Lot<'a>),
     Lot(Lot<'a>),
-    Hold(Lot<'a>),
     Building(Lot<'a>),
     Art(Lot<'a>),
     Resident { owner: &'a [u8] },
@@ -116,8 +112,11 @@ impl<'a> Key<'a> {
         if let Some(coordinates) = key.strip_prefix(b"lot/") {
             return Some(Key::Lot(Lot::parse(coordinates)?));
         }
-        if let Some(coordinates) = key.strip_prefix(b"hold/") {
-            return Some(Key::Hold(Lot::parse(coordinates)?));
+        if key == CREATOR_KEY {
+            return Some(Key::Creator);
+        }
+        if let Some(coordinates) = key.strip_prefix(b"open/") {
+            return Some(Key::Open(Lot::parse(coordinates)?));
         }
         if let Some(coordinates) = key.strip_prefix(b"bld/") {
             return Some(Key::Building(Lot::parse(coordinates)?));
@@ -153,42 +152,8 @@ pub fn lot_value(value: &[u8]) -> Option<(&[u8], u64)> {
     is_address(holder).then_some((holder, price))
 }
 
-/// Millionths of a coin: the unit of a holding balance.
-pub const MICRO: u128 = 1_000_000;
-
-/// A holding value, `<paid> <at>`: the balance in millionths of a coin and
-/// the time it is settled up to, both canonical decimals.
-pub fn hold_value(value: &[u8]) -> Option<(u128, u64)> {
-    let mut parts = value.split(|&byte| byte == b' ');
-    let paid = decimal(parts.next()?)? as u128;
-    let at = decimal(parts.next()?)?;
-    parts.next().is_none().then_some((paid, at))
-}
-
-/// What holding a lot priced at `price` cost between `from` and `to`, in
-/// millionths of a coin. The charge is on the posted price, or on the lot's
-/// claim price `base` if that is more. Time does not run backwards.
-pub fn holding_due(price: u64, base: u64, from: u64, to: u64) -> Option<u128> {
-    let elapsed = to.checked_sub(from)? as u128;
-    (price.max(base) as u128)
-        .checked_mul(HOLD_PPM_PER_DAY as u128)?
-        .checked_mul(elapsed)?
-        .checked_div(DAY_MS as u128)
-}
-
-/// Whether the transaction takes a lot whose balance has run out: its holding
-/// record, settled to the new time, owes more than it holds, and the holder
-/// has not signed.
-fn lapsed(body: &Body, lot: &Lot) -> bool {
-    let run_out = || {
-        let hold = find(body, b"hold/", lot.coordinates)?;
-        let (paid, from) = hold_value(hold.old_value?)?;
-        let (_, to) = hold_value(hold.new_value?)?;
-        let (holder, price) = lot_value(find(body, b"lot/", lot.coordinates)?.old_value?)?;
-        Some(body.is_signer(holder).is_none() && paid < holding_due(price, lot.price, from, to)?)
-    };
-    run_out().unwrap_or(false)
-}
+/// The record naming the city's creator.
+pub const CREATOR_KEY: &[u8] = b"city/creator";
 
 /// A building value, `<floors> <style> <at>`: 1 ≤ floors ≤ `MAX_FLOORS`, a
 /// known style, and `at` a canonical decimal.
@@ -223,8 +188,10 @@ fn check_lot(body: &Body, action: &Action, lot: &Lot) -> Option<u128> {
     // The new value carries a holder and a price; deleting is refused.
     lot_value(action.new_value?)?;
     let Some(old) = action.old_value else {
-        // A claim: the same transaction opens the lot's holding record.
-        if find(body, b"hold/", lot.coordinates)?.old_value.is_some() {
+        // A claim: the creator has released the lot, shown by naming its
+        // release record unchanged.
+        let release = find(body, b"open/", lot.coordinates)?;
+        if release.old_value.is_none() || release.new_value != release.old_value {
             return None;
         }
         return Some(lot.price as u128);
@@ -233,52 +200,40 @@ fn check_lot(body: &Body, action: &Action, lot: &Lot) -> Option<u128> {
     // The old holder may do anything; anyone else is buying, at the price
     // `check_payments` holds them to.
     body.check_token_write(action, |_| Some(()))?;
-    let holder_signs = body.is_signer(holder).is_some();
-    if holder_signs && action.new_value == Some(old) {
-        // Named unchanged, to show who holds it.
+    if body.is_signer(holder).is_some() {
         return Some(0);
-    }
-    // Any change settles the holding record in the same transaction.
-    find(body, b"hold/", lot.coordinates)?;
-    if holder_signs {
-        return Some(0);
-    }
-    if lapsed(body, lot) {
-        // Taken after its balance ran out: the lot's price is burned again.
-        return Some(lot.price as u128);
     }
     // Paying the burn address for a lot it holds is a burn of its own, so
     // the same credit can't also pay for another burn.
     Some(if holder == BURN { price as u128 } else { 0 })
 }
 
-/// A holding write; returns the burn it owes. The burn that claims or takes
-/// a lapsed lot is also its first balance, so only a balance above the lot's
-/// price owes more.
-fn check_hold(body: &Body, action: &Action, lot: &Lot, now: i64) -> Option<u128> {
-    // The record is never deleted, and every write settles it to a recent time.
-    let (paid, at) = hold_value(action.new_value?)?;
-    recent(at, now)?;
-    let deed = find(body, b"lot/", lot.coordinates)?;
-    lot_value(deed.new_value?)?;
-    let claimed = (lot.price as u128).checked_mul(MICRO)?;
-    let Some(old) = action.old_value else {
-        // Opened by the lot's claim.
-        if deed.old_value.is_some() {
-            return None;
-        }
-        return Some(paid.saturating_sub(claimed).div_ceil(MICRO));
-    };
-    let (paid_old, at_old) = hold_value(old)?;
-    let (holder, price) = lot_value(deed.old_value?)?;
-    let due = holding_due(price, lot.price, at_old, at)?;
-    if body.is_signer(holder).is_none() && paid_old < due {
-        // Lapsed and taken: what was owed is forgiven with the old holding.
-        return Some(paid.saturating_sub(claimed).div_ceil(MICRO));
+/// The creator record. Whoever first writes it, naming themselves, is the
+/// city's creator. Anyone may name it unchanged; only the creator hands it on,
+/// and it is never deleted.
+fn check_creator(body: &Body, action: &Action) -> Option<()> {
+    let new = action.new_value.filter(|new| is_address(new))?;
+    match action.old_value {
+        None => body.is_signer(new),
+        Some(old) if old == new => Some(()),
+        Some(old) => body.is_signer(old),
     }
-    // The holder settling, or a buyer who inherits the balance: what the new
-    // balance and the charge exceed the old balance by is burned.
-    Some(paid.checked_add(due)?.saturating_sub(paid_old).div_ceil(MICRO))
+}
+
+/// A release record. The creator releases a lot for claiming by writing `1`,
+/// and may withdraw it by deleting the record, shown by naming the creator
+/// record unchanged and signing as the address it holds. Anyone may name a
+/// release unchanged, which is how a claim shows its lot is released.
+fn check_open(body: &Body, action: &Action, _lot: &Lot) -> Option<()> {
+    if action.old_value.is_some() && action.new_value == action.old_value {
+        return Some(());
+    }
+    if action.new_value.is_some_and(|new| new != b"1") {
+        return None;
+    }
+    let creator = find(body, CREATOR_KEY, b"")?;
+    let holder = creator.old_value.filter(|&old| creator.new_value == Some(old))?;
+    body.is_signer(holder)
 }
 
 /// A painting write: only the lot's holder paints, shown by an action on the

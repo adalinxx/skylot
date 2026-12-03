@@ -31,10 +31,6 @@ pub const MAX_FLOORS: u64 = ${rules.maxFloors};
 pub const TIME_WINDOW_MS: u64 = ${rules.timeWindowMs};
 pub const BRAND_MAX_BYTES: usize = ${rules.brandMaxBytes};
 pub const USER_MAX_BYTES: usize = ${rules.userMaxBytes};
-/// Holding a lot burns this many millionths of its posted price (or of its
-/// claim price, if that is more) per \`DAY_MS\`, from the lot's balance.
-pub const HOLD_PPM_PER_DAY: u64 = ${rules.holdPpmPerDay};
-pub const DAY_MS: u64 = ${rules.dayMs};
 pub const ART_MAX_BYTES: usize = ${rules.artMaxBytes};
 /// The burn to open a resident slot (\`res/<a>/<name>\`).
 pub const RESIDENT_COST: u64 = ${rules.residentCost};

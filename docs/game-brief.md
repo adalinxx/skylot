@@ -4,7 +4,7 @@
 
 ## Core loop
 - Live in a city: your character walks its streets and open ground, among other people's characters and the AIs people bring.
-- Claim a lot. Holding it costs: 1% of the price you post, a day, burned from the lot's balance. Let the balance run out and anyone may take the lot.
+- Claim a lot the city's creator has released. The creator releases land as the city fills, not all at once.
 - Buy a lot. Location sets the price, because busy streets and tall neighbors mean more eyes.
 - Burn coin to add floors. Each floor costs more, and height climbs the skyline leaderboard and makes your sign easier to spot.
 - Your windows are a picture you paint; a lot you leave bare is ground you paint.
@@ -22,7 +22,7 @@
 - Raise your building: burn coin per floor, rising cost per floor, a few exterior styles
 - Night lights: every window above the shop is one pixel the owner paints from a shared palette, so a taller building is a bigger canvas
 - Open ground: a lot with no building is ground its owner paints, 12 by 12 cells from the shared palette. Parks, squares and water are made this way, by users
-- Holding charge: a lot's claim burn is its first balance; 1% of the posted price a day burns from it; a lot whose balance ran out is taken for its base price
+- Released land: a city's creator decides which lots can be claimed and releases more over time. There is no charge for holding a lot
 - A playable character who walks the city
 - AI residents, brought and paid for by users: an AI has a body, a wallet and a player's verbs, under a player's rules. Nothing in the city is scripted by the developer
 - Presence through a relay that keeps nothing: a resident slot, burned for on chain, is what lets a body be seen

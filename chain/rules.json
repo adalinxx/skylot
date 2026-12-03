@@ -7,8 +7,6 @@
  "timeWindowMs": 600000,
  "brandMaxBytes": 32768,
  "userMaxBytes": 4096,
- "holdPpmPerDay": 10000,
- "dayMs": 86400000,
  "artMaxBytes": 512,
  "residentCost": 50,
  "residentMaxBytes": 256,

@@ -80,13 +80,9 @@ impl Tx {
     fn burn(self, amount: i64) -> Self {
         self.pay(BURN_ADDRESS, amount)
     }
-    /// The holding record a claim of `x,y` opens, with nothing above the claim's own burn.
+    /// Names the release record of `x,y` unchanged, as a claim does: the creator has released the lot.
     fn open(self, x: u32, y: u32) -> Self {
-        self.write(&format!("hold/{x},{y}"), None, Some(&hold(0, NOW)))
-    }
-    /// A holding record settled again at the moment it was last settled: no time has passed, so nothing is due.
-    fn settle(self, x: u32, y: u32) -> Self {
-        self.write(&format!("hold/{x},{y}"), Some(&hold(MICRO, NOW)), Some(&hold(MICRO, NOW)))
+        self.write(&format!("open/{x},{y}"), Some("1"), Some("1"))
     }
 
     fn body(&self, absent: Absent) -> Vec<u8> {
@@ -208,9 +204,6 @@ fn carol() -> &'static str {
 fn lot(holder: &str, price: u64) -> String {
     format!("{holder}@{price}")
 }
-fn hold(paid: u128, at: i64) -> String {
-    format!("{paid} {at}")
-}
 fn bld(floors: u64, style: &str, at: i64) -> String {
     format!("{floors} {style} {at}")
 }
@@ -240,8 +233,6 @@ fn embedded_rules_match_rules_json() {
     assert_eq!(number("timeWindowMs"), TIME_WINDOW_MS);
     assert_eq!(number("brandMaxBytes"), BRAND_MAX_BYTES as u64);
     assert_eq!(number("userMaxBytes"), USER_MAX_BYTES as u64);
-    assert_eq!(number("holdPpmPerDay"), HOLD_PPM_PER_DAY);
-    assert_eq!(number("dayMs"), DAY_MS);
     assert_eq!(number("artMaxBytes"), ART_MAX_BYTES as u64);
     assert_eq!(number("residentCost"), RESIDENT_COST);
     assert_eq!(number("residentMaxBytes"), RESIDENT_MAX_BYTES as u64);
@@ -419,7 +410,7 @@ fn a_lot_value_is_an_address_at_a_positive_price() {
         .write("bld/1,1", None, Some(&bld(1, "glass", NOW)))
         .burn(20);
     assert!(max.ok());
-    assert!(claim(a, 1, 1, 20).write("lot/2,1", Some(&lot(a, 5)), Some(&lot(a, 1))).settle(2, 1).ok());
+    assert!(claim(a, 1, 1, 20).write("lot/2,1", Some(&lot(a, 5)), Some(&lot(a, 1))).ok());
 }
 
 // ---------------------------------------------------------------------------
@@ -428,7 +419,7 @@ fn a_lot_value_is_an_address_at_a_positive_price() {
 #[test]
 fn the_holder_reprices_or_gives_away_but_never_deletes() {
     let held = lot(alice(), 20);
-    let by_alice = |new: Option<&str>| Tx::by(&[alice()]).write("lot/1,1", Some(&held), new).settle(1, 1);
+    let by_alice = |new: Option<&str>| Tx::by(&[alice()]).write("lot/1,1", Some(&held), new);
     assert!(by_alice(Some(&lot(alice(), 1000))).ok());
     assert!(by_alice(Some(&lot(alice(), 20))).ok()); // naming it unchanged
     assert!(by_alice(Some(&lot(bob(), 1))).ok()); // a gift
@@ -442,28 +433,28 @@ fn anyone_else_takes_a_lot_by_paying_its_price() {
     let held = lot(alice(), 50);
     let buy = |paid: i64| {
         Tx::by(&[bob()])
-            .write("lot/1,1", Some(&held), Some(&lot(bob(), 9000))).settle(1, 1)
+            .write("lot/1,1", Some(&held), Some(&lot(bob(), 9000)))
             .pay(bob(), -paid)
             .pay(alice(), paid)
     };
     assert!(buy(50).ok());
     assert!(buy(51).ok());
     assert!(!buy(49).ok());
-    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), Some(&lot(bob(), 1))).settle(1, 1).ok());
+    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), Some(&lot(bob(), 1))).ok());
     // Buying also may not delete or leave a bad value.
-    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), None).settle(1, 1).pay(alice(), 50).ok());
-    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), Some(bob())).settle(1, 1).pay(alice(), 50).ok());
+    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), None).pay(alice(), 50).ok());
+    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), Some(bob())).pay(alice(), 50).ok());
     // Paying the burn address is not paying Alice.
-    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), Some(&lot(bob(), 1))).settle(1, 1).burn(50).ok());
+    assert!(!Tx::by(&[bob()]).write("lot/1,1", Some(&held), Some(&lot(bob(), 1))).burn(50).ok());
 }
 
 #[test]
 fn several_lots_from_one_holder_are_paid_for_together() {
     let buy = |paid: i64| {
         Tx::by(&[bob()])
-            .write("lot/1,1", Some(&lot(alice(), 50)), Some(&lot(bob(), 9))).settle(1, 1)
-            .write("lot/2,1", Some(&lot(alice(), 30)), Some(&lot(bob(), 9))).settle(2, 1)
-            .write("lot/3,1", Some(&lot(carol(), 7)), Some(&lot(bob(), 9))).settle(3, 1)
+            .write("lot/1,1", Some(&lot(alice(), 50)), Some(&lot(bob(), 9)))
+            .write("lot/2,1", Some(&lot(alice(), 30)), Some(&lot(bob(), 9)))
+            .write("lot/3,1", Some(&lot(carol(), 7)), Some(&lot(bob(), 9)))
             .pay(alice(), paid)
             .pay(carol(), 7)
     };
@@ -476,7 +467,7 @@ fn several_lots_from_one_holder_are_paid_for_together() {
 fn a_buyer_builds_on_the_lot_in_the_same_transaction() {
     let tx = |burn: i64| {
         Tx::by(&[bob()])
-            .write("lot/1,1", Some(&lot(alice(), 50)), Some(&lot(bob(), 9))).settle(1, 1)
+            .write("lot/1,1", Some(&lot(alice(), 50)), Some(&lot(bob(), 9)))
             .write("bld/1,1", Some(&bld(3, "glass", 5)), Some(&bld(4, "stone", NOW)))
             .pay(alice(), 50)
             .burn(burn)
@@ -485,7 +476,7 @@ fn a_buyer_builds_on_the_lot_in_the_same_transaction() {
     assert!(!tx(55).ok());
     // The seller can't build on a lot they are handing over.
     assert!(!Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 50)), Some(&lot(bob(), 9))).settle(1, 1)
+        .write("lot/1,1", Some(&lot(alice(), 50)), Some(&lot(bob(), 9)))
         .write("bld/1,1", Some(&bld(3, "glass", 5)), Some(&bld(4, "glass", NOW)))
         .burn(56)
         .ok());
@@ -497,7 +488,7 @@ fn a_lot_held_by_the_burn_address_is_bought_on_top_of_every_burn() {
     // address, and that payment can't also pay for a claim.
     let tx = |burned: i64| {
         Tx::by(&[bob()])
-            .write("lot/1,1", Some(&lot(BURN_ADDRESS, 30)), Some(&lot(bob(), 9))).settle(1, 1)
+            .write("lot/1,1", Some(&lot(BURN_ADDRESS, 30)), Some(&lot(bob(), 9)))
             .write("lot/2,1", None, Some(&lot(bob(), 9))).open(2, 1)
             .write("bld/2,1", None, Some(&bld(1, "glass", NOW)))
             .burn(burned)
@@ -507,7 +498,7 @@ fn a_lot_held_by_the_burn_address_is_bought_on_top_of_every_burn() {
     assert!(!tx(51).ok());
     // Alone, the purchase pays the price.
     let alone = |burned| {
-        Tx::by(&[bob()]).write("lot/1,1", Some(&lot(BURN_ADDRESS, 30)), Some(&lot(bob(), 9))).settle(1, 1).burn(burned)
+        Tx::by(&[bob()]).write("lot/1,1", Some(&lot(BURN_ADDRESS, 30)), Some(&lot(bob(), 9))).burn(burned)
     };
     assert!(alone(30).ok());
     assert!(!alone(29).ok());
@@ -517,133 +508,68 @@ fn a_lot_held_by_the_burn_address_is_bought_on_top_of_every_burn() {
 fn a_malformed_old_lot_value_is_refused() {
     // Consensus would not have stored one, but the policy does not assume so.
     for old in [alice().to_string(), format!("{}@0", alice()), "junk".into()] {
-        assert!(!Tx::by(&[alice()]).write("lot/1,1", Some(&old), Some(&lot(alice(), 5))).settle(1, 1).ok(), "{old}");
+        assert!(!Tx::by(&[alice()]).write("lot/1,1", Some(&old), Some(&lot(alice(), 5))).ok(), "{old}");
     }
 }
 
 // ---------------------------------------------------------------------------
-// Holding.
-
-const DAY: i64 = DAY_MS as i64;
+// The creator, and the lots they release.
 
 #[test]
-fn holding_costs_one_percent_of_the_price_a_day_and_never_less_than_of_the_claim_price() {
-    assert_eq!(holding_due(100, 20, 0, DAY_MS), Some(MICRO));
-    assert_eq!(holding_due(100, 20, 0, DAY_MS / 2), Some(MICRO / 2));
-    assert_eq!(holding_due(5, 20, 0, DAY_MS), Some(MICRO / 5));
-    assert_eq!(holding_due(100, 20, 7, 7), Some(0));
-    assert_eq!(holding_due(100, 20, 10, 5), None);
-    assert_eq!(holding_due(u64::MAX, 20, 0, u64::MAX), None);
+fn whoever_first_names_themselves_is_the_creator_and_only_they_hand_it_on() {
+    let found = |who: &str, value: &str| Tx::by(&[who]).write("city/creator", None, Some(value));
+    assert!(found(alice(), alice()).ok());
+    // Nobody is named creator without signing, and the value is an address.
+    assert!(!found(bob(), alice()).ok());
+    assert!(!found(alice(), "alice").ok());
+    assert!(!found(alice(), "").ok());
+    // Handed on by the creator alone; never deleted.
+    let pass = |who: &str| Tx::by(&[who]).write("city/creator", Some(alice()), Some(bob()));
+    assert!(pass(alice()).ok());
+    assert!(!pass(bob()).ok());
+    assert!(!Tx::by(&[alice()]).write("city/creator", Some(alice()), None).ok());
+    // Anyone may name it unchanged.
+    assert!(Tx::by(&[bob()]).write("city/creator", Some(alice()), Some(alice())).ok());
 }
 
 #[test]
-fn the_claims_burn_is_the_lots_first_balance() {
-    let claim_with = |paid: u128, burn: i64| {
-        Tx::by(&[alice()])
-            .write("lot/1,1", None, Some(&lot(alice(), 40)))
-            .write("hold/1,1", None, Some(&hold(paid, NOW)))
-            .burn(burn)
+fn only_the_creator_releases_or_withdraws_a_lot() {
+    let by = |who: &str| Tx::by(&[who]).write("city/creator", Some(alice()), Some(alice()));
+    assert!(by(alice()).write("open/1,1", None, Some("1")).ok());
+    assert!(by(alice()).write("open/1,1", None, Some("1")).write("open/2,1", None, Some("1")).ok());
+    assert!(by(alice()).write("open/1,1", Some("1"), None).ok());
+    assert!(!by(bob()).write("open/1,1", None, Some("1")).ok());
+    assert!(!by(bob()).write("open/1,1", Some("1"), None).ok());
+    // Without the creator record there is nobody to release it.
+    assert!(!Tx::by(&[alice()]).write("open/1,1", None, Some("1")).ok());
+    // Founding the city and releasing its first lots take two transactions.
+    assert!(!Tx::by(&[alice()]).write("city/creator", None, Some(alice())).write("open/1,1", None, Some("1")).ok());
+    // A release says only that the lot is open, and names a lot.
+    assert!(!by(alice()).write("open/1,1", None, Some("2")).ok());
+    assert!(!by(alice()).write("open/1,1", None, Some("")).ok());
+    assert!(!by(alice()).write("open/4,1", None, Some("1")).ok());
+}
+
+#[test]
+fn a_lot_is_claimed_only_once_the_creator_has_released_it() {
+    let claim_with = |old: Option<&str>, new: Option<&str>| {
+        Tx::by(&[bob()]).write("lot/1,1", None, Some(&lot(bob(), 40))).write("open/1,1", old, new).burn(20)
     };
-    assert!(claim_with(20 * MICRO, 20).ok());
-    assert!(claim_with(0, 20).ok());
-    // A balance above the claim price is burned for, a whole coin at a time.
-    assert!(!claim_with(20 * MICRO + 1, 20).ok());
-    assert!(claim_with(20 * MICRO + 1, 21).ok());
-    assert!(claim_with(25 * MICRO, 25).ok());
-    assert!(!claim_with(25 * MICRO, 24).ok());
-    // A claim opens the record, and the record is opened only by a claim.
-    assert!(!Tx::by(&[alice()]).write("lot/1,1", None, Some(&lot(alice(), 40))).burn(20).ok());
-    assert!(!Tx::by(&[alice()]).write("hold/1,1", None, Some(&hold(0, NOW))).burn(20).ok());
-    assert!(!Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 40)), Some(&lot(alice(), 41)))
-        .write("hold/1,1", None, Some(&hold(0, NOW)))
+    assert!(claim_with(Some("1"), Some("1")).ok());
+    // Not released, or a release the claimant writes or withdraws themselves.
+    assert!(!Tx::by(&[bob()]).write("lot/1,1", None, Some(&lot(bob(), 40))).burn(20).ok());
+    assert!(!claim_with(None, Some("1")).ok());
+    assert!(!claim_with(Some("1"), None).ok());
+    // Another lot's release does not count.
+    assert!(!Tx::by(&[bob()])
+        .write("lot/1,1", None, Some(&lot(bob(), 40)))
+        .write("open/2,1", Some("1"), Some("1"))
+        .burn(20)
         .ok());
-    // It is settled to the block's time, and never deleted.
-    let stale = Tx::by(&[alice()])
-        .write("lot/1,1", None, Some(&lot(alice(), 40)))
-        .write("hold/1,1", None, Some(&hold(0, NOW - TIME_WINDOW_MS as i64 - 1)))
-        .burn(20);
-    assert!(!stale.ok());
-    for value in ["", "5", "5 ", " 5 6", "05 6", "5 06", "5 6 7", "-5 6", "5 x"] {
-        let bad = Tx::by(&[alice()])
-            .write("lot/1,1", None, Some(&lot(alice(), 40)))
-            .write("hold/1,1", None, Some(value))
-            .burn(1000);
-        assert!(!bad.ok(), "{value:?}");
-    }
-}
-
-/// Alice has held `1,1` (claim price 20) at a price of 100 for ten days on a
-/// balance of `paid`: ten coin is due.
-fn after_ten_days(signers: &[&str], new_lot: &str, paid: u128, new_paid: u128) -> Tx {
-    Tx::by(signers)
-        .write("lot/1,1", Some(&lot(alice(), 100)), Some(new_lot))
-        .write("hold/1,1", Some(&hold(paid, NOW - 10 * DAY)), Some(&hold(new_paid, NOW)))
-}
-
-#[test]
-fn a_change_to_a_lot_settles_what_holding_it_has_cost() {
-    let reprice = |new_paid: u128| after_ten_days(&[alice()], &lot(alice(), 300), 15 * MICRO, new_paid);
-    assert!(reprice(5 * MICRO).ok());
-    assert!(reprice(0).ok());
-    assert!(!reprice(5 * MICRO + 1).ok());
-    assert!(reprice(5 * MICRO + 1).burn(1).ok());
-    // A change without its settlement is refused.
-    assert!(!Tx::by(&[alice()]).write("lot/1,1", Some(&lot(alice(), 100)), Some(&lot(alice(), 300))).ok());
-    // The settlement can't be dated back to shrink the charge.
-    assert!(!Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 100)), Some(&lot(alice(), 300)))
-        .write("hold/1,1", Some(&hold(15 * MICRO, NOW - 10 * DAY)), Some(&hold(10 * MICRO, NOW - 5 * DAY)))
-        .ok());
-    // Nor before the last settlement.
-    assert!(!Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 100)), Some(&lot(alice(), 300)))
-        .write("hold/1,1", Some(&hold(15 * MICRO, NOW + 1)), Some(&hold(15 * MICRO, NOW)))
-        .ok());
-}
-
-#[test]
-fn the_holder_tops_up_by_burning() {
-    let top_up = |burn: i64| after_ten_days(&[alice()], &lot(alice(), 100), 15 * MICRO, 35 * MICRO).burn(burn);
-    assert!(top_up(30).ok());
-    assert!(!top_up(29).ok());
-    // Once the balance has run out, the holder still keeps the lot by paying what is owed.
-    let rescue = |burn: i64| after_ten_days(&[alice()], &lot(alice(), 100), 4 * MICRO, 0).burn(burn);
-    assert!(rescue(6).ok());
-    assert!(!rescue(5).ok());
-    // Nobody else tops up a lot without buying it.
-    assert!(!after_ten_days(&[bob()], &lot(alice(), 100), 15 * MICRO, 35 * MICRO).burn(30).ok());
-}
-
-#[test]
-fn a_buyer_pays_the_holder_and_inherits_the_balance() {
-    let buy = |new_paid: u128, to_alice: i64| {
-        after_ten_days(&[bob()], &lot(bob(), 50), 15 * MICRO, new_paid).pay(alice(), to_alice)
-    };
-    assert!(buy(5 * MICRO, 100).ok());
-    assert!(!buy(5 * MICRO, 99).ok());
-    assert!(!buy(6 * MICRO, 100).ok());
-    assert!(buy(6 * MICRO, 100).burn(1).ok());
-    // A balance that exactly covers what is due has not run out.
-    let exact = |to_alice: i64| after_ten_days(&[bob()], &lot(bob(), 50), 10 * MICRO, 0).pay(alice(), to_alice);
-    assert!(exact(100).ok());
-    assert!(!exact(0).burn(20).ok());
-}
-
-#[test]
-fn a_lot_whose_balance_ran_out_is_taken_by_burning_its_claim_price() {
-    let take = |new_paid: u128, burn: i64| after_ten_days(&[bob()], &lot(bob(), 50), 10 * MICRO - 1, new_paid).burn(burn);
-    // The burn is the new balance, as with a claim; the old holder is paid nothing.
-    assert!(take(20 * MICRO, 20).ok());
-    assert!(take(0, 20).ok());
-    assert!(!take(20 * MICRO, 19).ok());
-    assert!(!take(21 * MICRO, 20).ok());
-    assert!(take(21 * MICRO, 21).ok());
-    // Paying the old holder instead is not the burn.
-    assert!(!after_ten_days(&[bob()], &lot(bob(), 50), 10 * MICRO - 1, 0).pay(alice(), 100).ok());
-    // Its building goes with it, and the new holder may build on.
-    assert!(take(20 * MICRO, 20 + 14)
-        .write("bld/1,1", Some(&bld(1, "glass", 5)), Some(&bld(2, "glass", NOW)))
+    // A lot already held changes hands without it.
+    assert!(Tx::by(&[alice()])
+        .write("lot/1,1", Some(&lot(bob(), 40)), Some(&lot(alice(), 90)))
+        .pay(bob(), 40)
         .ok());
 }
 
@@ -704,7 +630,7 @@ fn opening_a_resident_slot_burns_its_cost() {
 
 fn raise(old: &str, new: &str, burn: i64) -> Tx {
     Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20))).settle(1, 1)
+        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20)))
         .write("bld/1,1", Some(old), Some(new))
         .burn(burn)
 }
@@ -728,7 +654,7 @@ fn floors_rise_one_at_a_time_and_never_fall() {
     assert!(!raise(&bld(3, "glass", 5), &bld(2, "glass", NOW), 1_000_000).ok());
     assert!(!raise(&bld(3, "glass", 5), &bld(1, "glass", NOW), 1_000_000).ok());
     let delete = Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20))).settle(1, 1)
+        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20)))
         .write("bld/1,1", Some(&bld(3, "glass", 5)), None);
     assert!(!delete.ok());
 }
@@ -779,26 +705,26 @@ fn only_the_lots_signing_holder_builds() {
     assert!(!Tx::by(&[alice()]).write("bld/1,1", Some(&bump.0), Some(&bump.1)).burn(14).ok());
     // An action on another lot.
     assert!(!Tx::by(&[alice()])
-        .write("lot/2,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20))).settle(2, 1)
+        .write("lot/2,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20)))
         .write("bld/1,1", Some(&bump.0), Some(&bump.1))
         .burn(14)
         .ok());
     // Bob names Alice's lot unchanged, paying her: he still isn't its holder.
     assert!(!Tx::by(&[bob()])
-        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20))).settle(1, 1)
+        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(alice(), 20)))
         .write("bld/1,1", Some(&bump.0), Some(&bump.1))
         .pay(alice(), 20)
         .burn(14)
         .ok());
     // Alice gives the lot away and builds: the new holder hasn't signed.
     assert!(!Tx::by(&[alice()])
-        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(bob(), 20))).settle(1, 1)
+        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(bob(), 20)))
         .write("bld/1,1", Some(&bump.0), Some(&bump.1))
         .burn(14)
         .ok());
     // With Bob's signature, it is his to build.
     assert!(Tx::by(&[alice(), bob()])
-        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(bob(), 20))).settle(1, 1)
+        .write("lot/1,1", Some(&lot(alice(), 20)), Some(&lot(bob(), 20)))
         .write("bld/1,1", Some(&bump.0), Some(&bump.1))
         .burn(14)
         .ok());
@@ -852,11 +778,11 @@ fn a_whole_city_block_in_one_transaction() {
     let tx = Tx::by(&[alice()])
         .write("lot/1,1", None, Some(&lot(alice(), 100))).open(1, 1)
         .write("bld/1,1", None, Some(&bld(1, "glass", NOW)))
-        .write("lot/2,1", Some(&lot(alice(), 5)), Some(&lot(alice(), 5))).settle(2, 1)
+        .write("lot/2,1", Some(&lot(alice(), 5)), Some(&lot(alice(), 5)))
         .write("bld/2,1", Some(&bld(2, "glass", 1)), Some(&bld(3, "glass", NOW)))
-        .write("lot/3,1", Some(&lot(alice(), 5)), Some(&lot(alice(), 5))).settle(3, 1)
+        .write("lot/3,1", Some(&lot(alice(), 5)), Some(&lot(alice(), 5)))
         .write("bld/3,1", Some(&bld(4, "glass", 1)), Some(&bld(4, "stone", 1)))
-        .write("lot/5,1", Some(&lot(bob(), 70)), Some(&lot(alice(), 70))).settle(5, 1)
+        .write("lot/5,1", Some(&lot(bob(), 70)), Some(&lot(alice(), 70)))
         .write(&format!("user/{}/note", alice()), None, Some("hi"))
         .pay(alice(), -1000)
         .pay(bob(), 70);
@@ -928,8 +854,12 @@ fn keys_outside_the_known_shapes_are_refused() {
         "lots/1,1".into(),
         "LOT/1,1".into(),
         "bld".into(),
-        "hold".into(),
-        "hold/".into(),
+        "open".into(),
+        "open/".into(),
+        "city".into(),
+        "city/".into(),
+        "city/creators".into(),
+        "hold/1,1".into(),
         "art/4,1".into(),
         "res".into(),
         "res/".into(),

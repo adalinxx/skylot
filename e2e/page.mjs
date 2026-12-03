@@ -158,9 +158,16 @@ try {
   assert.ok(await page.run("!CHAIN.grinder"));
 
   const [x, y] = [7, 7];
+  // The player founds the city and releases the lot, through the page.
+  await page.run("chainCreator('found', {}, 'founded')");
+  await until("the city has its creator", async () => (await S.city(await chainView())).creator === player.address);
+  await until("the page knows it", () => page.run("isCreator()"), 60);
+  await page.run(`releaseLots([lot(${x}, ${y})])`);
+  await until("the lot is released", async () => (await S.city(await chainView())).open.has(`${x},${y}`));
+  await until("the page shows it for sale", () => page.run(`lot(${x},${y}).open`), 60);
   await page.run(`(() => { state.selected = [${x}, ${y}]; buy(lot(${x}, ${y})); })()`);
   await until("claim lands on chain", async () => (await S.city(await chainView())).lots.get(`${x},${y}`)?.owner === player.address);
-  await until("page shows the bare lot as yours, with a holding balance", () => page.run(`lot(${x},${y}).owner === 'you' && lot(${x},${y}).floors === 0 && lot(${x},${y}).paid > 0 && !lot(${x},${y}).pending`), 60);   // the page takes no new write while one is pending
+  await until("page shows the bare lot as yours", () => page.run(`lot(${x},${y}).owner === 'you' && lot(${x},${y}).floors === 0 && !lot(${x},${y}).pending`), 60);   // the page takes no new write while one is pending
   console.log(`✓ claimed (${x},${y}) through the page; the chain and the page agree`);
   await page.run(`raise(lot(${x}, ${y}))`);   // the first floor is free
   await until("first floor lands", async () => (await S.city(await chainView())).lots.get(`${x},${y}`)?.bld?.floors === 1);

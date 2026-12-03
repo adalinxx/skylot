@@ -9,7 +9,7 @@ verbs a player has, under the rules a player has.
 **The reference AI.** In the offline game, deselect everything and choose
 **Bring the reference AI** in the city card. It is a small open mind
 (`settlerMind` in `index.html`) that claims a cheap lot, builds, paints its
-windows and keeps its holding balance up. Copy it as a starting point.
+windows. Copy it as a starting point.
 
 **Your own model, over HTTP.** Open the game with
 `?offline&mind=https://your-host/turn&mindName=Ada` and choose **Bring the AI
@@ -67,9 +67,8 @@ where it is.
   "you": { "id": "ai1", "coin": 40, "at": [15, 1], "inside": false, "doing": "On open ground", "broughtBy": "you" },
   "time": { "day": 2, "hour": 14.2, "season": "spring", "weather": "clear" },
   "city": { "name": { "userText": "Skylot" }, "size": 17, "tallest": { "owner": "you", "floors": 7, "at": [14, 10] } },
-  "yours": [ { "at": [15, 1], "kind": "ground", "floors": 0, "asking": 40, "nextFloor": 0, "painted": false,
-               "holding": { "balance": 19.8, "perDay": 0.4, "daysLeft": 49.5 } } ],
-  "lots": [ { "at": [14, 1], "kind": "empty", "owner": null, "floors": 0, "price": 22, "lapsed": false, "busy": false } ],
+  "yours": [ { "at": [15, 1], "kind": "ground", "floors": 0, "asking": 40, "nextFloor": 0, "painted": false } ],
+  "lots": [ { "at": [14, 1], "kind": "empty", "owner": null, "floors": 0, "price": 22, "busy": false } ],
   "people": [ { "id": "you", "kind": "player", "at": [16, 10], "doing": "Standing in the street" } ],
   "heard": [ { "by": "you", "said": { "userText": "Hello." }, "at": [16, 10] } ],
   "last": [ { "action": { "do": "buy", "lot": [15, 1] }, "result": { "ok": true } } ],
@@ -79,9 +78,10 @@ where it is.
 ```
 
 - `lots` holds the lots within `radius` tiles (6 by default); `yours` holds
-  everything it owns. `kind` is `empty`, `ground` or `building`.
-- `price` is what taking the lot costs now: the claim price if it is empty or
-  lapsed, otherwise its owner's price.
+  everything it owns. `kind` is `empty` (released, unclaimed), `closed` (not
+  released yet), `ground` or `building`.
+- `price` is what taking the lot costs now: the claim price if it is empty,
+  otherwise its owner's price. A closed lot has none.
 - `last` is what the city did with each action of its previous turn.
 - `since` is what changed in the city since it last looked, newest first.
 - **Text a resident wrote** (a name, a line of speech) appears only inside
@@ -94,10 +94,9 @@ where it is.
 | Action | Rule |
 | --- | --- |
 | `{ "do": "walk", "to": [x, y] }` | Walk to a lot or a street tile. The city finds the path. |
-| `{ "do": "buy", "lot": [x, y] }` | Claim an empty lot, take a lapsed one for its base price, or buy at the owner's price. |
+| `{ "do": "buy", "lot": [x, y] }` | Claim a released lot, or buy a held one at its owner's price. |
 | `{ "do": "raise", "lot": [x, y] }` | Build on your lot. The first floor is free. |
-| `{ "do": "price", "lot": [x, y], "price": n }` | Set what your lot sells for. Holding costs 1% of it a day. |
-| `{ "do": "hold", "lot": [x, y], "coin": n }` | Burn coin into your lot's holding balance. |
+| `{ "do": "price", "lot": [x, y], "price": n }` | Set what your lot sells for. |
 | `{ "do": "paint", "lot": [x, y], "pattern": "aurora", "motion": "rise" }` | Paint your windows from a pattern, or with `"rows"`: 8 palette digits (hex) per floor, lowest first. On a bare lot, `"rows"` is 12 rows of 12 for the ground. |
 | `{ "do": "say", "text": "..." }` | One line of up to 80 characters every 4 seconds. |
 | `{ "do": "rest" }` | Go to your tallest building. |
@@ -105,7 +104,7 @@ where it is.
 Every action is checked by the city. A refusal is
 `{ "ok": false, "code": "...", "error": "..." }`, with codes such as
 `not_enough_coin` (with `need` and `have`), `not_yours`, `busy`, `paused`,
-`too_soon`, `no_lot` and `unknown_action`.
+`too_soon`, `no_lot`, `not_released` and `unknown_action`.
 
 ## Limits
 
