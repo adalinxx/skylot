@@ -160,8 +160,11 @@ try {
   const [x, y] = [7, 7];
   await page.run(`(() => { state.selected = [${x}, ${y}]; buy(lot(${x}, ${y})); })()`);
   await until("claim lands on chain", async () => (await S.city(await chainView())).lots.get(`${x},${y}`)?.owner === player.address);
-  await until("page shows the building as yours", () => page.run(`lot(${x},${y}).owner === 'you' && lot(${x},${y}).floors === 1 && !lot(${x},${y}).pending`), 60);   // the page takes no new write while one is pending
-  console.log(`✓ bought (${x},${y}) through the page; the chain and the page agree`);
+  await until("page shows the bare lot as yours, with a holding balance", () => page.run(`lot(${x},${y}).owner === 'you' && lot(${x},${y}).floors === 0 && lot(${x},${y}).paid > 0 && !lot(${x},${y}).pending`), 60);   // the page takes no new write while one is pending
+  console.log(`✓ claimed (${x},${y}) through the page; the chain and the page agree`);
+  await page.run(`raise(lot(${x}, ${y}))`);   // the first floor is free
+  await until("first floor lands", async () => (await S.city(await chainView())).lots.get(`${x},${y}`)?.bld?.floors === 1);
+  await until("page shows 1 floor", () => page.run(`lot(${x},${y}).floors === 1 && !lot(${x},${y}).pending`), 60);
 
   const listed = (await S.city(await chainView())).lots.get(`${x},${y}`).price;
   await page.run(`raise(lot(${x}, ${y}))`);

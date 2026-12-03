@@ -138,7 +138,7 @@ try {
   assert.match(why, /claimed this lot first/);
 
   const before = await lotAt(x, y), aliceBefore = await balance(alice);
-  await lands("Bob buys Alice's building at her price, 500", bob, S.buy(before, bob.address, 2000n),
+  await lands("Bob buys Alice's building at her price, 500", bob, S.buy(before, bob.address, 2000n, Date.now()),
     async () => (await lotAt(x, y))?.owner === bob.address);
   const after = await lotAt(x, y);
   assert.equal(after.bld.floors, 3); assert.equal(after.bld.at, before.bld.at);   // the skyline rank comes along

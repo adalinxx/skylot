@@ -179,7 +179,7 @@ try {
   const [dx, dy] = [6, 7];
   await lands(`Dave claims (${dx},${dy}) with work`, dave, S.claim(dx, dy, dave.address, 150n, "brick", Date.now()),
     async () => (await lotAt(dx, dy))?.owner === dave.address);
-  await lands("Carol buys Dave's building with work, paying him 150", carol, S.buy(await lotAt(dx, dy), carol.address, 400n),
+  await lands("Carol buys Dave's building with work, paying him 150", carol, S.buy(await lotAt(dx, dy), carol.address, 400n, Date.now()),
     async () => (await lotAt(dx, dy))?.owner === carol.address);
   assert.equal(await balance(dave), 150n, "the seller is paid in real coin");
 

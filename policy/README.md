@@ -4,7 +4,7 @@ The transaction-scope WASM validity policy for the Skylot city chain. The rules
 it enforces are `../docs/chain.md` ("Records" and "Rules the policy enforces");
 every number comes from `../chain/rules.json`.
 
-Module CID: `bafyreibklgjauwc2o7o5adyhg6nfbatmgokoapypu7ulw5gotmuanw65fu`
+Module CID: `bafyreicmlxjpejf5qtc6pik5m7hp4r4xkyoktt7zmugosw4nycinnluibu`
 (in `../chain/spec.json`, built from this crate at rustc 1.96.0).
 
 ## Layout

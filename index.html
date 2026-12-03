@@ -336,7 +336,7 @@ const signOf = l => {
   return l.sign;
 };
 const rentAsk = l => Math.max(3, Math.round(CFG.offerPerFloor * l.floors * (facesMain(l) ? CFG.mainStreetBonus : 1)));
-const brandName = id => id === 'you' ? (CHAIN.on && CHAIN.youName ? CHAIN.youName : state.you.brand.text) + ' (you)' : RIVAL[id].name;
+const brandName = id => id === 'you' ? (CHAIN.on && CHAIN.youName ? CHAIN.youName : state.you.brand.text) + ' (you)' : ownerName(id);
 // Brand names and addresses come from anyone on chain: escape them in every HTML string.
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -354,7 +354,7 @@ const ownerName = id => id === 'you' ? 'You' : RIVAL[id] ? RIVAL[id].name : Stri
 const coinOf = id => id === 'you' ? state.coin : state.rivals.find(r => r.id === id).coin;
 function payTo(id, amt) { if (id === 'you') state.coin += amt; else state.rivals.find(r => r.id === id).coin += amt; }
 function buyBuilding(l, buyer) {
-  if (CHAIN.on) { if (buyer === 'you' && l.owner && l.owner !== 'you' && !l.pending) chainAct('buy', l, { expect: String(l.ask), mult: CFG.askDefault }, 'Buying', l.ask); return true; }
+  if (CHAIN.on) { if (buyer === 'you' && l.owner && l.owner !== 'you' && !l.pending) chainAct('buy', l, { expect: String(l.ask), mult: CFG.askDefault }, 'Buying', l.lapsed ? lotPrice(l) : l.ask); return true; }
   const ok = takeLot(l, buyer); if (ok && buyer === 'you') { floatFx(l.x, l.y, `−${l.lapsed ? lotPrice(l) : l.ask} coin`, '#e57b6b', 10); SFX.coin(); }
   return ok;
 }
@@ -403,7 +403,7 @@ function placeAtDoor(c, door) {
 // ---------------------------------------------------------------- VEHICLES
 // Taxis drive the street grid with a rentable rooftop ad. Planes cross the sky
 // towing a banner. Both are ad space: views count like signs (human screens only).
-const brandInfo = id => id === 'you' ? state.you.brand : { text: RIVAL[id].name, icon: RIVAL[id].icon, color: RIVAL[id].color, art: RIVAL[id].art, image: RIVAL[id].image };
+const brandInfo = id => id === 'you' ? state.you.brand : RIVAL[id] ? { text: RIVAL[id].name, icon: RIVAL[id].icon, color: RIVAL[id].color, art: RIVAL[id].art, image: RIVAL[id].image } : { text: String(id), icon: '', color: '#f1ece2' };
 // Every vehicle uses the same driving model. len/w are half-length and half-width in tiles.
 const VK = {
   taxi: { len: 0.22, w: 0.11, vmax: 1.7, lane: 0.2 },
@@ -666,8 +666,8 @@ function stepPeople(dt) {
   state.peopleT = (state.peopleT || 0) - dt; if (state.peopleT > 0) return; state.peopleT = 0.25;   // a game hour is ~3 s, so the crowd changes fast
   const want = Math.round(CFG.curioCount * (0.12 + 0.88 * busy()) * (state.weather === 'storm' ? 0.5 : 1));
   const on = state.curios.filter(c => !c.off && !c.leaving);
-  const guests = on.filter(c => !c.me && !c.ai);   // residents go where their users send them; visitors make up the rest
-  for (let i = 0; i < Math.min(4, want - on.length); i++) { const c = state.curios.find(c => c.off && !c.me && !c.ai); if (c) spawnCurio(c); }
+  const guests = on.filter(c => !c.me && !c.ai && !c.remote);   // residents go where their users send them; visitors make up the rest
+  for (let i = 0; i < Math.min(4, want - on.length); i++) { const c = state.curios.find(c => c.off && !c.me && !c.ai && !c.remote); if (c) spawnCurio(c); }
   for (let i = 0; i < Math.min(4, on.length - want - 2) && guests.length; i++) { const c = guests[Math.floor(Math.random() * guests.length)]; c.life = 0; }
 }
 
@@ -675,7 +675,7 @@ function stepPeople(dt) {
 // The city scripts no one. A resident is a body a user controls: you
 // (state.me), and any AI you bring (AGENTS). Walkers who are only passing
 // through (spawnCurio) are street life: they own nothing and decide nothing.
-const bodyOwner = c => c.me ? 'you' : c.ai;
+const bodyOwner = c => c.me ? 'you' : c.ai || (c.remote && c.remote.owner);
 // Speak: one short line at a time, heard by whoever is near. Returns false when it is too soon.
 function say(c, text, secs = 5) {
   text = String(text).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, CFG.sayMaxChars); if (!text || c.off) return false;
@@ -746,11 +746,11 @@ function goTo(c, t) {
   return true;
 }
 const meGo = t => goTo(state.me, t);
-const activity = c => c.me || c.ai ? (c.off ? 'Indoors' : c.goal ? 'Walking' : c.roam ? 'On open ground' : 'Standing in the street') : 'Passing through';
+const activity = c => c.me || c.ai || c.remote ? (c.off ? 'Indoors' : c.goal ? 'Walking' : c.roam ? 'On open ground' : 'Standing in the street') : 'Passing through';
 function stepBodies(dt) {
   state.resT = (state.resT || 0) - dt; if (state.resT > 0) return; state.resT = 1;
-  const p = state.selPerson; if (p && !p.me && !p.ai && p.off) { state.selPerson = null; renderPanel(); }
-  const f = state.follow; if (f && !f.me && !f.ai && f.off) state.follow = null;
+  const p = state.selPerson; if (p && !p.me && !p.ai && !p.remote && p.off) { state.selPerson = null; renderPanel(); }
+  const f = state.follow; if (f && !f.me && !f.ai && !f.remote && f.off) state.follow = null;
 }
 function pickPerson(sx, sy) {
   if (cam.z < 0.8) return null; let best = null, bd = Math.max(9, 8 * cam.z);
@@ -760,11 +760,16 @@ function pickPerson(sx, sy) {
 function selectPerson(c) { state.selPerson = c; state.selected = null; state.selSpecial = null; state.selTaxi = null; renderPanel(); }
 // A marker over you (amber), over AI residents (teal) and over whoever is selected.
 function personMark(c, p) {
-  const z = cam.z, col = c.me ? '#ffb84a' : c.ai ? '#4fd6a8' : '#ffffff', y = p.y - 16 * z - 3 - Math.abs(Math.sin(state.time * 3)) * 2;
+  const z = cam.z, col = c.me ? '#ffb84a' : c.ai || (c.remote && c.remote.kind === 'ai') ? '#4fd6a8' : '#ffffff', y = p.y - 16 * z - 3 - Math.abs(Math.sin(state.time * 3)) * 2;
   ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, 5.5 * z, 2.6 * z, 0, 0, 7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(p.x - 4, y - 6); ctx.lineTo(p.x + 4, y - 6); ctx.lineTo(p.x, y); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(10,12,18,.7)'; ctx.lineWidth = 1; ctx.stroke();
   if (c.name && (z >= 1.2 || c === state.selPerson)) { ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,18,.8)'; ctx.strokeText(c.name, p.x, y - 8); ctx.fillStyle = col; ctx.fillText(c.name, p.x, y - 8); }
+}
+// A dot over each lot that changed hands, height or painting since this viewer's last visit, until they look at it.
+function drawFresh() {
+  for (const l of state.lots.values()) { if (!l.fresh) continue; const p = up(iso(l.x, l.y), (l.floors * CFG.floorPx + 16) * cam.z); if (!onScreen(p, 20)) continue;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, 7); ctx.fillStyle = '#4fd6a8'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(10,12,18,.8)'; ctx.stroke(); }
 }
 function drawBubbles() {
   if (cam.z < 0.7) return; let n = 0;
@@ -905,6 +910,7 @@ function observe(id, opt = {}) {
     people: state.curios.filter(p => !p.off && p !== c && (p.ai || p.me)).map(p => ({ p, t: tileOf(p) })).filter(o => Math.max(Math.abs(o.t[0] - at[0]), Math.abs(o.t[1] - at[1])) <= R).slice(0, 12)
       .map(o => ({ id: who(bodyOwner(o.p)), kind: o.p.me ? 'player' : 'ai', at: o.t, doing: activity(o.p) })),
     heard: state.heard.filter(h => state.time - h.t < 60 && h.by !== id && !isHidden(h.by) && Math.max(Math.abs(h.at[0] - at[0]), Math.abs(h.at[1] - at[1])) <= R).slice(0, 6).map(h => ({ by: who(h.by), said: userText(h.text), at: h.at })),
+    last: a && a.batch ? a.batch : undefined,   // what the city did with the actions of its last turn
     since: state.events.filter(e => e.t > since).slice(0, 20).map(e => ({ day: e.day, kind: e.kind, at: e.at, by: who(e.who), coin: e.coin, floors: e.floors })),
     names,
     actions: ['walk {to:[x,y]}', 'buy {lot:[x,y]}', 'raise {lot:[x,y]}', 'price {lot:[x,y], price}', 'hold {lot:[x,y], coin}', 'paint {lot:[x,y], pattern, motion} | {lot, rows:[hex digits, lowest row first], motion}', 'say {text}', 'rest'],
@@ -955,7 +961,7 @@ const webhookMind = url => async o => (await fetch(url, { method: 'POST', header
 function stepAgents(dt) {
   for (const a of AGENTS.values()) {
     a.t -= dt; if (a.t > 0 || a.busy || a.paused) continue; a.t = CFG.mindEverySec;
-    const run = out => { for (const x of [].concat(out || []).slice(0, 4)) a.last = { act: x, res: act(a.id, x) }; };
+    const run = out => { const acts = [].concat(out || []).slice(0, 4); if (acts.length) a.batch = []; for (const x of acts) { a.last = { act: x, res: act(a.id, x) }; a.batch.push({ action: x, result: a.last.res }); } };
     try { const out = a.mind(observe(a.id)); if (out && typeof out.then === 'function') { a.busy = true; out.then(run).catch(e => { a.err = String(e); }).finally(() => { a.busy = false; }); } else run(out); a.err = null; }
     catch (e) { a.err = String(e); }
   }
@@ -2285,15 +2291,10 @@ const LIGHT_TPL = {
   ember: (c, r, R) => hash(c, r, 73) < 0.75 - 0.5 * r / R ? [3, 4, 4, 5][Math.floor(hash(c, r, 74) * 4)] : 0,
 };
 function lightsFrom(tpl, fx, rows) { const a = new Uint8Array(LW * LMAX); for (let r = 0; r < rows; r++) for (let c = 0; c < LW; c++) a[r * LW + c] = LIGHT_TPL[tpl](c, r, rows); return { a, fx }; }
-const lightsEncode = Lt => JSON.stringify({ fx: Lt.fx, px: Array.from(Lt.a, v => v.toString(16)).join('').replace(/0+$/, '') });
-function lightsDecode(s) { try { const o = JSON.parse(s), a = new Uint8Array(LW * LMAX); for (let i = 0; i < a.length && i < o.px.length; i++) a[i] = parseInt(o.px[i], 16) || 0; return { a, fx: LIGHT_FX[o.fx] ? o.fx : 'still' }; } catch (_) { return null; } }
 // A building's lights: what its owner painted. They stay with the lot when it is sold.
-function lightsOf(l) {
-  if (l.floors < 2 || isHidden(l.owner)) return null;
-  if (!l.lights && CHAIN.on && l.owner === 'you' && !l.litTried) { l.litTried = true; const t = pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y); if (t) l.lights = lightsDecode(t); }
-  return l.lights || null;
-}
-function saveLights(l) { if (CHAIN.on && l.lights) pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y, lightsEncode(l.lights)); }
+const lightsOf = l => l.floors < 2 || isHidden(l.owner) ? null : l.lights || null;
+// On chain a painting is a record: an edit waits here until its owner publishes it.
+function saveLights(l) { if (CHAIN.on && l.owner === 'you') { l.artDirty = true; } }
 function drawLights(l, p) {
   const Lt = lightsOf(l); if (!Lt) return;
   const show = l.owner === 'you' && state.litShow && now() < state.litShow, nn = show ? 1 : Math.min(1, E.n * 1.4);
@@ -2518,7 +2519,7 @@ function drawCurio(c) {
     ctx.beginPath(); ctx.arc(d.x + (dx - dy >= 0 ? 2.4 : -2.4) * z, d.y - 3.6 * z - hop, 1.3 * z, 0, 7); ctx.fill();
   }
   if (a) ctx.globalAlpha = 1;
-  if (c.me || c.ai || c === state.selPerson) personMark(c, p);
+  if (c.me || c.ai || c.remote || c === state.selPerson) personMark(c, p);
 }
 function beaconSet() {
   const best = {};
@@ -2624,7 +2625,7 @@ function draw() {
   drawPlanes();
   drawClouds();
   drawFireworks();
-  drawBubbles();
+  drawBubbles(); drawFresh();
   drawRanks();
   drawBoards();
   drawActSign();
@@ -3358,9 +3359,9 @@ function renderPanelView() {
     return;
   }
   if (state.selSpecial === 'market') {
-    const all = [...state.lots.values()].filter(l => l.owner && l.floors && l.ask), mine = all.filter(l => l.owner === 'you');
+    const all = [...state.lots.values()].filter(l => l.owner && l.ask), mine = all.filter(l => l.owner === 'you');
     const others = all.filter(l => l.owner !== 'you').sort((a, b) => a.ask - b.ask);
-    const row = l => { const v = l.ask / investment(l); return `<div class="row mkt go" data-k="${l.x},${l.y}" title="Show this building"><span title="${esc(ownerName(l.owner))} · (${l.x},${l.y})">${l.owner === 'you' ? '⭐' : esc(RIVAL[l.owner].icon)}${CHAIN.on && l.owner !== 'you' ? ` <span class="nm">${esc(RIVAL[l.owner].name)}</span> ·` : ''} ${l.floors} fl · #${heightRank(l)}${facesMain(l) ? ' · main' : ''}</span>
+    const row = l => { const v = l.ask / investment(l); return `<div class="row mkt go" data-k="${l.x},${l.y}" title="Show this building"><span title="${esc(ownerName(l.owner))} · (${l.x},${l.y})">${l.owner === 'you' ? '⭐' : esc((RIVAL[l.owner] || {}).icon || '')}${CHAIN.on && l.owner !== 'you' ? ` <span class="nm">${esc(RIVAL[l.owner].name)}</span> ·` : ''} ${l.floors ? l.floors + ' fl · #' + heightRank(l) : 'ground'}${l.lapsed ? ' · lapsed' : ''}${facesMain(l) ? ' · main' : ''}</span>
       <span><b>${l.ask}</b> <small class="muted">${v.toFixed(1)}×</small></span></div>`; };
     el.innerHTML = `<h2>🏷 Marketplace</h2><div class="muted">Every building is always for sale at the price its owner sets. No taxes, no fees: the seller gets the whole price. The first purchase to confirm wins, and a bought building keeps its skyline rank. "×" is price over the coin burned into it. Pick a building to go to it, then hold it to buy.</div>
       <h3>Cheapest first</h3><div class="mktlist">${others.slice(0, 12).map(row).join('') || '<div class="muted">Nothing listed.</div>'}</div>
@@ -3401,7 +3402,7 @@ function renderPanelView() {
   }
   if (state.selPerson) {
     const c = state.selPerson, ag = c.ai && AGENTS.get(c.ai), mine = ag ? [...state.lots.values()].filter(l => l.owner === c.ai) : [];
-    el.innerHTML = `<h2>${esc(c.name || 'A visitor')}</h2><span class="tag ${c.me || c.ai ? 'hot' : ''}">${c.me ? 'This is you' : c.ai ? 'AI resident' : 'Visitor'}</span>
+    el.innerHTML = `<h2>${esc(c.name || 'A visitor')}</h2><span class="tag ${c.me || c.ai ? 'hot' : ''}">${c.me ? 'This is you' : c.ai ? 'AI resident' : c.remote ? (c.remote.kind === 'ai' ? 'Resident · says it is an AI' : 'Resident') + (c.remote.verified ? ' · slot on chain' : ' · unverified guest') : 'Visitor'}</span>
       <div class="row" style="margin-top:8px"><span>Now</span><b>${esc(activity(c))}</b></div>
       ${ag ? `<div class="row"><span>Brought by</span><span>${ag.owner === 'you' ? 'you' : esc(ag.owner)}</span></div>
         <div class="row"><span>Mind</span><span>${esc(ag.via)}</span></div>
@@ -3410,6 +3411,8 @@ function renderPanelView() {
         ${ag.last ? `<div class="row"><span>Last act</span><span>${esc(ag.last.act.do || '?')}${ag.last.res.ok ? '' : ' · refused: ' + esc(ag.last.res.code)}</span></div>` : ''}${ag.err ? `<div class="muted">Its mind failed: ${esc(ag.err)}</div>` : ''}
         <div class="grid2" style="margin-top:8px"><button class="secondary" id="fundBtn" ${state.coin < 20 ? 'disabled' : ''}>Give it 20 coin</button><button class="secondary" id="pauseBtn">${ag.paused ? 'Resume' : 'Pause'}</button></div>` : ''}
       ${c.say && state.time < c.say.until + 20 && !isHidden(bodyOwner(c)) ? `<div class="muted" style="margin-top:6px">“${esc(c.say.text)}”</div>` : ''}
+      ${c.remote ? `<div class="row"><span>Belongs to</span><button class="lk" data-hide="${esc(c.remote.owner)}">${hidden.has(c.remote.owner) ? 'Hidden · show again' : 'Hide this owner'}</button></div>` : ''}
+      ${c.me && RELAY.url ? `<div style="margin-top:8px"><button class="secondary" id="relayBtn">${RELAY.secret ? 'Stop being seen' : CHAIN.on ? 'Let others see you' : 'Let others see you (guest)'}</button></div><div class="muted" style="margin-top:4px">${RELAY.secret ? 'Others in this city see you walk and hear what you say.' : CHAIN.on ? 'Opens your resident slot on the chain, which burns coin once.' : 'Offline there is no chain to vouch for anyone: you appear as a guest.'}</div>` : ''}
       ${c.me ? `<input type="text" id="sayIn" maxlength="${CFG.sayMaxChars}" placeholder="Say something, then Enter" style="margin-top:8px">` : ''}
       <div class="grid2" style="margin-top:8px"><button class="secondary" id="followBtn">${state.follow === c ? 'Stop following' : 'Follow'}</button>${ag ? '<button class="secondary" id="revokeBtn">Send away</button>' : ''}</div>
       <div class="muted" style="margin-top:8px">${c.me ? 'Select a lot or a street and you walk there. You go inside your own buildings and out onto open ground. Press C to keep yourself in view.'
@@ -3417,9 +3420,11 @@ function renderPanelView() {
         : 'Passing through. Visitors come for tall buildings and signs; they own nothing.'}</div>`;
     $('followBtn').onclick = () => { state.follow = state.follow === c ? null : c; renderPanel(); };
     if (ag) { $('fundBtn').onclick = () => fundAgent(c.ai, 20); $('pauseBtn').onclick = () => { ag.paused = !ag.paused; renderPanel(); }; $('revokeBtn').onclick = () => revokeAgent(c.ai); }
-    if ($('sayIn')) $('sayIn').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { toast(c.off ? 'Nobody can hear you indoors.' : say(c, e.target.value) ? 'Said.' : `One line every ${CFG.sayEverySec} seconds.`); e.target.value = ''; } };
+    if ($('relayBtn')) $('relayBtn').onclick = () => RELAY.secret ? relayLeave() : relayEnter();
+    if ($('sayIn')) $('sayIn').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { const text = e.target.value; toast(c.off ? 'Nobody can hear you indoors.' : say(c, text) ? (RELAY.secret && relayPost('/say', { secret: RELAY.secret, text }).catch(() => {}), 'Said.') : `One line every ${CFG.sayEverySec} seconds.`); e.target.value = ''; } };
     return;
   }
+  if (l && l.fresh) l.fresh = false;
   if (state.selOwner) { ownerCard(el, state.selOwner); return; }
   if (!state.selected) { cityCard(el); return; }
   if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">People walk here. Busy streets are near tall buildings and main streets. You are walking over.</div>`; return; }
@@ -3466,12 +3471,13 @@ function renderPanelView() {
       <div id="gndPal">${ART_PAL.map((c, i) => `<button class="sw ${i === (state.you.gndPen ?? 9) ? 'on' : ''}" data-i="${i}" title="${i ? c : 'grass'}" style="background:${c || '#5f9c72'}"></button>`).join('')}</div>
       <div class="grid2"><button class="secondary" id="gndClear">Clear</button>${state.clip && state.clip.ground ? `<button class="secondary" id="gndPaste">Paste from (${state.clip.from[0]},${state.clip.from[1]})</button>` : ''}</div>` : ''}
       <h3>Night lights</h3>
-      ${l.floors < 2 ? '<div class="muted">Add a floor to get your first row of windows to paint.</div>' : `<div class="muted">Every window above the shop is one pixel, lit after dark. The line down the middle is the corner of your building. A new floor adds a row. Free to change.${CHAIN.on ? ' Lights aren’t on chain yet, so only you see them, on this device.' : ''}</div>
+      ${l.floors < 2 ? '<div class="muted">Add a floor to get your first row of windows to paint.</div>' : `<div class="muted">Every window above the shop is one pixel, lit after dark. The line down the middle is the corner of your building. A new floor adds a row. Free to change.</div>
       <canvas id="litEd" width="${LW * 24}" height="${(l.floors - 1) * 24}"></canvas>
       <div id="litPal">${ART_PAL.map((c, i) => `<button class="sw ${i === state.you.litPen ? 'on' : ''}" data-i="${i}" title="${i ? c : 'ordinary window'}" style="background:${c || 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px'}"></button>`).join('')}</div>
       <div class="grid2"><select id="litTpl"><option value="">Start from…</option>${Object.keys(LIGHT_TPL).map(k => `<option>${k}</option>`).join('')}</select>
       <select id="litFx" title="How the picture moves">${Object.entries(LIGHT_FX).map(([k, v]) => `<option value="${k}" ${l.lights && l.lights.fx === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       ${state.clip && state.clip.lights ? `<button class="secondary" id="litPaste">Paste from (${state.clip.from[0]},${state.clip.from[1]})</button>` : ''}`}
+      ${CHAIN.on && l.artDirty ? '<div style="margin-top:8px"><button id="artPub">Publish your painting</button></div><div class="muted" style="margin-top:4px">Until you publish, only you see it. Publishing costs the write fee, nothing more.</div>' : ''}
       <h3>Your sign</h3>
       <div class="muted">Signs are pictures only, no words. Upload a picture or paint one${CHAIN.on ? '. Your sign is your brand on chain: it shows on all your buildings' : ''}.</div>
       <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp" title="PNG, JPEG or WebP; scaled down to 96 px">
@@ -3490,6 +3496,7 @@ function renderPanelView() {
       <div class="muted">Cosmetic. One more unlocks for every 3 goals you complete.</div>`;
     if ($('litEd')) mountLightEditor(l);
     if ($('gndEd')) mountGroundEditor(l);
+    if ($('artPub')) $('artPub').onclick = () => chainAct('paint', l, { art: artOf(l) }, 'Publishing your painting');
     for (const n of [10, 50]) $('hold' + n).onclick = () => { if (CHAIN.on) chainAct('hold', l, { coin: n }, 'Topping up', n); else topUp(l, 'you', n); };
     if ($('litPaste')) $('litPaste').onclick = () => { l.lights = { a: state.clip.lights.a.slice(), fx: state.clip.lights.fx }; l.basedOn = state.clip.from; state.litShow = now() + 6000; logEvent('paint', l, 'you'); saveLights(l); renderPanel(); };
     // The price field is its own control: Enter, or leaving the field, sets it.
@@ -3574,7 +3581,7 @@ function mountGroundEditor(l) {
   const cv2 = $('gndEd'), g = cv2.getContext('2d'), S = 20;
   const G = () => l.ground || (l.ground = new Uint8Array(GW * GW));
   const paint = () => { const a = l.ground; for (let r = 0; r < GW; r++) for (let c = 0; c < GW; c++) { const i = a ? a[r * GW + c] : 0; g.fillStyle = i ? ART_PAL[i] : (r + c) % 2 ? '#5f9c72' : '#66a47a'; g.fillRect(c * S, r * S, S, S); } };
-  const changed = () => { l.gv = (l.gv || 0) + 1; sigT = 0; paint(); };
+  const changed = () => { l.gv = (l.gv || 0) + 1; sigT = 0; saveLights(l); paint(); };
   const at = e => { const r = cv2.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * GW), Math.floor((e.clientY - r.top) / r.height * GW)]; };
   let down = false, erase = false;
   const put = e => { const [c, r] = at(e); if (c < 0 || r < 0 || c >= GW || r >= GW) return; G()[r * GW + c] = erase ? 0 : (state.you.gndPen ?? 9); changed(); };
@@ -3603,6 +3610,7 @@ function renderPanel() {
   const pn = $('panel');
   pn.querySelectorAll('[data-lot]').forEach(b => b.onclick = () => showLot(lot(...b.dataset.lot.split(',').map(Number))));
   pn.querySelectorAll('[data-owner]').forEach(b => b.onclick = () => { deselect(); state.selOwner = b.dataset.owner; renderPanel(); });
+  pn.querySelectorAll('[data-hide]').forEach(b => b.onclick = () => setHidden(b.dataset.hide, !hidden.has(b.dataset.hide)));
   pn.querySelectorAll('[data-agent]').forEach(b => b.onclick = () => { const a = AGENTS.get(b.dataset.agent); if (a) selectPerson(a.body); });
   syncHash();
   document.body.classList.toggle('sel', sel); if (sel && narrow()) document.body.classList.remove('more');
@@ -3846,6 +3854,22 @@ function chainOwner(addr, b) {
 }
 const UNLOCKS = { 5: '🌿 a rooftop garden', 7: '📡 a rooftop antenna', 9: '🚁 a helipad', 12: '🗼 a spire' };
 // city: { lots: [{ x, y, owner, price, floors, style, at }], brands: { address: brand } }, from the bridge.
+// A lot's holding balance now, from its record: what was paid, less the charge since it was settled.
+function chainHolding(l) {
+  if (!l.owner) return; const h = l.hold; l.paid = h ? Math.max(0, h.paid - holdRate(l) * (Date.now() - h.at) / CHAIN.lib.RULES.dayMs) : 0; l.lapsed = l.paid <= 0;
+}
+const hexCells = (t, n) => { const a = new Uint8Array(n); for (let i = 0; i < n && i < t.length; i++) a[i] = parseInt(t[i], 16) || 0; return a; };
+function chainArt(l, art) {
+  const g0 = l.ground ? hexRow(l.ground) : '';
+  l.lights = art && /[1-9a-f]/.test(art.windows) ? { a: hexCells(art.windows, LW * LMAX), fx: LIGHT_FX[art.motion] ? art.motion : 'still' } : null;
+  l.ground = art && /[1-9a-f]/.test(art.ground) ? hexCells(art.ground, GW * GW) : null; l.basedOn = (art && art.basedOn) || null;
+  if ((l.ground ? hexRow(l.ground) : '') !== g0) l.gv = (l.gv || 0) + 1;
+}
+// The painting as its record spells it.
+const artOf = l => ({ motion: l.lights ? l.lights.fx : 'still', windows: l.lights && l.floors > 1 ? hexRow(l.lights.a.subarray(0, LW * (l.floors - 1))).replace(/0+$/, '') : '', ground: l.ground ? hexRow(l.ground).replace(/0+$/, '') : '', basedOn: l.basedOn || undefined });
+// What this viewer saw on their last visit, to mark what has changed since (chain mode; kept in this browser).
+const SEEN = (() => { try { return JSON.parse((CHAIN.on && localStorage.getItem('curio.seen.' + CHAIN.path)) || '{}'); } catch (_) { return {}; } })();
+if (CHAIN.on) addEventListener('pagehide', () => { if (!CHAIN.synced) return; const m = {}; for (const l of state.lots.values()) if (l.owner) m[key(l.x, l.y)] = l.sig; try { localStorage.setItem('curio.seen.' + CHAIN.path, JSON.stringify(m)); } catch (_) { /* private window */ } });
 function chainApply(city) {
   const me = CHAIN.me, first = !CHAIN.synced, seen = new Set(), mine = me && city.brands[me], bk = mine ? JSON.stringify(mine) : '';
   if (bk !== CHAIN.brandKey) {
@@ -3859,12 +3883,14 @@ function chainApply(city) {
     const owner = me && c.owner === me ? 'you' : c.owner, r = owner === 'you' ? null : chainOwner(c.owner, city.brands[c.owner]);
     if (!first && l.owner && l.owner !== owner) chainSold(l, owner);
     l.owner = owner; l.ask = c.price; l.floors = c.floors; l.reachedAt = c.at || 0; if (c.style) l.style = c.style;
+    l.hold = c.hold || null; chainHolding(l); if (!l.artDirty) chainArt(l, c.art);
+    const sig = [c.owner, c.floors, c.price, c.art ? c.art.windows + c.art.ground : ''].join('|'); if (first && SEEN[key(c.x, c.y)] !== undefined && SEEN[key(c.x, c.y)] !== sig && owner !== 'you') l.fresh = true; l.sig = sig;
     if (first) l.df = l.floors;   // the city appears built; later changes grow as usual
     l.sign = !c.floors ? null : owner === 'you' ? (CHAIN.hasBrand ? { ...state.you.brand } : null)
       : { text: r.brandName, icon: r.icon, color: r.color, art: r.art, image: r.image, link: r.link };
   }
   if (me) CHAIN.youName = chainLabel(me, mine && mine.name, CHAIN.handles.get(me));
-  for (const l of state.lots.values()) if (!seen.has(l) && l.owner) Object.assign(l, { owner: null, floors: 0, sign: null, ask: 0 });
+  for (const l of state.lots.values()) if (!seen.has(l) && l.owner) Object.assign(l, { owner: null, floors: 0, sign: null, ask: 0, paid: 0, lapsed: false, hold: null, lights: null, ground: null });
   CHAIN.city = city; CHAIN.synced = true;
 }
 // Owners' @handles: one Moniker read for every owner, when the owners change or
@@ -3947,10 +3973,12 @@ async function chainAct(kind, l, args, label, cost = 0) {
 }
 function chainLanded(kind, l) {
   const at = `(${l.x},${l.y})`;
-  if (kind === 'claim') { SFX.build(); note(`You own the lot at ${at}. It's listed at ${l.ask} coin: anyone can buy it at your price, so set it in the panel.`); }
+  if (kind === 'claim') { SFX.build(); note(`The lot at ${at} is yours, listed at ${l.ask} coin. The coin you burned is its holding balance. Build on it, or keep it as open ground and paint it.`); }
+  else if (kind === 'hold') note(`The holding balance at ${at} is now ${l.paid.toFixed(1)} coin.`);
+  else if (kind === 'paint') { l.artDirty = false; note(`Your painting at ${at} is on the chain.`); }
   else if (kind === 'raise') { SFX.build(); note(`Floor ${l.floors} is up at ${at}.`); if (UNLOCKS[l.floors]) note(`Unlocked ${UNLOCKS[l.floors]} on your tower.`); }
   else if (kind === 'buy') { SFX.build(); state.stats.bought = true; floatFx(l.x, l.y, 'Yours!', '#f2b45a', l.floors * CFG.floorPx + 24);
-    note(`You bought the ${l.floors}-floor building at ${at}; its skyline rank came with it. It's listed at ${l.ask} coin.`); }
+    note(`The lot at ${at} is yours${l.floors ? ', with its ' + l.floors + ' floors and its skyline rank' : ''}. It's listed at ${l.ask} coin.`); }
   else if (kind === 'reprice') note(`Your building at ${at} is now priced at ${l.ask} coin.`);
   else if (kind === 'restyle') note(`Your building at ${at} is now ${l.style}.`);
   else if (kind === 'brand') note('Your sign is on the chain, on every building you own.');
@@ -3973,6 +4001,59 @@ async function chainBoot() {
 }
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', chainBoot); else chainBoot();
 
+// ---------------------------------------------------------------- PRESENCE
+// Seeing each other walk and talk. Presence is not scarce and is too frequent
+// for a chain, so it goes through a small relay (relay/relay.py, ?relay=<url>)
+// that keeps nothing. To be seen, a resident enters with a secret; the relay
+// publishes the secret's SHA-256, and this page shows a body only if the
+// chain's resident slot res/<owner>/<name> holds that same value. A slot
+// costs coin to open, so a crowd of bodies is paid for and has an owner.
+// Offline there is no chain to check: bodies are shown as unverified guests.
+const RELAY = { url: (new URLSearchParams(location.search).get('relay') || '').replace(/\/+$/, ''), secret: null, id: null, since: 0, t: 1, busy: false, bodies: new Map(), slots: new Map(), error: '' };
+const relayCity = () => CHAIN.on ? CHAIN.path : 'offline/' + WORLD.name + '/' + N;
+const relayPost = async (path, body) => (await fetch(RELAY.url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+const sha256 = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
+// Enter: on chain this opens (or reuses) your resident slot, which burns coin once; then the relay shows you to others.
+async function relayEnter() {
+  if (!RELAY.url || RELAY.secret) return;
+  const k = 'relay.' + relayCity(); let secret = pref(k);
+  if (!secret) { secret = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join(''); pref(k, secret); }
+  let owner = 'guest-' + secret.slice(0, 6);
+  if (CHAIN.on) {
+    if (!CHAIN.me && !(await chainConnect())) return; owner = CHAIN.me;
+    const commit = await sha256(secret);
+    if ((await CHAIN.bridge.slot(owner, 'me')) !== commit) { note(`Opening your resident slot: this burns ${CHAIN.lib.RULES.residentCost} coin once.`); const r = await CHAIN.bridge.perform('resident', { name: 'me', value: commit }); if (!r.ok) { note(r.text); return; } }
+  }
+  try { const r = await relayPost('/enter', { city: relayCity(), owner, name: 'me', secret, kind: 'human', at: tileOf(state.me) }); if (!r.ok) { RELAY.error = r.code; note('The relay did not let you in: ' + r.code + '.'); return; } RELAY.secret = secret; RELAY.id = r.id; RELAY.t = 0; toast('Others can see you now.'); }
+  catch (_) { RELAY.error = 'unreachable'; note('The presence relay can’t be reached.'); }
+  renderPanel();
+}
+function relayLeave() { if (RELAY.secret) relayPost('/leave', { secret: RELAY.secret }).catch(() => {}); RELAY.secret = RELAY.id = null; renderPanel(); }
+// Whether the chain's slot for a body holds what the relay says it does (checked once a minute at most).
+function relayVerified(b) {
+  if (!CHAIN.on) return true; const k = b.id + '|' + b.commit, v = RELAY.slots.get(k);
+  if (v && (v.ok !== undefined || now() - v.t < 60000)) return !!v.ok;
+  RELAY.slots.set(k, { t: now() }); CHAIN.bridge.slot(b.owner, b.name).then(x => RELAY.slots.set(k, { t: now(), ok: x === b.commit }), () => {});
+  return false;
+}
+function stepRelay(dt) {
+  if (!RELAY.url || RELAY.busy || (RELAY.t -= dt) > 0) return; RELAY.t = 2; RELAY.busy = true;
+  const me = state.me;
+  relayPost('/here', { city: relayCity(), secret: RELAY.secret || undefined, since: RELAY.since, at: me ? tileOf(me) : undefined, to: me && me.goal ? [me.goal.x, me.goal.y] : undefined }).then(r => {
+    RELAY.error = ''; RELAY.since = r.now; if (RELAY.secret && !r.you) { RELAY.secret = RELAY.id = null; }   // the relay forgot us: enter again
+    const seen = new Set();
+    for (const b of r.bodies || []) {
+      if (!relayVerified(b) || !Array.isArray(b.at) || !inGrid(b.at[0], b.at[1])) continue; seen.add(b.id);
+      let c = RELAY.bodies.get(b.id);
+      if (!c) { c = spawnCurio({}); Object.assign(c, { life: Infinity, dog: false, idle: true, sp: CFG.curioSpeed * 2.2, remote: { owner: b.owner, kind: b.kind, verified: CHAIN.on }, name: CHAIN.on && CHAIN.bridge ? CHAIN.bridge.shortAccount(b.owner) : b.owner, hue: 200 + (parseInt(b.commit.slice(0, 2), 16) % 140) });
+        const t = isStreet(b.at[0], b.at[1]) ? b.at : (doorOf(lot(b.at[0], b.at[1]) || {}) ? [doorOf(lot(b.at[0], b.at[1])).x, doorOf(lot(b.at[0], b.at[1])).y] : [MID, MID]); standAt(c, t[0], t[1]); state.curios.push(c); RELAY.bodies.set(b.id, c); }
+      const to = b.to || b.at, k = to.join(); if (c.sentTo !== k) { c.sentTo = k; goTo(c, to); }
+    }
+    for (const [id, c] of RELAY.bodies) if (!seen.has(id)) { state.curios.splice(state.curios.indexOf(c), 1); RELAY.bodies.delete(id); if (state.selPerson === c) { state.selPerson = null; renderPanel(); } }
+    for (const m of r.said || []) { const c = RELAY.bodies.get(m.id); if (c && !isHidden(c.remote.owner)) { c.saidAt = -99; say(c, m.text, 6); } }
+  }).catch(() => { RELAY.error = 'unreachable'; }).finally(() => { RELAY.busy = false; });
+}
+
 // ---------------------------------------------------------------- LOOP
 let last = performance.now(), uiT = 0, simAcc = 0, lastDraw = 0;
 const SIM_STEP = 1 / 60;
@@ -3993,7 +4074,8 @@ function tick(dt) {
   state.attrT -= dt; if (state.attrT <= 0) { rebuildAttraction(); state.attrT = 2; }
   state.dayT += dt; if (state.dayT >= CFG.dayLengthSec) { state.dayT = 0; endDay(); }
   for (const c of state.curios) stepCurio(c, dt);
-  stepBodies(dt); if (!CHAIN.on) { stepAgents(dt); stepHolding(dt); }
+  stepBodies(dt); stepRelay(dt); if (!CHAIN.on) { stepAgents(dt); stepHolding(dt); }
+  else if (CHAIN.lib && (state.holdT = (state.holdT || 0) - dt) <= 0) { state.holdT = 5; for (const l of state.lots.values()) chainHolding(l); }
   stepPeople(dt); stepTraffic(dt);
   const vs = allVehicles(); for (const c of vs) if (!c.off) c._p = taxiPos(c);
   for (const c of vs) stepTaxi(c, dt);
@@ -4138,8 +4220,8 @@ if (want) {
     async function lotAt(st, x, y) {
       const value = await st.get(S.lotKey(x, y)), parsed = value === undefined ? undefined : S.parseLot(value);
       if (!parsed) return undefined;
-      const b = await st.get(S.bldKey(x, y));
-      return { x, y, ...parsed, bld: b === undefined ? undefined : S.parseBld(b) };
+      const [b, h, a] = await Promise.all([st.get(S.bldKey(x, y)), st.get(S.holdKey(x, y)), st.get(S.artKey(x, y))]);
+      return { x, y, ...parsed, bld: b === undefined ? undefined : S.parseBld(b), hold: h === undefined ? undefined : S.parseHold(h), art: a === undefined ? undefined : S.parseArt(a) };
     }
     class Said extends Error {}
     const times = (amount, k) => (Number.isInteger(k) ? amount * BigInt(k) : BigInt(Math.round(Number(amount) * k)));
@@ -4148,20 +4230,23 @@ if (want) {
       const st = await view();
       if (kind === 'claim') {
         if ((await st.get(S.lotKey(a.x, a.y))) !== undefined) throw new Said('Someone else claimed this lot first.');
-        return S.claim(a.x, a.y, me, BigInt(a.price), a.style, Date.now());
+        return S.claim(a.x, a.y, me, BigInt(a.price), undefined, Date.now());   // a bare lot: building is its owner's next choice
       }
       if (kind === 'brand') return S.setBrand(me, a.brand, await st.get(S.brandKey(me)));
+      if (kind === 'resident') { const old = await st.get(S.resKey(me, a.name)); return old === undefined ? S.openResident(me, a.name, a.value) : { actions: [{ key: S.resKey(me, a.name), oldValue: old, newValue: a.value }], payments: [] }; }
       const lot = await lotAt(st, a.x, a.y);
-      if (!lot || !lot.bld) throw new Said('That lot has no building on the chain yet.');
+      if (!lot) throw new Said('Nobody holds that lot on the chain.');
       if (kind === 'buy') {
         if (lot.owner === me) throw new Said('You already own it.');
         if (a.expect !== undefined && lot.price !== BigInt(a.expect)) throw new Said(`The price changed to ${lot.price} coin. Look again before you buy.`);
-        return S.buy(lot, me, times(lot.price, a.mult));
+        return S.buy(lot, me, times(lot.price, a.mult), Date.now());
       }
-      if (lot.owner !== me) throw new Said('Someone else owns this building now.');
-      if (kind === 'raise') return S.raise(lot, Date.now(), lot.price + BigInt(CFG.askDefault) * S.floorCost(lot.bld.floors));   // relist: the price rises by the floor's cost × askDefault, as offline
+      if (lot.owner !== me) throw new Said('Someone else holds this lot now.');
+      if (kind === 'raise') return lot.bld ? S.raise(lot, Date.now(), lot.price + BigInt(CFG.askDefault) * S.floorCost(lot.bld.floors)) : S.raise(lot, Date.now(), undefined, a.style || 'glass');   // relist: the price rises by the floor's cost × askDefault, as offline
       if (kind === 'restyle') return S.restyle(lot, a.style);
-      if (kind === 'reprice') return S.reprice(lot, BigInt(a.price));
+      if (kind === 'reprice') return S.reprice(lot, BigInt(a.price), Date.now());
+      if (kind === 'hold') return S.topUp(lot, Date.now(), BigInt(a.coin));
+      if (kind === 'paint') return S.paint(lot, a.art);
       throw new Said(`Unknown act: ${kind}`);
     }
     async function why(act, me) {
@@ -4175,10 +4260,13 @@ if (want) {
         const st = await view(), { lots, brands } = await S.city(st);
         if (me && !brands.has(me)) { const v = await st.get(S.brandKey(me)); const b = v === undefined ? undefined : S.parseBrand(v); if (b) brands.set(me, b); }
         return {
-          lots: [...lots.values()].map((l) => ({ x: l.x, y: l.y, owner: l.owner, price: Number(l.price), floors: l.bld?.floors ?? 0, style: l.bld?.style, at: l.bld?.at ?? 0 })),
+          lots: [...lots.values()].map((l) => ({ x: l.x, y: l.y, owner: l.owner, price: Number(l.price), floors: l.bld?.floors ?? 0, style: l.bld?.style, at: l.bld?.at ?? 0,
+            hold: l.hold && { paid: Number(l.hold.paid) / 1e6, at: l.hold.at }, art: l.art && { motion: l.art.motion, windows: l.art.windows, ground: l.art.ground, basedOn: l.art.basedOn } })),
           brands: Object.fromEntries(brands),
         };
       },
+      /** The value of the resident slot res/<owner>/<name>, or undefined. */
+      slot: async (owner, name) => (await view()).get(S.resKey(owner, name)),
       info: () => api('/api/chain/info'),
       fee: async () => BigInt((await api('/api/chain/info')).minRelayFee ?? 1),
       balance: async (address) => BigInt((await api(`/api/state/account/${address}`)).balance ?? 0),

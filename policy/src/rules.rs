@@ -13,6 +13,14 @@ pub const MAX_FLOORS: u64 = 30;
 pub const TIME_WINDOW_MS: u64 = 600000;
 pub const BRAND_MAX_BYTES: usize = 32768;
 pub const USER_MAX_BYTES: usize = 4096;
+/// Holding a lot burns this many millionths of its posted price (or of its
+/// claim price, if that is more) per `DAY_MS`, from the lot's balance.
+pub const HOLD_PPM_PER_DAY: u64 = 10000;
+pub const DAY_MS: u64 = 86400000;
+pub const ART_MAX_BYTES: usize = 512;
+/// The burn to open a resident slot (`res/<a>/<name>`).
+pub const RESIDENT_COST: u64 = 50;
+pub const RESIDENT_MAX_BYTES: usize = 256;
 /// The burn address: coin credited to it never moves.
 pub const BURN: &[u8] = b"bafyreidpifgzf5xtcgjeeruxls2cjah74as3q72wni7yyigzjjc5272d54";
 
