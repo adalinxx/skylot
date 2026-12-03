@@ -1867,12 +1867,41 @@ const isLake = (x, y) => Math.hypot(x - LAKE.x, y - LAKE.y) < LAKE.r + (hash(x, 
 // Airfield in the countryside: banner planes take off here and climb over the city.
 const RUNWAY = { s: MID * 2, u0: -22.5, u1: -16.5 };
 const nearRunway = (x, y) => Math.abs((x + y) - RUNWAY.s) < 2.2 && x - y > RUNWAY.u0 - 1.5 && x - y < RUNWAY.u1 + 1;
+// The land is one landscape, in the city and around it. Smooth fields say how
+// wooded, wet and stony each place is, so woods, wetland and outcrops run across
+// lots and past the city's edge as they would on real ground, and a stream comes
+// down from the hills, through the city, to the lake.
+const vnoise = (x, y, sc, k) => { const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy), e = t => t * t * (3 - 2 * t), u = e(fx - ix), v = e(fy - iy),
+  a = hash(ix, iy, k), b = hash(ix + 1, iy, k), c = hash(ix, iy + 1, k), d = hash(ix + 1, iy + 1, k); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const LAND = {
+  wood: (x, y) => vnoise(x, y, 4.5, 201) * 0.7 + vnoise(x, y, 2, 202) * 0.3,
+  wet: (x, y) => vnoise(x, y, 5, 203) + Math.max(0, 1 - Math.hypot(x - LAKE.x, y - LAKE.y) / 9) * 0.25,
+  rock: (x, y) => vnoise(x, y, 3.5, 204),
+  conifer: (x, y) => vnoise(x, y, 5, 205) * 0.75 + vnoise(x, y, 3.5, 204) * 0.25,   // conifers keep to the stonier ground
+};
+const STREAM = [];
+{ const A = [N + OUT + 1, N * 0.2], B = [LAKE.x, LAKE.y], len = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
+  for (let t = 0; t <= len; t += 0.1) { const m = (Math.sin(t * 0.8) * 0.9 + Math.sin(t * 0.33 + 1) * 1.5) * Math.min(1, t / 3, (len - t) / 3); STREAM.push([A[0] + d[0] * t - d[1] * m, A[1] + d[1] * t + d[0] * m]); } }
+const streamDist = (x, y) => { let b = 99; for (const q of STREAM) { const r = Math.hypot(q[0] - x, q[1] - y); if (r < b) b = r; } return b; };
+const STREAM_BY_TILE = new Map();   // the stretch of stream that crosses each tile, as indexes into STREAM
+const streamIn = (x, y) => { const k = x + ',' + y; let v = STREAM_BY_TILE.get(k);
+  if (v === undefined) { v = []; STREAM.forEach((q, i) => { if (Math.abs(q[0] - x) < 0.85 && Math.abs(q[1] - y) < 0.85) v.push(i); }); STREAM_BY_TILE.set(k, v); } return v; };
+// How many trees stand on a tile, where, and of which kind, from the fields above.
+function treesOn(x, y, n, spread, seed0, ring) {
+  const arr = [];
+  for (let i = 0; i < n; i++) {
+    const a = hash(x, y, 23 + i) * 6.283, r = 0.3 + hash(x, y, 25 + i) * 0.1;
+    const [ox, oy] = ring ? [Math.cos(a) * r, Math.sin(a) * r] : [(hash(x, y, 23 + i) - 0.5) * spread, (hash(x, y, 25 + i) - 0.5) * spread];
+    if (streamDist(x + ox, y + oy) < 0.24) continue;   // nothing grows in the water
+    arr.push({ x: x + ox, y: y + oy, s: 0.7 + hash(x, y, 27 + i) * 0.5, seed: seed0 + i, con: LAND.conifer(x + ox, y + oy) + (hash(x, y, 33 + i) - 0.5) * 0.25 > 0.56 });
+  }
+  return arr;
+}
 const OUT_TREES = [];
 for (let x = -OUT; x < N + OUT; x++) for (let y = -OUT; y < N + OUT; y++) {
   if (inGrid(x, y) || isLake(x, y) || isHighway(x, y) || nearRunway(x, y)) continue;
-  const n = hash(x, y, 3) < 0.5 ? (hash(x, y, 8) < 0.4 ? 2 : 1) : 0;
-  for (let i = 0; i < n; i++) OUT_TREES.push({ x: x + (hash(x, y, 4 + i) - 0.5) * 0.7, y: y + (hash(x, y, 6 + i) - 0.5) * 0.7,
-    s: 0.8 + hash(x, y, 5 + i) * 0.6, seed: x * 131 + y * 7 + i, fade: Math.max(0, 1 - outDist(x, y) / OUT) });
+  const wd = LAND.wood(x, y), n = wd > 0.52 ? 2 + (hash(x, y, 8) < 0.5 ? 1 : 0) : wd > 0.42 ? 1 : hash(x, y, 3) < 0.2 ? 1 : 0;
+  for (const t of treesOn(x, y, n, 0.8, x * 131 + y * 7)) { t.fade = Math.max(0, 1 - outDist(x, y) / OUT); OUT_TREES.push(t); }
 }
 OUT_TREES.sort((a, b) => (a.x + a.y) - (b.x + b.y));
 const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y < N; y += CFG.streetEvery) LAMPS.push({ x: x + 0.32, y: y + 0.32 });
@@ -1883,20 +1912,14 @@ const BENCHES = [];
 // stony ground. Which one, and where its trees stand, follows from the lot's
 // place in the grid, so everyone sees the same land. It stays until the lot is
 // built on or its owner paints the ground.
-const NATURE = ['wood', 'wood', 'meadow', 'meadow', 'pond', 'rocks'];
-const natureOf = l => NATURE[Math.min(NATURE.length - 1, Math.floor(hash(l.x, l.y, 41) * NATURE.length))];
+const natureOf = l => l.nat || (l.nat = streamDist(l.x, l.y) < 0.5 ? 'stream' : LAND.wet(l.x, l.y) > 0.72 ? 'pond' : LAND.wood(l.x, l.y) > 0.52 ? 'wood' : LAND.rock(l.x, l.y) > 0.66 ? 'rocks' : 'meadow');
 const painted = l => !!(l.owner && !l.floors && l.ground && !isHidden(l.owner) && l.ground.some(v => v));
 const isNature = l => !l.floors && !painted(l);
 const LOT_TREES = new Map();
 for (const l of state.lots.values()) {
-  const k = natureOf(l), n = k === 'wood' ? 4 + (hash(l.x, l.y, 22) < 0.5 ? 1 : 0) : k === 'pond' ? 2 : 1 + (hash(l.x, l.y, 22) < 0.5 ? 1 : 0), arr = [];
-  for (let i = 0; i < n; i++) {
-    // a pond keeps its trees on the bank; elsewhere they stand anywhere on the lot
-    const a = hash(l.x, l.y, 23 + i) * 6.283, r = 0.3 + hash(l.x, l.y, 25 + i) * 0.1;
-    const [ox, oy] = k === 'pond' ? [Math.cos(a) * r, Math.sin(a) * r] : [(hash(l.x, l.y, 23 + i) - 0.5) * 0.72, (hash(l.x, l.y, 25 + i) - 0.5) * 0.72];
-    arr.push({ x: l.x + ox, y: l.y + oy, s: 0.7 + hash(l.x, l.y, 27 + i) * 0.4, seed: l.x * 97 + l.y * 13 + i });
-  }
-  LOT_TREES.set(l, arr);
+  // the thicker the wood, the more trees; a pond keeps its trees on the bank
+  const k = natureOf(l), wd = LAND.wood(l.x, l.y), n = k === 'wood' ? Math.min(6, 3 + Math.round((wd - 0.52) * 14)) : k === 'pond' ? 2 : k === 'stream' ? 3 : wd > 0.42 ? 1 + (hash(l.x, l.y, 22) < 0.5 ? 1 : 0) : hash(l.x, l.y, 22) < 0.4 ? 1 : 0;
+  LOT_TREES.set(l, treesOn(l.x, l.y, n, 0.76, l.x * 97 + l.y * 13, k === 'pond'));
   if (hash(l.x, l.y, 31) < 0.3) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
 }
 
@@ -1913,7 +1936,7 @@ function drawGroundTiles(m) {
       ctx.fillStyle = SEASON() === 'winter' ? L([208, 222, 236]) : rgb(mix(lit([70, 140, 204]), E.top, 0.3)); ctx.fill();
       if (hash(x, y, 31) < 0.35) { ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,220,160,.3)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = 1;
         line({ x: p.x - w * 0.3, y: Math.round(p.y) + 0.5 }, { x: p.x + w * 0.1, y: Math.round(p.y) + 0.5 }); }
-    } else { ctx.fillStyle = L(grass(hash(x, y) * 10, 0)); ctx.fill(); }
+    } else { ctx.fillStyle = L(grass(hash(x, y) * 10, 0)); ctx.fill(); drawStream(x, y, p, w, h); }
   }
 }
 function drawStreet(x, y, p, w, h) {
@@ -1989,6 +2012,15 @@ function drawGroundArt(l, p) {
   for (let r = 0; r < GW; r++) for (let c = 0; c < GW; c++) { const i = g[r * GW + c], a = -0.5 + c * s, b = -0.5 + r * s;
     poly([step(p, a, b), step(p, a + e, b), step(p, a + e, b + e), step(p, a, b + e)]); ctx.fillStyle = L(i ? hex(ART_PAL[i]) : grass(hash(l.x * 13 + c, l.y * 7 + r) * 10, 1)); ctx.fill(); }
 }
+// The stream where it crosses a tile: bank, then water, clipped to the tile.
+function drawStream(x, y, p, w, h) {
+  const ix = streamIn(x, y); if (!ix.length) return;
+  const S = SEASON(), run = (wd, c) => { ctx.lineWidth = wd * TW(); ctx.strokeStyle = c; ctx.beginPath();
+    ix.forEach((i, j) => { const q = iso(STREAM[i][0], STREAM[i][1]); if (j && ix[j - 1] === i - 1) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke(); };
+  ctx.save(); diamond(p, w + 0.4, h + 0.4); ctx.clip(); ctx.lineCap = ctx.lineJoin = 'round';
+  run(0.2, L(S === 'winter' ? [196, 204, 214] : [122, 134, 104])); run(0.14, S === 'winter' ? L([208, 222, 236]) : rgb(mix(lit([70, 140, 204]), E.top, 0.3)));
+  ctx.restore();
+}
 // The ground of a lot nobody has built on: grass to its edges, and what grows or lies there.
 function drawNature(l, p, w, h) {
   const k = natureOf(l), z = cam.z, S = SEASON(), v = hash(l.x, l.y) * 16, H = i => hash(l.x, l.y, i);
@@ -1996,7 +2028,10 @@ function drawNature(l, p, w, h) {
   diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(grass(v, 1)); ctx.fill();
   for (let i = 0; i < 4; i++)   // rough patches of longer and shorter grass
     blob(step(p, (H(60 + i) - 0.5) * 0.6, (H(64 + i) - 0.5) * 0.6), 5 + H(68 + i) * 5, 2.2 + H(72 + i) * 2, L(grass(v + (i % 2 ? 12 : -12), 1)));
-  if (k === 'pond') {
+  drawStream(l.x, l.y, p, w, h);
+  if (k === 'stream') {
+    for (let i = 0; i < 3; i++) { const a = (H(80 + i) - 0.5) * 0.7, b = (H(84 + i) - 0.5) * 0.7; if (streamDist(l.x + a, l.y + b) > 0.2) blob(step(p, a, b), 2.2, 1.3, L([150, 154, 160])); }
+  } else if (k === 'pond') {
     blob(p, 15, 7.5, L(S === 'winter' ? [196, 204, 214] : [122, 134, 104]));   // the bank
     blob(p, 13, 6.3, S === 'winter' ? L([208, 222, 236]) : rgb(mix(lit([70, 140, 204]), E.top, 0.3)));
     if (S !== 'winter') { ctx.strokeStyle = L([70, 120, 84]); ctx.lineWidth = Math.max(1, z);   // reeds
@@ -2128,7 +2163,7 @@ function treeBody(t, p) {
   const z = cam.z * t.s, g = 0.82 + Math.round(hash(t.seed, 1) * 3) / 3 * 0.34;
   ctx.fillStyle = L([96, 70, 50]); ctx.fillRect(p.x - 1.1 * z, p.y - 7 * z, 2.2 * z, 7 * z);
   const S = SEASON(), tint = Math.round(hash(t.seed, 1) * 3);
-  if (hash(t.seed, 2) < 0.35) { // conifer: evergreen, snow-capped in winter
+  if (t.con ?? hash(t.seed, 2) < 0.35) { // conifer: evergreen, snow-capped in winter
     const c = [44 * g, 112 * g, 92];
     for (let i = 0; i < 3; i++) { const by = p.y - (5 + i * 5) * z, r = (7 - i * 1.8) * z;
       poly([{ x: p.x, y: by - 9 * z }, { x: p.x + r, y: by }, { x: p.x - r, y: by }]); ctx.fillStyle = L(c, 0.85 + i * 0.12); ctx.fill();
@@ -2148,13 +2183,13 @@ function treeBody(t, p) {
 // Trees share sprites by look (type, tint, size), so a few dozen sprites cover hundreds of trees.
 function drawTree(t) {
   const p = iso(t.x, t.y); if (!onScreen(p, 40) && ctx === mainCtx) return;
-  const kind = hash(t.seed, 2) < 0.35 ? 'c' : 'd', tint = Math.round(hash(t.seed, 1) * 3), sz = Math.round(t.s * 10);
+  const kind = (t.con ?? hash(t.seed, 2) < 0.35) ? 'c' : 'd', tint = Math.round(hash(t.seed, 1) * 3), sz = Math.round(t.s * 10);
   // sway: the lean (wind plus a per-tree wobble) picks one of five pre-sheared frames
   const lean = ctx !== mainCtx || cam.z < 0.6 ? 0 : Math.max(-2, Math.min(2, Math.round((WIND.x * WIND.s * 0.05 + Math.sin(state.time * 1.7 + t.seed) * WIND.s * 0.035) / 0.022)));
   const hl = holder('tree' + kind + tint + sz + SEASON() + lean), z = cam.z * sz / 10, W = Math.ceil(28 * z) + 4, Ht = Math.ceil(26 * z) + 4;
   const s = sprite(hl, LK + '|' + cam.z.toFixed(3), W, Ht, W / 2, Ht - 2, q => {
     if (lean) ctx.transform(1, 0, lean * 0.022, 1, -lean * 0.022 * q.y, 0);
-    treeBody({ s: sz / 10, seed: t.seed }, q); });
+    treeBody({ s: sz / 10, seed: t.seed, con: kind === 'c' }, q); });
   blit(s, p);
 }
 function drawLamp(m) {
