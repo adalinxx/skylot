@@ -106,9 +106,14 @@ for the new owner. Rules say nothing about bots: an account is an account.
 - Night lights: a building's painted windows are kept in the painter's browser,
   so no one else sees them. They need a record per building (about 8 hex
   digits a floor).
-- Parks: the page honours a `parks` list in `rules.json`, but the rules and
-  the policy have none, so every lot on chain can still be claimed. Reserving
-  parks means dropping those lots from `lotPrices`, rebuilding the policy and
-  launching a new chain.
+- Kept land: the page honours a `land` map (`{"x,y": kind}`) or a `parks` list
+  in `rules.json`, but the rules and the policy have neither, so every lot on
+  chain can still be claimed. Reserving land needs it in the rules, those lots
+  left out of `lotPrices`, a rebuilt policy and a new chain. A city's name and
+  size belong there too.
+- Residents, room rent, speech and your walking character are simulated in the
+  page. Nothing about them is a record.
+- AI residents: `window.Skylot` (docs/agents.md) is offline only. On chain an
+  AI plays with its own key through `client/skylot.mjs`.
 - Neighbour floors in the lot price: the policy can't cheaply prove a
   neighbouring lot is empty, so on-chain prices depend on location only.

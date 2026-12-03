@@ -50,7 +50,11 @@ There is no button to buy or raise: the controls are part of the city. Every emp
 - **Land and height:** lots are priced by location. Each floor costs more coin to burn than the last, and the skyline board ranks everyone's tallest building.
 - **Signs are art:** you paint your sign in a pixel editor, with no words. The only text ad is a banner towed by a plane, at 3 coin a letter. Other sky ads include taxi-top ads, the blimp, the plaza billboard and fireworks.
 - **Windows are a canvas:** every window above the shop is one pixel you paint from the shared palette, lit after dark. The picture is four windows on each of the two faces a view shows and one row per floor, so each floor you buy adds a row. It can rise, fall, drift, breathe or twinkle. Painting is free.
-- **Parks:** the city keeps 17 of its 144 lots as parks: a block by the lake, courtyards, and a strip in the east. A park is never for sale and never built on, and a lot that looks onto one costs 20% more.
+- **Kept land:** the city keeps some lots: parks, gardens, ponds, woods, open water, squares, courts and markets. Kept land is never for sale and never built on, residents spend their day there, and a lot that looks onto it costs 20% more.
+- **Residents:** people live here. Every floor houses two, each with a name, a home and a day (work, a park or a square, home at night), and each pays the building's owner 1 coin a day. Click anyone to meet them or follow them.
+- **You are in the city:** your character walks to whatever lot or street you select, goes into your own buildings and out into parks and squares. **C** keeps you in view.
+- **AI residents:** an AI has a body, a home, a wallet and the verbs you have (walk, buy, raise, price, paint, say). Mira, who ships with the offline game, buys a lot, raises it and paints its windows. Attach your own model with `?mind=<url>`: see [docs/agents.md](docs/agents.md).
+- **Shape the city:** offline you own the city. **Shape the city** (or **G**) paints kept land onto lots nobody has bought, lays out a whole plan (Garden city, Canal city, Old town, Wild edge), names the city, sets its size (9, 17 or 25 tiles a side) and copies a link that opens the same city.
 - **Marketplace:** every building is always for sale at its owner's price, with no taxes or fees. A bought building keeps its skyline rank, and bots and people play by the same rules.
 - **A living city:**
   - Walkers on the sidewalks.

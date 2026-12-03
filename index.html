@@ -105,6 +105,21 @@
   body:not(.sel):not(.more) .hint { right: 14px; }
   .hint span { display: inline-block; max-width: 820px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); padding: 8px 16px; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); }
   .hint span:empty { display: none; }
+  .who button { background: none; color: var(--ink); padding: 0 8px 0 0; font-weight: 500; font-size: 12px; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .who button:hover:not(:disabled) { background: none; color: var(--accent); }
+  #buildBtn { position: absolute; left: 14px; bottom: 16px; z-index: 4; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 500; color: var(--ink);
+    background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #buildBtn[hidden], body.build #buildBtn, body.build .hint { display: none; }
+  #buildBar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 28px);
+    padding: 10px 12px; border-radius: 18px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #buildBar[hidden] { display: none; }
+  #buildBar input[type=text] { width: 124px; }
+  #brushes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+  #brushes button { padding: 6px 10px; background: var(--panel-2); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-size: 12.5px; }
+  #brushes button.on { background: var(--ink); color: #14171e; }
+  #brushes i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.25) inset; }
+  body.build #game { cursor: crosshair; }
+  @media (max-width: 760px) { #buildBtn { display: none; } }
   .bar { height: 4px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .bar > div { height: 100%; background: var(--accent-2); }
   .chainbar { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 12px; }
@@ -171,15 +186,24 @@
 <div id="purse" title="Your coin. Click to switch grinding on or off."><b id="coin">0</b> coin <span id="purseRate"></span></div>
 <div id="toastBox" hidden></div>
 <div class="hint"><span id="hintText"></span></div>
+<button class="secondary" id="buildBtn" title="Decide what the city keeps: parks, water, squares (G)">Shape the city</button>
+<div id="buildBar" hidden>
+  <input type="text" id="cityName" maxlength="24" aria-label="City name" title="The city's name">
+  <div id="brushes"></div>
+  <select id="cityPreset" title="Lay out all unowned land from a plan"></select>
+  <select id="citySize" title="City size. Changing it starts a new city"></select>
+  <button class="secondary" id="cityLink" title="A link that opens this city">Copy link</button>
+  <button id="buildDone">Done</button>
+</div>
 <div id="help" hidden role="dialog" aria-label="Controls"><div class="card">
   <h2>Controls</h2>
   <div class="cols">
     <div><h3>Mouse &amp; trackpad</h3><dl>
-      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, taxi, blimp or the plaza screen. The MARKET board in the plaza lists buildings; the airfield, or any plane, books a banner</dd><dt>Hold</dt><dd>On the selected lot: buy it, or raise it. On the rocket on your tallest roof: fireworks. Slide off to cancel</dd>
+      <dt>Drag</dt><dd>Pan (any button)</dd><dt>Click</dt><dd>Select a lot, a person, a taxi, the blimp or the plaza screen; you walk to the lot or street you select. The MARKET board in the plaza lists buildings; the airfield, or any plane, books a banner</dd><dt>Hold</dt><dd>On the selected lot: buy it, or raise it. On the rocket on your tallest roof: fireworks. Slide off to cancel</dd>
       <dt>Scroll / pinch</dt><dd>Zoom toward the pointer</dd><dt>Sideways scroll</dt><dd>Pan</dd><dt>Double-click</dt><dd>Zoom in on that spot</dd></dl></div>
     <div><h3>Keyboard</h3><dl>
       <dt>W A S D / arrows</dt><dd>Pan (hold Shift to go faster)</dd><dt>+ / −</dt><dd>Zoom</dd><dt>Q / E</dt><dd>Turn the city</dd>
-      <dt>F</dt><dd>Focus the selection</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Buy or raise the selected lot</dd>
+      <dt>F</dt><dd>Focus the selection</dd><dt>C</dt><dd>Keep yourself in view</dd><dt>G</dt><dd>Shape the city: parks, water, squares</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Buy or raise the selected lot</dd>
       <dt>Esc</dt><dd>Deselect / close</dd><dt>B</dt><dd>Marketplace</dd><dt>I</dt><dd>Goals, skyline board, log and sky ads</dd>
       <dt>M · T · .</dt><dd>Sound · tilt-shift · game speed</dd><dt>?</dt><dd>This help</dd></dl></div>
     <div><h3>Touch</h3><dl>
@@ -223,10 +247,31 @@ const CFG = {
   rivalAppetite: [1.2, 2.6], // each day a rival values buildings at a random multiple in this range of the coin burned into them
   recentSales: 8,
   daysPerSeason: 3,
-  // Lots the city keeps as parks: a block by the lake, courtyards, and a strip in the east.
-  parks: ['1,9', '2,9', '3,9', '1,10', '2,10', '3,10', '1,11', '2,11', '3,11', '6,6', '10,10', '10,2', '14,6', '6,14', '13,13', '14,13', '15,13'],
-  parkBonus: 1.2,          // a lot that looks onto a park costs this much more
+  // Land the city keeps (for a 17-tile town; other sizes are shifted to the middle): a park by the lake, a square, a market, a canal.
+  land: { '1,9': 'lawn', '2,9': 'garden', '3,9': 'lawn', '1,10': 'pond', '2,10': 'pond', '3,10': 'garden', '1,11': 'woods', '2,11': 'lawn', '3,11': 'woods',
+    '6,5': 'plaza', '10,11': 'garden', '11,2': 'court', '14,6': 'woods', '7,14': 'market', '13,13': 'water', '14,13': 'water', '15,13': 'water' },
+  parkBonus: 1.2,          // a lot that looks onto kept land costs this much more
+  homesPerFloor: 2,        // residents a floor houses
+  residentMax: 260,        // residents simulated at once
+  roomRent: 1,             // coin a resident pays the building's owner each day
+  mindEverySec: 6,         // how often an AI resident is asked what it does next
 };
+// ---------------------------------------------------------------- WORLD FILE
+// A city is a small document its owner writes: a name, a size, and the land the
+// city keeps (one letter per lot). Offline it is saved in this browser and
+// travels as a link (#w=...). On chain it belongs in the chain's rules.
+const LANDS = { lawn: ['Park', 'l', 'a park'], garden: ['Garden', 'g', 'a garden'], pond: ['Pond', 'p', 'a pond'], woods: ['Woods', 'w', 'woodland'],
+  water: ['Water', '~', 'open water'], plaza: ['Square', 's', 'a public square'], court: ['Court', 'c', 'a sports court'], market: ['Market', 'm', 'a market'] };
+const LAND_CODE = Object.fromEntries(Object.entries(LANDS).map(([k, v]) => [v[1], k]));
+const WORLD = (() => {
+  const read = t => { try { const o = JSON.parse(t); return { name: String(o.name || 'Skylot').slice(0, 24), size: [9, 17, 25].includes(o.size) ? o.size : 17, land: typeof o.land === 'string' ? o.land : null }; } catch (_) { return null; } };
+  if (!new URLSearchParams(location.search).has('offline')) return { name: 'Skylot', size: CFG.gridSize, land: null };   // on chain the city is the chain's
+  const m = /[#&]w=([^&]+)/.exec(location.hash);
+  if (m) { try { const w = read(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (w) return w; } catch (_) { /* not a world link */ } }
+  if (!/[?&](demo|fresh)\b/.test(location.search)) { try { const w = read(localStorage.getItem('curio.world')); if (w) return w; } catch (_) { /* private window */ } }
+  return { name: 'Skylot', size: CFG.gridSize, land: null };
+})();
+CFG.gridSize = WORLD.size;
 
 // Under 760 px the side column becomes a bottom sheet, and the city takes the whole width.
 // Elsewhere the column is there only while it has something to show: a selection, or the dashboard.
@@ -300,13 +345,25 @@ for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
   });
 }
 const lot = (x, y) => state.lots.get(key(x, y));
-// The city keeps some lots as parks. A park is never for sale and never built
-// on. Offline the list is CFG.parks; on chain it is the chain's rules ("parks").
-function setParks(list) { for (const l of state.lots.values()) l.park = false; for (const k of list || []) { const l = state.lots.get(k); if (l) l.park = true; } }
-if (!CHAIN.on) setParks(CFG.parks);
+// The city keeps some lots: parks, water, squares, courts and markets. A kept
+// lot (l.park, of kind l.land) is never for sale and never built on. Offline
+// the map is the world file, or CFG.land; on chain it is the chain's rules
+// ("land": {"x,y": kind}, or the older "parks": ["x,y"]).
+function setLand(src, shift = 0) {
+  let i = 0;
+  for (const l of state.lots.values()) {
+    let k = typeof src === 'string' ? LAND_CODE[src[i]] : Array.isArray(src) ? (src.includes(key(l.x, l.y)) ? 'auto' : null) : src ? src[(l.x - shift) + ',' + (l.y - shift)] : null;
+    i++; if (l.owner || l.floors || !k || (k !== 'auto' && !LANDS[k])) k = null;
+    l.land = k; l.park = !!k;
+  }
+  const kept = (x, y) => { const n = lot(x, y); return !!(n && n.park); };
+  for (const l of state.lots.values()) if (l.land === 'auto')
+    l.land = DIRS.every(([dx, dy]) => kept(l.x + dx, l.y + dy)) || hash(l.x, l.y, 33) < 0.22 ? 'pond' : hash(l.x, l.y, 34) < 0.5 ? 'garden' : 'lawn';
+}
+if (!CHAIN.on) setLand(WORLD.land || CFG.land, WORLD.land ? 0 : MID - 8);
 const byPark = l => { for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const n = lot(l.x + dx, l.y + dy); if (n && n.park) return true; } return false; };
 function seed(id, x, y, floors, style) {
-  const l = lot(x, y); const r = RIVAL[id];
+  const l = lot(x + MID - 8, y + MID - 8), r = RIVAL[id]; if (!l || l.park) return;
   Object.assign(l, { owner: id, floors, df: floors, style, sign: { text: r.name, icon: r.icon, color: r.color } });
 }
 if (!CHAIN.on) {   // chain mode starts as whatever the chain holds
@@ -374,6 +431,7 @@ function buyBuilding(l, buyer) {
     const paid = l.ask, sale = { x: l.x, y: l.y, floors: l.floors, price: paid, from: seller, to: buyer, day: state.day };
     l.owner = buyer; l.lastSale = sale; state.sales.unshift(sale); state.sales.length = Math.min(state.sales.length, 40);
     if (l.rentedBy === buyer) { l.rentedBy = null; l.rentPrice = 0; }
+    if (l.litBy && l.litBy !== buyer) { l.lights = null; l.litBy = null; }
     l.sign = buyer === 'you' ? { ...state.you.brand } : { text: RIVAL[buyer].name, icon: RIVAL[buyer].icon, color: RIVAL[buyer].color, art: RIVAL[buyer].art };
     l.ask = defaultAsk(l);
     floatFx(l.x, l.y, buyer === 'you' ? 'Yours!' : 'SOLD', buyer === 'you' ? '#f2b45a' : '#6fc3a8', l.floors * CFG.floorPx + 24);
@@ -398,7 +456,7 @@ function setAsk(l, v) {
 function rivalsTrade() {
   const top = skyline()[0];
   for (const r of state.rivals) {
-    if (r.boughtDay === state.day || Math.random() > 0.35) continue;
+    if (r.agent || r.boughtDay === state.day || Math.random() > 0.35) continue;
     if (!r.appetite) r.appetite = CFG.rivalAppetite[0] + Math.random() * (CFG.rivalAppetite[1] - CFG.rivalAppetite[0]);
     let best = null;
     for (const l of state.lots.values()) {
@@ -450,7 +508,7 @@ function placeAtDoor(c, door) {
 // Taxis drive the street grid with a rentable rooftop ad. Planes cross the sky
 // towing a banner. Both are ad space: views count like signs (human screens only).
 const brandInfo = id => id === 'you' ? state.you.brand : { text: RIVAL[id].name, icon: RIVAL[id].icon, color: RIVAL[id].color, art: RIVAL[id].art, image: RIVAL[id].image };
-const randRival = () => RIVALS[Math.floor(Math.random() * RIVALS.length)].id;
+const randRival = () => { const a = RIVALS.filter(r => !r.agent); return a[Math.floor(Math.random() * a.length)].id; };
 // Every vehicle uses the same driving model. len/w are half-length and half-width in tiles.
 const VK = {
   taxi: { len: 0.22, w: 0.11, vmax: 1.7, lane: 0.2 },
@@ -662,27 +720,33 @@ function signalState(x, y, ax) {
   return !mine ? 'r' : q < 0.4 ? 'g' : 'y';
 }
 function curioOffset(c) { const k = Math.min(1, c.t / 0.5), e = k * k * (3 - 2 * k); return { x: c.qx + (c.ox - c.qx) * e, y: c.qy + (c.oy - c.qy) * e }; }
-const curioPos = c => { const o = curioOffset(c); return { x: c.x + o.x, y: c.y + o.y }; };
+const curioPos = c => { if (c.roam) return { x: c.rx, y: c.ry }; const o = curioOffset(c); return { x: c.x + o.x, y: c.y + o.y }; };
 function stepCurio(c, dt) {
   if (c.off) return;
   c.fade = c.leaving ? c.fade - dt * 1.5 : Math.min(1, c.fade + dt * 1.2);
   if (c.leaving) { if (c.fade <= 0) { c.off = true; } return; }
+  if (c.roam) { stepRoam(c, dt); return; }
+  if (c.idle) return;
   c.life -= dt;
   if (c.wait > 0) { c.wait -= dt; if (c.wait <= 0) c.pose = 0; return; }       // stopped to look at a sign
-  if (c.hold && !c.hold()) return;                                           // waiting for the walk signal
+  if (c.hold && !c.me && !c.hold()) return;                                        // waiting for the walk signal
   c.hold = null;
   c.bob += dt * 7 * c.sp / CFG.curioSpeed;
   c.t += dt * c.sp;
   if (c.t >= 1) {
     const cur = curioOffset(c);
     c.fx = c.tx; c.fy = c.ty; c.t = 0;
+    if (c.goal && c.fx === c.goal.x && c.fy === c.goal.y) {   // there: stand, and do what the walk was for
+      const g = c.goal; c.goal = null; Object.assign(c, { x: c.fx, y: c.fy, px: c.fx, py: c.fy, t: 1, qx: cur.x, qy: cur.y, ox: cur.x, oy: cur.y });
+      if (g.then) g.then(c); return; }
+    const gd = c.goal && distTo(c.goal.x, c.goal.y), g0 = gd ? gd[c.fx * N + c.fy] : 0;
     if (c.life <= 0) { c.leaving = true; c.t = 0; c.tx = c.fx; c.ty = c.fy; c.qx = c.ox = cur.x; c.qy = c.oy = cur.y; c.x = c.fx; c.y = c.fy; return; }
     const opts = [];
     for (const [dx, dy] of DIRS) {
       const x = c.fx + dx, y = c.fy + dy;
       if (!inGrid(x, y) || !isStreet(x, y)) continue;
       const back = x === c.px && y === c.py;
-      opts.push({ x, y, w: (1 + (state.attraction.get(key(x, y)) || 0)) * (back ? 0.15 : 1) });
+      opts.push({ x, y, w: gd ? (gd[x * N + y] >= 0 && gd[x * N + y] < g0 ? 1 : 1e-6) : (1 + (state.attraction.get(key(x, y)) || 0)) * (back ? 0.15 : 1) });
     }
     let r = Math.random() * opts.reduce((s, o) => s + o.w, 0), pick = opts[0];
     for (const o of opts) { r -= o.w; if (r <= 0) { pick = o; break; } }
@@ -700,7 +764,7 @@ function stepCurio(c, dt) {
     c.qx = cur.x; c.qy = cur.y; c.ox = nx * WALK_OFF * side; c.oy = ny * WALK_OFF * side;
     // stop to look up at a sign beside the sidewalk, or at the plaza screen
     const bx = c.fx + Math.sign(c.ox), by = c.fy + Math.sign(c.oy), bl = state.lots.get(key(bx, by));
-    if (bl && signOf(bl) && Math.random() < 0.1) { c.wait = 1.5 + Math.random() * 2.5; c.pose = 1; }
+    if (c.me) ; else if (bl && signOf(bl) && Math.random() < (c.goal ? 0.03 : 0.1)) { c.wait = 1.5 + Math.random() * 2.5; c.pose = 1; }
     else if (!CHAIN.on && Math.abs(c.fx - MID) + Math.abs(c.fy - MID) <= 2 && Math.random() < 0.35) { c.wait = 3 + Math.random() * 4; c.pose = 1; }
   }
   c.x = c.fx + (c.tx - c.fx) * c.t; c.y = c.fy + (c.ty - c.fy) * c.t;
@@ -710,10 +774,385 @@ function stepPeople(dt) {
   state.peopleT = (state.peopleT || 0) - dt; if (state.peopleT > 0) return; state.peopleT = 0.25;   // a game hour is ~3 s, so the crowd changes fast
   const want = Math.round(CFG.curioCount * (0.12 + 0.88 * busy()) * (state.weather === 'storm' ? 0.5 : 1));
   const on = state.curios.filter(c => !c.off && !c.leaving);
-  for (let i = 0; i < Math.min(4, want - on.length); i++) { const c = state.curios.find(c => c.off); if (c) spawnCurio(c); }
-  for (let i = 0; i < Math.min(4, on.length - want - 2); i++) { const c = on[Math.floor(Math.random() * on.length)]; c.life = 0; }
+  const guests = on.filter(c => !c.res && !c.me);   // residents keep their own hours; visitors make up the rest
+  for (let i = 0; i < Math.min(4, want - on.length); i++) { const c = state.curios.find(c => c.off && !c.res && !c.me); if (c) spawnCurio(c); }
+  for (let i = 0; i < Math.min(4, on.length - want - 2) && guests.length; i++) { const c = guests[Math.floor(Math.random() * guests.length)]; c.life = 0; }
 }
 
+// ---------------------------------------------------------------- RESIDENTS
+// People live here. Every floor is homes (CFG.homesPerFloor each). A resident
+// has a name, a home address and a day: out to work in another building, a
+// while in a park or a square, home again at night. They rent their rooms from
+// the building's owner. Walkers who are only passing through (spawnCurio) fill
+// the rest of the street. You are a resident too (state.me): you walk to
+// whatever you select.
+const FIRST = ['Ada', 'Bao', 'Caro', 'Dayo', 'Eli', 'Fen', 'Gus', 'Hana', 'Ines', 'Jun', 'Kofi', 'Lena', 'Milo', 'Nia', 'Omar', 'Pia', 'Quin', 'Rafa', 'Suki', 'Teo', 'Uma', 'Vik', 'Wren', 'Xio', 'Yara', 'Zed', 'Aiko', 'Bram', 'Cleo', 'Dara', 'Emre', 'Fola', 'Gia', 'Hugo', 'Isla', 'Jai', 'Kira', 'Luz', 'Mats', 'Noor'];
+const LAST = ['Abara', 'Berg', 'Castell', 'Dahl', 'Eze', 'Finch', 'Grau', 'Hale', 'Ito', 'Jarvi', 'Kato', 'Lund', 'Mora', 'Nakai', 'Okoro', 'Pryce', 'Quist', 'Rahn', 'Sato', 'Tran', 'Ueda', 'Voss', 'Wilde', 'Xu', 'Yoon', 'Zamora'];
+const personName = i => FIRST[Math.floor(hash(i, 7, 81) * FIRST.length)] + ' ' + LAST[Math.floor(hash(i, 3, 82) * LAST.length)];
+const homeCap = l => l.floors * CFG.homesPerFloor;
+const LINES = {
+  work: ['Late again.', 'Another day.', 'Coffee first.'], shop: ['Just looking.', 'Back in a minute.'],
+  lawn: ['Five minutes of quiet.', 'Best spot in town.'], garden: ['The roses are out.', 'Smell that.'], pond: ['The ducks are back.', 'Look at that light.'],
+  woods: ['You can hear the birds here.'], water: ['I could watch the water all day.', 'Cooler by the water.'], plaza: ['Meet you by the fountain.', 'Everyone ends up here.'],
+  market: ['Fresh bread today.', 'How much for these?'], court: ['Next point wins.', 'One more game.'],
+  home: ['Home at last.', 'What a day.'], rain: ['Forgot my umbrella.', 'Of course it rains.'], you: ['Morning, landlord.', 'Nice building.', 'The view from my floor is something.'],
+};
+const pickLine = k => { const a = LINES[k] || LINES.shop; return a[Math.floor(Math.random() * a.length)]; };
+function say(c, text, secs = 4.5) {
+  text = String(text).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80); if (!text) return;
+  const q = curioPos(c); c.say = { text, until: state.time + secs };
+  state.heard.unshift({ who: c.me ? 'You' : c.name || 'A visitor', text, at: [Math.round(q.x), Math.round(q.y)], t: state.time }); state.heard.length = Math.min(state.heard.length, 30);
+}
+// The street tile a lot is reached from. A lot in the middle of a block has no
+// street beside it: it is reached through a neighbour (via).
+function doorOf(l) {
+  if (l._door !== undefined) return l._door;
+  for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) return l._door = { x: l.x + dx, y: l.y + dy, via: null };
+  for (const [dx, dy] of DIRS) if (inGrid(l.x + 2 * dx, l.y + 2 * dy) && isStreet(l.x + 2 * dx, l.y + 2 * dy)) return l._door = { x: l.x + 2 * dx, y: l.y + 2 * dy, via: lot(l.x + dx, l.y + dy) };
+  return l._door = null;
+}
+// Steps along the streets to a tile, from everywhere (one flood fill per goal, kept).
+const DIST = new Map();
+function distTo(gx, gy) {
+  const k = key(gx, gy); let d = DIST.get(k); if (d) return d;
+  d = new Int16Array(N * N).fill(-1); d[gx * N + gy] = 0; const q = [[gx, gy]];
+  for (let i = 0; i < q.length; i++) { const [x, y] = q[i]; for (const [dx, dy] of DIRS) { const a = x + dx, b = y + dy;
+    if (inGrid(a, b) && isStreet(a, b) && d[a * N + b] < 0) { d[a * N + b] = d[x * N + y] + 1; q.push([a, b]); } } }
+  DIST.set(k, d); return d;
+}
+// Stand on a street tile, on the sidewalk nearest `toward`.
+function standAt(c, x, y, toward) {
+  const ox = toward ? Math.sign(toward.x - x) * WALK_OFF : 0, oy = toward ? Math.sign(toward.y - y) * WALK_OFF : 0;
+  Object.assign(c, { x, y, fx: x, fy: y, tx: x, ty: y, px: x, py: y, t: 1, ox, oy, qx: ox, qy: oy, off: false, leaving: false, fade: 0, wait: 0, hold: null, pose: 0, roam: null, goal: null });
+}
+function emerge(c, l) { const d = doorOf(l); if (d) standAt(c, d.x, d.y, l); c.at = null; }
+// Walk the streets to a tile, then call `then`.
+function walkTo(c, x, y, then) {
+  c.idle = false;
+  if (!c.off && c.fx === x && c.fy === y && c.t >= 1) { c.goal = null; if (then) then(c); return; }
+  c.goal = { x, y, then };
+}
+// Off the street: a short walk through open ground (a park, a square), with stops.
+function stepRoam(c, dt) {
+  const r = c.roam;
+  if (r.wait > 0) { r.wait -= dt; return; }
+  const a = r.pts[r.i], b = r.pts[r.i + 1];
+  if (!b) { c.roam = null; if (r.done) r.done(c); return; }
+  r.t += dt * c.sp / (Math.hypot(b.x - a.x, b.y - a.y) || 1e-6); c.bob += dt * 7 * c.sp / CFG.curioSpeed;
+  if (r.t >= 1) { r.t = 0; r.i++; c.rx = b.x; c.ry = b.y; r.wait = b.wait || 0; return; }
+  c.rx = a.x + (b.x - a.x) * r.t; c.ry = a.y + (b.y - a.y) * r.t;
+}
+function landSpot(l) {
+  const a = Math.random() * 6.28, r = l.land === 'pond' ? 0.42 : plazaHub(l) ? 0.34 : Math.random() * 0.3;
+  return { x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r };
+}
+// Spend `secs` at a lot, starting from its door: inside a building, or out in
+// the open on kept land. `done` runs when the visit is over.
+function visit(c, l, secs, done) {
+  const d = doorOf(l), here = curioPos(c), open = l.park && d && !(d.via && (d.via.floors > 0 || d.via.land === 'water'));
+  if (!open) { c.leaving = true; c.at = l; c.timer = { until: state.time + secs, fn: done }; return; }
+  const pts = [here]; if (d.via) pts.push({ x: d.via.x, y: d.via.y });
+  if (l.land === 'water') pts.push({ x: here.x + Math.sign(l.x - d.x) * 0.1, y: here.y + Math.sign(l.y - d.y) * 0.1, wait: secs });   // watch from the quay
+  else { const n = secs > 7 ? 2 : 1; for (let i = 0; i < n; i++) pts.push({ ...landSpot(l), wait: secs / n }); }
+  if (d.via) pts.push({ x: d.via.x, y: d.via.y }); pts.push(here);
+  c.rx = here.x; c.ry = here.y; c.roam = { pts, i: 0, t: 0, wait: 0, done };
+}
+const placeName = l => { const s = signOf(l); return l.park ? 'the ' + LANDS[l.land][0].toLowerCase() : s && s.text ? s.text : l.owner ? ownerName(l.owner) + '’s building' : `the lot at (${l.x},${l.y})`; };
+function activity(c) {
+  if (c.me) return c.off ? 'At home' : c.goal ? 'Walking' : c.roam ? 'Out in the open' : 'Standing here';
+  if (!c.res) return 'Passing through';
+  const s = c.stop; if (!s) return 'At home';
+  if (s.kind === 'home') return c.arrived ? 'At home' : c.moving ? 'Moving in' : 'Walking home';
+  if (s.kind === 'spot') return c.arrived ? 'Looking around' : 'Walking';
+  const at = placeName(s.l);
+  return s.kind === 'work' ? (c.arrived ? 'At work at ' : 'Walking to work at ') + at : s.l.park ? (c.arrived ? 'At ' : 'Walking to ') + at : (c.arrived ? 'Inside ' : 'On the way to ') + at;
+}
+// Go to the next stop of the day; with none left, go home.
+function nextStop(c) {
+  c.timer = null; c.roam = null;
+  const s = c.plan.shift() || { kind: 'home', l: c.home }; c.stop = s; c.arrived = false;
+  if (c.off && c.at) emerge(c, c.at);
+  const d = s.l ? doorOf(s.l) : { x: s.x, y: s.y }; if (!d) { c.plan = []; return; }
+  walkTo(c, d.x, d.y, () => {
+    c.arrived = true;
+    if (s.kind === 'home') { c.moving = false; c.leaving = true; c.at = s.l; c.timer = { until: state.time + 6 + Math.random() * 14, fn: startOuting }; if (Math.random() < 0.05) say(c, pickLine('home')); return; }
+    if (s.kind === 'spot' || (!s.l.floors && !s.l.park)) { c.idle = true; c.timer = { until: state.time + (s.secs || 6), fn: nextStop }; return; }
+    if (Math.random() < 0.09) say(c, pickLine((state.weather === 'rain' || state.weather === 'storm') && Math.random() < 0.5 ? 'rain' : s.l.park ? s.l.land : s.kind));
+    visit(c, s.l, s.secs, nextStop);
+  });
+}
+// Choose somewhere to go, nearer places more often.
+function pickPlace(c, list, w = () => 1) {
+  let sum = 0; const ws = list.map(l => { const v = w(l) / (1.5 + Math.abs(l.x - c.home.x) + Math.abs(l.y - c.home.y)) ** 1.2; sum += v; return v; });
+  let r = Math.random() * sum; for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) return list[i]; }
+  return list[list.length - 1] || null;
+}
+// At home with the day ahead: stay in (night, storms), or plan an outing.
+function startOuting(c) {
+  if (!c.home.floors) { c.res = false; c.ai = null; c.off = true; return; }   // the home is gone: they leave town
+  const H = clockH(), night = H < 5.5 || H >= 22.5;
+  if ((night && hash(c.id, 9, 83) > 0.07) || (state.weather === 'storm' && Math.random() < 0.7)) { c.stop = null; c.timer = { until: state.time + 5 + Math.random() * 6, fn: startOuting }; return; }
+  const all = [...state.lots.values()], evening = H >= 17.5;
+  const lands = all.filter(l => l.park && doorOf(l)), shops = all.filter(l => l.floors > 0 && l !== c.home);
+  const leisure = () => { const l = pickPlace(c, lands, l => (evening && (l.land === 'plaza' || l.land === 'market') ? 3 : l.land === 'woods' ? 0.4 : 1)); return l && { kind: 'park', l, secs: 5 + Math.random() * 8 }; };
+  const shop = () => { const l = pickPlace(c, shops, l => 1 + l.floors * 0.3); return l && { kind: 'shop', l, secs: 3 + Math.random() * 4 }; };
+  if (c.work && (!c.work.floors || c.work === c.home)) c.work = null;
+  if (!c.work) c.work = pickPlace(c, shops, l => 1 + l.floors);
+  const plan = [];
+  if (H >= 5.5 && H < 10.5 && c.work) { plan.push({ kind: 'work', l: c.work, secs: 9 + Math.random() * 13 }); if (Math.random() < 0.5) plan.push(leisure()); }
+  else plan.push(Math.random() < (evening ? 0.75 : 0.6) ? leisure() || shop() : shop() || leisure());
+  c.plan = plan.filter(Boolean); nextStop(c);
+}
+// A new resident. `instant` puts them at home already; otherwise they walk in from the edge of town.
+function moveIn(l, instant, extra) {
+  const c = spawnCurio({}); state.curios.push(c);
+  Object.assign(c, { res: true, id: ++state.pid, home: l, life: Infinity, work: null, plan: [], stop: null, timer: null, at: null, idle: false }, extra);
+  if (!c.name) c.name = personName(c.id);
+  if (instant) { c.off = true; c.at = l; c.timer = { until: state.time + Math.random() * 12, fn: startOuting }; }
+  else { const [x, y] = edges[Math.floor(Math.random() * edges.length)]; standAt(c, x, y); c.moving = true; c.plan = [{ kind: 'home', l }]; nextStop(c); }
+  return c;
+}
+// Homes fill: one newcomer at a time moves into a building with room.
+function syncResidents() {
+  const n = new Map(); let total = 0; for (const c of state.curios) if (c.res) { n.set(c.home, (n.get(c.home) || 0) + 1); total++; }
+  state.homes = n; state.pop = total;
+  if (total >= CFG.residentMax) return;
+  const open = [...state.lots.values()].filter(l => l.floors > 0 && (n.get(l) || 0) < homeCap(l)); if (!open.length) return;
+  const l = open[Math.floor(Math.random() * open.length)], c = moveIn(l, false); n.set(l, (n.get(l) || 0) + 1); state.pop++;
+  if (l.owner === 'you' && n.get(l) === 1) note(`${c.name} is moving into your building at (${l.x},${l.y}). Residents pay you ${CFG.roomRent} coin a day each.`);
+}
+function stepResidents(dt) {
+  for (const c of state.curios) if (c.timer && state.time >= c.timer.until && (!c.leaving || c.off)) { const f = c.timer.fn; c.timer = null; f(c); }
+  state.resT = (state.resT || 0) - dt; if (state.resT > 0) return; state.resT = 1.2;
+  syncResidents();
+  const me = state.me; if (me && !me.off) { const q = curioPos(me);   // your tenants know you
+    for (const c of state.curios) if (c.res && !c.off && c.home.owner === 'you' && state.time > (c.greeted || 0) && Math.hypot(curioPos(c).x - q.x, curioPos(c).y - q.y) < 0.8) { c.greeted = state.time + 90; say(c, pickLine('you')); break; } }
+  if (state.selPerson && !state.selPerson.res && !state.selPerson.me && state.selPerson.off) { state.selPerson = null; renderPanel(); }
+  if (state.follow && !state.follow.res && !state.follow.me && state.follow.off) state.follow = null;
+}
+// You, in the city.
+function initMe() {
+  const c = spawnCurio({}); Object.assign(c, { me: true, name: 'You', life: Infinity, dog: false, idle: true, hue: 30, sp: CFG.curioSpeed * 2.2 });
+  const mine = [...state.lots.values()].find(l => l.owner === 'you' && l.floors > 0), d = mine && doorOf(mine);
+  if (d) standAt(c, d.x, d.y, mine); else standAt(c, MID, N - 1); c.fade = 1; state.me = c; state.curios.push(c);
+}
+// Walk to a lot (to its door, and into it if it is yours or open ground) or to a street tile.
+function meGo(t) {
+  const c = state.me; if (!c) return; const l = lot(t[0], t[1]);
+  const d = l ? doorOf(l) : inGrid(t[0], t[1]) && isStreet(t[0], t[1]) ? { x: t[0], y: t[1] } : null; if (!d) return;
+  if (c.roam) { c.roam = { pts: [{ x: c.rx, y: c.ry }, c.roam.pts[0]], i: 0, t: 0, wait: 0, done: () => meGo(t) }; return; }   // walk back out first
+  if (c.off && c.at) emerge(c, c.at);
+  walkTo(c, d.x, d.y, () => {
+    c.idle = true; if (!l) return;
+    if (l.owner === 'you' && l.floors > 0) { c.leaving = true; c.at = l; }
+    else if (l.park && l.land !== 'water' && !(d.via && d.via.floors > 0)) { const here = curioPos(c), pts = [here]; if (d.via) pts.push({ x: d.via.x, y: d.via.y }); pts.push({ ...landSpot(l), wait: Infinity }); c.rx = here.x; c.ry = here.y; c.roam = { pts, i: 0, t: 0, wait: 0 }; }
+  });
+}
+function pickPerson(sx, sy) {
+  if (cam.z < 0.8) return null; let best = null, bd = Math.max(9, 8 * cam.z);
+  for (const c of state.curios) { if (c.off || c.leaving) continue; const q = curioPos(c), p = iso(q.x, q.y), d = Math.hypot(sx - p.x, sy - (p.y - 6 * cam.z)); if (d < bd) { bd = d; best = c; } }
+  return best;
+}
+function selectPerson(c) { state.selPerson = c; state.selected = null; state.selSpecial = null; state.selTaxi = null; renderPanel(); }
+// A marker over you (amber), over AI residents (teal) and over whoever is selected.
+function personMark(c, p) {
+  const z = cam.z, col = c.me ? '#ffb84a' : c.ai ? '#4fd6a8' : '#ffffff', y = p.y - 16 * z - 3 - Math.abs(Math.sin(state.time * 3)) * 2;
+  ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, 5.5 * z, 2.6 * z, 0, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p.x - 4, y - 6); ctx.lineTo(p.x + 4, y - 6); ctx.lineTo(p.x, y); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(10,12,18,.7)'; ctx.lineWidth = 1; ctx.stroke();
+  if (z >= 1.2 || c === state.selPerson) { ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,18,.8)'; ctx.strokeText(c.name, p.x, y - 8); ctx.fillStyle = col; ctx.fillText(c.name, p.x, y - 8); }
+}
+function drawBubbles() {
+  if (cam.z < 0.7) return; let n = 0;
+  for (const c of state.curios) {
+    if (c.off || !c.say || state.time > c.say.until || n >= 8) continue;
+    const q = curioPos(c), p = iso(q.x, q.y); if (!onScreen(p, 60)) continue; n++;
+    const text = c.say.text.length > 48 ? c.say.text.slice(0, 47) + '…' : c.say.text;
+    ctx.font = '500 11.5px ui-sans-serif, system-ui, sans-serif'; const w = Math.ceil(ctx.measureText(text).width) + 18, x = Math.round(p.x - w / 2), y = Math.round(p.y - 16 * cam.z - 38);
+    ctx.globalAlpha = Math.max(0, Math.min(1, (c.say.until - state.time) / 0.4));
+    ctx.fillStyle = 'rgba(250,250,252,.96)'; roundRect(x, y, w, 21, 10.5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(p.x - 4, y + 20); ctx.lineTo(p.x + 4, y + 20); ctx.lineTo(p.x, y + 26); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#14171e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, p.x, y + 11);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------- AGENTS
+// The door AIs use. A resident with a wallet sees the city as plain data
+// (observe) and acts with the verbs a player has (act): walk, buy, raise,
+// price, paint, say, rest. The rules are the same for everyone: coin comes
+// from work, a lot costs what it costs, and the first write to confirm wins.
+// A mind is any function from an observation to an action, or a list of
+// actions; it may be async, so it can ask a model anywhere. window.Skylot is
+// the door, and docs/agents.md describes it. On chain an AI needs no door
+// here: it holds its own key and writes through client/skylot.mjs like anyone.
+const AGENTS = new Map();
+// Claim an empty lot, or add a floor, as any account but the player's (whose own acts are buy() and raise()).
+function claimLot(l, id) {
+  const p = lotPrice(l); if (l.owner || l.pending || l.park || coinOf(id) < p) return false;
+  payTo(id, -p); l.owner = id; const r = RIVAL[id];
+  write(l, 'Buying', () => { l.floors = 1; l.reachedAt = state.time; l.style = Object.keys(STYLES)[Math.floor(Math.random() * 3)]; l.sign = { text: r.name, icon: r.icon, color: r.color, art: r.art }; l.ask = defaultAsk(l); });
+  return true;
+}
+function raiseLot(l, id) {
+  const c = floorCost(l); if (l.owner !== id || l.pending || l.floors < 1 || !isFinite(c) || coinOf(id) < c) return false;
+  payTo(id, -c); write(l, 'Raising', () => { l.floors++; l.reachedAt = state.time; l.ask = defaultAsk(l); });
+  return true;
+}
+function joinAgent({ name, icon = '✨', color = '#4fd6a8', mind, rate = 1, coin = 30 } = {}) {
+  if (CHAIN.on) throw new Error('On chain an AI plays with its own key through client/skylot.mjs.');
+  if (typeof mind !== 'function') throw new Error('join needs a mind: a function from an observation to an action.');
+  const id = 'ai' + (AGENTS.size + 1), r = { id, name: String(name || 'Guest').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 18) || 'Guest', icon, color, rate, markup: 2, agent: true };
+  RIVALS.push(r); RIVAL[id] = r; const acct = { ...r, coin }; state.rivals.push(acct);
+  const a = { id, acct, body: null, mind, busy: false, t: 2 + Math.random() * 3, last: null, err: null }; AGENTS.set(id, a); agentBody(a);
+  return id;
+}
+// An agent's body is a resident: a tenant somewhere until it owns a building, then at home there.
+function agentBody(a) {
+  const own = [...state.lots.values()].filter(l => l.owner === a.id && l.floors > 0).sort((x, y) => y.floors - x.floors)[0];
+  if (a.body && a.body.res) { if (own && a.body.home.owner !== a.id) a.body.home = own; return; }
+  const homes = own ? [own] : [...state.lots.values()].filter(l => l.floors > 0); if (!homes.length) return;
+  a.body = moveIn(homes[Math.floor(Math.random() * homes.length)], false, { ai: a.id, name: a.acct.name, hue: 165 });
+}
+const tileOf = c => { const q = curioPos(c); return [Math.round(q.x), Math.round(q.y)]; };
+// What a resident knows: itself, the hour, the lots within `radius` tiles, the people near, what was said.
+function observe(id, opt = {}) {
+  const a = AGENTS.get(id), c = id === 'you' ? state.me : a && a.body, R = opt.radius || 6, at = c ? tileOf(c) : [MID, MID];
+  const who = o => o === id ? 'you' : o === 'you' ? (CHAIN.youName || state.you.brand.text) : RIVAL[o] ? RIVAL[o].name : o;
+  const view = l => { const f = floorCost(l), mine = l.owner === id; return { at: [l.x, l.y], kind: l.park ? l.land : l.floors ? 'building' : l.owner ? 'claimed' : 'empty', kept: !!l.park,
+    owner: l.owner ? who(l.owner) : null, floors: l.floors, residents: (state.homes && state.homes.get(l)) || 0, mainStreet: facesMain(l), byPark: byPark(l), busy: !!l.pending,
+    price: l.park ? undefined : !l.owner ? lotPrice(l) : !mine && l.floors && l.ask ? l.ask : undefined, asking: mine ? l.ask : undefined, nextFloor: mine && isFinite(f) ? f : undefined, lights: mine ? !!(l.lights && l.litBy === id) || (id === 'you' && !!l.lights) : undefined }; };
+  const all = [...state.lots.values()], top = skyline()[0];
+  return {
+    you: { id, name: id === 'you' ? 'You' : a ? a.acct.name : id, coin: Math.floor(coinOf(id)), at, inside: !!(c && c.off), home: c && c.home ? [c.home.x, c.home.y] : null, doing: c ? activity(c) : null },
+    time: { day: state.day, hour: +clockH().toFixed(1), season: SEASON(), weather: state.weather },
+    city: { name: WORLD.name, size: N, residents: state.pop || 0, tallest: top ? { owner: who(top[0]), floors: top[1].floors, at: [top[1].x, top[1].y] } : null },
+    yours: all.filter(l => l.owner === id).map(view),
+    lots: all.filter(l => Math.max(Math.abs(l.x - at[0]), Math.abs(l.y - at[1])) <= R).map(view),
+    people: state.curios.filter(p => !p.off && p !== c && (p.res || p.me)).map(p => ({ p, t: tileOf(p) })).filter(o => Math.max(Math.abs(o.t[0] - at[0]), Math.abs(o.t[1] - at[1])) <= R).slice(0, 12)
+      .map(o => ({ name: o.p.me ? who('you') : o.p.name, kind: o.p.me ? 'player' : o.p.ai ? 'ai' : 'resident', at: o.t, doing: activity(o.p) })),
+    heard: state.heard.filter(h => state.time - h.t < 60 && Math.max(Math.abs(h.at[0] - at[0]), Math.abs(h.at[1] - at[1])) <= R).slice(0, 6).map(h => ({ who: h.who, text: h.text, at: h.at })),
+    actions: ['walk {to:[x,y]}', 'buy {lot:[x,y]}', 'raise {lot:[x,y]}', 'price {lot:[x,y], price}', 'paint {lot:[x,y], pattern, motion} or {lot, rows:[8 hex digits per floor, lowest first], motion}', 'say {text}', 'rest'],
+    patterns: Object.keys(LIGHT_TPL), motions: Object.keys(LIGHT_FX),
+  };
+}
+// Do one thing as a resident. Returns { ok } or { ok: false, error }.
+function act(id, a) {
+  const no = error => ({ ok: false, error }), yes = { ok: true }, ag = AGENTS.get(id), c = id === 'you' ? state.me : ag && ag.body;
+  if (id !== 'you' && !ag) return no('unknown resident');
+  if (!a || typeof a !== 'object') return no('an action is an object with a "do" field');
+  const l = Array.isArray(a.lot) ? lot(Math.round(+a.lot[0]), Math.round(+a.lot[1])) : null, needLot = ['buy', 'raise', 'price', 'paint'].includes(a.do);
+  if (needLot && !l) return no('no such lot');
+  if (needLot && l.pending) return no('a write on that lot is still confirming');
+  switch (a.do) {
+    case 'walk': { if (!c) return no('no body yet'); if (!Array.isArray(a.to)) return no('walk needs to: [x, y]');
+      const x = Math.round(+a.to[0]), y = Math.round(+a.to[1]), tl = lot(x, y); if (!inGrid(x, y)) return no('outside the city');
+      if (id === 'you') { meGo([x, y]); return yes; }
+      c.goal = null; c.plan = [tl ? { kind: tl.floors ? 'shop' : 'park', l: tl, secs: 8 } : { kind: 'spot', x, y, secs: 8 }]; c.leaving = false; nextStop(c); return yes; }
+    case 'rest': { if (!c) return no('no body yet'); if (id === 'you') { const h = [...state.lots.values()].find(m => m.owner === 'you' && m.floors > 0); if (!h) return no('no home yet'); meGo([h.x, h.y]); return yes; }
+      if (!c.off || c.at !== c.home) { c.goal = null; c.plan = []; c.leaving = false; nextStop(c); } return yes; }
+    case 'say': { if (!c || c.off) return no('nobody can hear you indoors'); if (!String(a.text || '').trim()) return no('say needs text'); say(c, a.text, 6); return yes; }
+    case 'buy': {
+      if (l.park) return no('the city keeps that lot');
+      if (!l.owner) { const p = lotPrice(l); if (coinOf(id) < p) return no(`needs ${p} coin`); if (id === 'you') buy(l); else claimLot(l, id); return yes; }
+      if (l.owner === id) return no('already yours'); if (!l.floors || !l.ask) return no('not for sale yet');
+      if (coinOf(id) < l.ask) return no(`needs ${l.ask} coin`); return buyBuilding(l, id) ? yes : no('could not buy'); }
+    case 'raise': { if (l.owner !== id) return no('not yours'); const f = floorCost(l); if (!l.floors || !isFinite(f)) return no('cannot go higher');
+      if (coinOf(id) < f) return no(`needs ${f} coin`); if (id === 'you') raise(l); else raiseLot(l, id); return yes; }
+    case 'price': { if (l.owner !== id || !l.floors) return no('not yours'); const v = Math.max(1, Math.round(+a.price || 0));
+      if (id === 'you') setAsk(l, v); else write(l, 'Repricing', () => { l.ask = v; }); return yes; }
+    case 'paint': { if (l.owner !== id) return no('not yours'); if (l.floors < 2) return no('needs a second floor'); const fx = LIGHT_FX[a.motion] ? a.motion : 'still';
+      if (Array.isArray(a.rows)) { const px = new Uint8Array(LW * LMAX); a.rows.slice(0, l.floors - 1).forEach((row, r) => { for (let k = 0; k < LW; k++) px[r * LW + k] = parseInt(String(row)[k], 16) || 0; }); l.lights = { a: px, fx }; }
+      else if (LIGHT_TPL[a.pattern]) l.lights = lightsFrom(a.pattern, fx, l.floors - 1); else return no('paint needs a pattern or rows');
+      l.litBy = id; if (id === 'you') saveLights(l); return yes; }
+  }
+  return no('unknown action');
+}
+// The built-in mind: buys a cheap lot (a park nearby is worth paying for), raises it, paints its windows.
+function settlerMind(o) {
+  const me = o.you, mine = o.yours, land = o.lots.filter(l => l.kept), rnd = a => a[Math.floor(Math.random() * a.length)];
+  const cheap = o.lots.filter(l => l.kind === 'empty' && !l.busy).sort((a, b) => a.price / (a.byPark ? 1.4 : 1) - b.price / (b.byPark ? 1.4 : 1))[0];
+  if (!mine.length) {
+    if (cheap && me.coin >= cheap.price) return [{ do: 'buy', lot: cheap.at }, { do: 'say', text: `I'm buying the lot at ${cheap.at.join(',')}${cheap.byPark ? ', by the park' : ''}.` }];
+    return !cheap && Math.random() < 0.3 && land.length ? { do: 'walk', to: rnd(land).at } : null;
+  }
+  const b = mine.slice().sort((x, y) => y.floors - x.floors)[0]; if (b.busy) return null;
+  if (b.floors >= 3 && !b.lights) return [{ do: 'paint', lot: b.at, pattern: rnd(['aurora', 'sunset', 'rain', 'ice']), motion: rnd(['rise', 'drift', 'pulse']) }, { do: 'say', text: 'I painted my windows. Look up tonight.' }];
+  if (b.nextFloor && me.coin >= b.nextFloor) return [{ do: 'raise', lot: b.at }].concat(Math.random() < 0.35 ? [{ do: 'say', text: `Floor ${b.floors + 1} is going up.` }] : []);
+  return Math.random() < 0.06 && land.length ? { do: 'walk', to: rnd(land).at } : null;
+}
+// A mind somewhere else: the observation is POSTed as JSON, and the reply is the action.
+const webhookMind = url => async o => (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) })).json();
+function stepAgents(dt) {
+  for (const a of AGENTS.values()) {
+    a.acct.coin = state.rivals.find(r => r.id === a.id).coin;
+    a.t -= dt; if (a.t > 0 || a.busy) continue; a.t = CFG.mindEverySec; agentBody(a);
+    const run = out => { for (const x of [].concat(out || []).slice(0, 4)) a.last = { act: x, res: act(a.id, x) }; };
+    try { const out = a.mind(observe(a.id)); if (out && typeof out.then === 'function') { a.busy = true; out.then(run).catch(e => { a.err = String(e); }).finally(() => { a.busy = false; }); } else run(out); a.err = null; }
+    catch (e) { a.err = String(e); }
+  }
+}
+window.Skylot = { observe, act, join: joinAgent, minds: { settler: settlerMind, webhook: webhookMind }, residents: () => [...AGENTS.keys()] };
+function initPeople() {
+  state.pid = 0; state.heard = [];
+  for (const l of state.lots.values()) if (l.floors > 0) for (let i = 0; i < Math.floor(homeCap(l) * 0.7); i++) moveIn(l, true);
+  initMe(); syncResidents();
+  if (!CHAIN.on) { joinAgent({ name: 'Mira', mind: settlerMind });
+    const q = new URLSearchParams(location.search), u = q.get('mind'); if (u && /^https?:\/\//.test(u)) joinAgent({ name: q.get('mindName') || 'Guest', icon: '🛰', color: '#8aa8ff', mind: webhookMind(u) }); }
+}
+
+// ---------------------------------------------------------------- SHAPING THE CITY
+// The city's owner decides what the city keeps: paint parks, water, squares,
+// courts and markets onto land nobody has bought. Offline the owner is you, and
+// the city is saved in this browser and travels as a link.
+const BRUSH = { sale: ['For sale', '#f1ece2'], lawn: ['Park', '#68a47a'], garden: ['Garden', '#e57b9b'], pond: ['Pond', '#58a8dc'], woods: ['Woods', '#3f7a52'], water: ['Water', '#3f8cce'], plaza: ['Square', '#d9d0c0'], court: ['Court', '#c47056'], market: ['Market', '#f2b45a'] };
+const edgeDist = l => Math.min(l.x, l.y, N - 1 - l.x, N - 1 - l.y), midDist = l => Math.hypot(l.x - MID, l.y - MID) / Math.hypot(MID, MID);
+const blockRow = f => 4 * Math.round((f * N - 2) / 4) + 2;
+// Each plan gives every lot a kind (or null: for sale). `wet` says whether a neighbour is water after the first pass.
+const PLANS = {
+  'Garden city': l => CFG.land[(l.x - MID + 8) + ',' + (l.y - MID + 8)] || null,
+  'Canal city': (l, wet) => { const yr = blockRow(0.82), xr = blockRow(0.3), h = hash(l.x, l.y, 71);
+    if (Math.abs(l.y - (yr + 0.95 * Math.sin(l.x * 0.8))) < 0.8 || (l.y < yr && Math.abs(l.x - (xr + 0.95 * Math.sin(l.y * 0.8))) < 0.8)) return 'water';
+    if (wet) return h < 0.22 ? 'plaza' : h < 0.4 ? 'garden' : h < 0.5 ? 'lawn' : h < 0.56 ? 'market' : null;
+    return edgeDist(l) <= 1 && h < 0.3 ? 'woods' : h < 0.04 ? 'court' : null; },
+  'Old town': l => { const h = hash(l.x, l.y, 72); return midDist(l) < 0.5 ? (h < 0.14 ? 'plaza' : h < 0.24 ? 'market' : h < 0.32 ? 'garden' : null) : h < 0.08 ? 'court' : h < 0.2 ? 'lawn' : h < 0.26 ? 'pond' : h < 0.32 ? 'woods' : null; },
+  'Wild edge': l => { const h = hash(l.x, l.y, 73); return edgeDist(l) <= 3 ? (h < 0.5 ? 'woods' : h < 0.6 ? 'water' : h < 0.68 ? 'pond' : h < 0.8 ? 'lawn' : null) : h < 0.07 ? 'garden' : h < 0.11 ? 'plaza' : null; },
+  'All for sale': () => null,
+};
+function landChanged() { rebuildProps(); MARKET = null; staticSig = ''; sigT = 0; state.attrT = 0; }
+const landString = () => [...state.lots.values()].map(l => l.park ? LANDS[l.land][1] : '.').join('');
+const worldDoc = () => JSON.stringify({ name: WORLD.name, size: N, land: landString() });
+function saveWorld() { try { localStorage.setItem('curio.world', worldDoc()); } catch (_) { /* private window */ } }
+const worldLink = () => location.origin + location.pathname + '?offline#w=' + btoa(unescape(encodeURIComponent(worldDoc()))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function setLot(l, k) { if (l.owner || l.floors || l.pending) return false; l.land = k; l.park = !!k; return true; }
+function applyPlan(name) {
+  const f = PLANS[name]; if (!f) return; const lots = [...state.lots.values()];
+  for (const l of lots) setLot(l, f(l, false) === 'water' ? 'water' : null);
+  for (const l of lots) if (l.land !== 'water') setLot(l, f(l, DIRS.some(([dx, dy]) => { const a = lot(l.x + dx, l.y + dy) || lot(l.x + 2 * dx, l.y + 2 * dy); return a && a.land === 'water'; })));
+  landChanged(); saveWorld();
+}
+function paintAt(sx, sy) {
+  const [fx, fy] = unproject(sx, sy), l = lot(Math.round(fx), Math.round(fy)), k = state.brush === 'sale' ? null : state.brush; if (!l || (l.land || null) === k) return;
+  if (!setLot(l, k)) { if (now() > (state.paintWarn || 0)) { toast('That lot is owned. The city shapes only land nobody has bought.'); state.paintWarn = now() + 3000; } return; }
+  landChanged();
+}
+function setBuild(on) {
+  if (CHAIN.on) return; state.build = on; document.body.classList.toggle('build', on); $('buildBar').hidden = !on;
+  if (on) { deselect(); toast('Pick a kind of land, then click or drag over lots. Right-drag or WASD moves the view.'); } else saveWorld();
+}
+function mountBuild() {
+  if (CHAIN.on || new URLSearchParams(location.search).has('clean')) { $('buildBtn').hidden = true; return; }
+  state.brush = 'lawn';
+  $('brushes').innerHTML = Object.entries(BRUSH).map(([k, v]) => `<button data-k="${k}" class="${k === state.brush ? 'on' : ''}"><i style="background:${v[1]}"></i>${v[0]}</button>`).join('');
+  $('brushes').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.brush = b.dataset.k; $('brushes').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('cityPreset').innerHTML = '<option value="">Start from a plan…</option>' + Object.keys(PLANS).map(k => `<option>${k}</option>`).join('');
+  $('cityPreset').onchange = e => { if (e.target.value) { applyPlan(e.target.value); toast(`${e.target.value}: land nobody owns was laid out again.`); e.target.value = ''; } };
+  $('citySize').innerHTML = [[9, 'Village · 9'], [17, 'Town · 17'], [25, 'City · 25']].map(([n, t]) => `<option value="${n}" ${n === N ? 'selected' : ''}>${t}</option>`).join('');
+  $('citySize').onchange = e => { try { localStorage.setItem('curio.world', JSON.stringify({ name: WORLD.name, size: +e.target.value, land: null })); } catch (_) { /* private window */ } location.hash = ''; location.reload(); };
+  $('cityName').value = WORLD.name; $('cityName').onchange = e => { WORLD.name = e.target.value.trim().slice(0, 24) || 'Skylot'; e.target.value = WORLD.name; saveWorld(); renderPanel(); };
+  $('cityLink').onclick = () => { const u = worldLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link copied. Anyone who opens it gets this city.'), () => { location.hash = u.split('#')[1]; toast('The link is in the address bar.'); }); };
+  $('buildBtn').onclick = () => setBuild(true); $('buildDone').onclick = () => setBuild(false);
+}
 
 // ---------------------------------------------------------------- SPECTACLE
 // Weather days, fireworks, the plaza billboard auction and the blimp.
@@ -809,7 +1248,7 @@ function myPlazaBid() {
 }
 function rivalsBid() {
   if (Math.random() > 0.22 || (state.plaza.top && state.plaza.top.brand !== 'you' && Math.random() < 0.6)) return;
-  const amt = nextBid(), r = state.rivals.filter(r => r.coin > amt + 25 && (!state.plaza.top || state.plaza.top.brand !== r.id))
+  const amt = nextBid(), r = state.rivals.filter(r => !r.agent && r.coin > amt + 25 && (!state.plaza.top || state.plaza.top.brand !== r.id))
     .sort((a, b) => b.coin - a.coin)[0];
   if (r && amt <= CFG.plazaRivalMax) { r.coin -= amt; plazaBid(r.id, amt); }
 }
@@ -1390,22 +1829,17 @@ function stepAlive(dt) {
 function rivalsAct() {
   rivalsTrade();
   for (const r of state.rivals) {
+    if (r.agent) continue;   // an AI resident decides for itself (AGENTS)
     const mine = [...state.lots.values()].filter(l => l.owner === r.id && !l.pending);
     const free = [...state.lots.values()].filter(l => !l.owner && !l.pending && !l.park);
     const wantLand = mine.length < 3 + Math.floor(state.day / 2) && Math.random() < 0.45;
     if (wantLand && free.length) {
       const pick = free.map(l => ({ l, p: lotPrice(l) })).filter(o => o.p <= r.coin)
         .sort((a, b) => b.p - a.p).slice(0, 6)[Math.floor(Math.random() * 3)];
-      if (pick) { r.coin -= pick.p; const l = pick.l; l.owner = r.id;
-        write(l, 'Buying', () => { l.floors = 1; l.reachedAt = state.time; l.style = Object.keys(STYLES)[Math.floor(Math.random() * 3)]; l.sign = { text: r.name, icon: r.icon, color: r.color, art: RIVAL[r.id].art }; l.ask = defaultAsk(l); });
-        continue; }
+      if (pick && claimLot(pick.l, r.id)) continue;
     }
     const best = mine.sort((a, b) => b.floors - a.floors)[Math.random() < 0.6 ? 0 : Math.floor(Math.random() * mine.length)];
-    if (best && floorCost(best) <= r.coin) {
-      r.coin -= floorCost(best);
-      write(best, 'Raising', () => { best.floors++; best.reachedAt = state.time; best.ask = defaultAsk(best); });
-      if (near(best)) note(`${r.name} raised a building near you to ${best.floors + 1} floors.`);
-    }
+    if (best && raiseLot(best, r.id) && near(best)) note(`${r.name} raised a building near you to ${best.floors + 1} floors.`);
   }
   rivalsBid();
 }
@@ -1433,7 +1867,7 @@ function endDay() {
     for (const l of yours) if (l.rentedBy) floatFx(l.x, l.y, `+${l.rentPrice}`, '#6fc3a8', 40); }
   for (const l of CHAIN.on ? [] : offers) {   // no AI rent offers (or sign rentals) in chain mode
     if (Math.random() > 0.65) continue;
-    const r = state.rivals[Math.floor(Math.random() * state.rivals.length)];
+    const firms = state.rivals.filter(r => !r.agent), r = firms[Math.floor(Math.random() * firms.length)];
     // No other humans offline, so offers are priced on what makes a sign
     // visible to people: height and a main-street address.
     const price = Math.max(3, Math.round(CFG.offerPerFloor * l.floors * (facesMain(l) ? CFG.mainStreetBonus : 1)));
@@ -1445,6 +1879,13 @@ function endDay() {
     if (!c.brand) { if (!CHAIN.on && Math.random() < 0.3) { c.brand = randRival(); c.days = CFG.rentDays; } continue; }
     if (c.brand === 'pending') continue;
     if (--c.days <= 0) { if (c.brand === 'you') note(`Your ad on taxi #${c.id + 1} ended.`); c.brand = null; }
+  }
+  if (!CHAIN.on) {   // rooms are rented: each resident pays the owner of their building
+    let mine = 0, heads = 0;
+    for (const c of state.curios) { if (!c.res || !c.home.owner || !c.home.floors || c.home.owner === c.ai) continue;
+      if (c.ai) { if (coinOf(c.ai) < CFG.roomRent) continue; payTo(c.ai, -CFG.roomRent); }
+      payTo(c.home.owner, CFG.roomRent); if (c.home.owner === 'you') { mine += CFG.roomRent; heads++; } }
+    if (mine) note(`Day ${state.day} room rent: +${mine} coin from ${heads} resident${heads === 1 ? '' : 's'}.`);
   }
   endDaySpectacle();
   if (!CHAIN.on) { repriceRivals(); for (const r of state.rivals) r.appetite = 0; }
@@ -1668,18 +2109,23 @@ const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y
 // Benches on the sidewalk beside parks (lots that start empty), with someone
 // sitting on them by day now and then.
 const BENCHES = [];
-// Empty-lot trees, fixed per lot.
+// Trees and benches, fixed per lot; rebuilt when the city's land changes.
 const LOT_TREES = new Map(), PARK_TREES = new Map();
-for (const l of state.lots.values()) {
-  const n = hash(l.x, l.y, 21) < 0.6 ? (hash(l.x, l.y, 22) < 0.35 ? 2 : 1) : 0, arr = [];
-  for (let i = 0; i < n; i++) arr.push({ x: l.x + (hash(l.x, l.y, 23 + i) - 0.5) * 0.45, y: l.y + (hash(l.x, l.y, 25 + i) - 0.5) * 0.45,
-    s: 0.75 + hash(l.x, l.y, 27 + i) * 0.35, seed: l.x * 97 + l.y * 13 + i });
-  LOT_TREES.set(l, arr);
-  const pk = []; for (let i = 0; i < 5; i++) { const a = hash(l.x, l.y, 40 + i) * 6.28, r = 0.3 + hash(l.x, l.y, 46 + i) * 0.14;
-    pk.push({ x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r, s: 0.85 + hash(l.x, l.y, 52 + i) * 0.5, seed: l.x * 131 + l.y * 17 + i }); }
-  PARK_TREES.set(l, pk);
-  if (!l.owner && (l.park || hash(l.x, l.y, 31) < 0.3)) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
+const LAND_TREES = { lawn: 5, garden: 3, pond: 5, woods: 11, water: 0, plaza: 2, court: 0, market: 1 }, LAND_LAMP = { lawn: 1, garden: 1, pond: 1, plaza: 1, market: 1 };
+function rebuildProps() {
+  BENCHES.length = 0; LOT_TREES.clear(); PARK_TREES.clear();
+  for (const l of state.lots.values()) {
+    const n = hash(l.x, l.y, 21) < 0.6 ? (hash(l.x, l.y, 22) < 0.35 ? 2 : 1) : 0, arr = [];
+    for (let i = 0; i < n; i++) arr.push({ x: l.x + (hash(l.x, l.y, 23 + i) - 0.5) * 0.45, y: l.y + (hash(l.x, l.y, 25 + i) - 0.5) * 0.45,
+      s: 0.75 + hash(l.x, l.y, 27 + i) * 0.35, seed: l.x * 97 + l.y * 13 + i });
+    LOT_TREES.set(l, arr);
+    const pk = []; for (let i = 0; i < (LAND_TREES[l.land] || 0); i++) { const a = hash(l.x, l.y, 40 + i) * 6.28, r = l.land === 'woods' ? 0.06 + hash(l.x, l.y, 46 + i) * 0.4 : l.land === 'plaza' ? 0.4 : 0.3 + hash(l.x, l.y, 46 + i) * 0.14;
+      pk.push({ x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r, s: 0.85 + hash(l.x, l.y, 52 + i) * 0.5, seed: l.x * 131 + l.y * 17 + i }); }
+    PARK_TREES.set(l, pk);
+    if (!l.owner && (LAND_LAMP[l.land] || (!l.park && hash(l.x, l.y, 31) < 0.3))) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
+  }
 }
+rebuildProps();
 
 function skyGradient(g, h) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, rgb(E.top)); gr.addColorStop(1, rgb(E.bot)); return gr; }
 function drawGroundTiles(m) {
@@ -1763,26 +2209,73 @@ function grass(v, park) {
   const b = { spring: [104, 164, 122], summer: [96, 156, 114], autumn: [158, 150, 100], winter: [224, 230, 238] }[SEASON()];
   return SEASON() === 'winter' ? [b[0] + v * 0.3, b[1] + v * 0.3, b[2] + v * 0.2] : [b[0] + v * 0.45 + park * 8, b[1] + v * 0.45 + park * 12, b[2] + v * 0.3 + park * 8];
 }
-// A park: lawn to the kerb, a gravel path, and a pond, a flower bed or a clearing.
+// Kept land, by kind. Water joins water next to it into one basin; a square's hub carries a fountain.
 const parkAt = (x, y) => { const n = lot(x, y); return !!(n && n.park); };
-const parkKind = l => DIRS.every(([dx, dy]) => parkAt(l.x + dx, l.y + dy)) || hash(l.x, l.y, 33) < 0.22 ? 'pond' : hash(l.x, l.y, 34) < 0.5 ? 'flowers' : 'lawn';
+const landAt = (x, y, k) => { const n = lot(x, y); return !!(n && n.land === k); };
+const plazaHub = l => l.land === 'plaza' && (hash(l.x, l.y, 61) < 0.5 || !DIRS.some(([dx, dy]) => landAt(l.x + dx, l.y + dy, 'plaza')));
 function drawParkGround(l, p, w, h) {
-  const snow = SEASON() === 'winter', z = cam.z, kind = parkKind(l);
-  diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(grass(hash(l.x, l.y) * 8, 2.4)); ctx.fill();
+  const snow = SEASON() === 'winter', z = cam.z, kind = l.land, x = l.x, y = l.y, q = (a, b) => step(p, a, b);
+  const water = () => snow ? L([208, 222, 236]) : rgb(mix(lit([64, 140, 206]), E.top, 0.35));
+  const glint = () => { ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,224,170,.35)' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
+    line({ x: p.x - w * 0.22, y: Math.round(p.y - h * 0.1) + 0.5 }, { x: p.x + w * 0.04, y: Math.round(p.y - h * 0.1) + 0.5 }); line({ x: p.x - w * 0.02, y: Math.round(p.y + h * 0.16) + 0.5 }, { x: p.x + w * 0.2, y: Math.round(p.y + h * 0.16) + 0.5 }); };
+  if (kind === 'water') {   // a stone quay, and water to the edge wherever the next lot is water too
+    diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L([198, 200, 206]); ctx.fill();
+    const e = (dx, dy) => landAt(x + dx, y + dy, 'water') ? 0.52 : 0.4;
+    poly([q(e(1, 0), e(0, 1)), q(e(1, 0), -e(0, -1)), q(-e(-1, 0), -e(0, -1)), q(-e(-1, 0), e(0, 1))]); ctx.fillStyle = water(); ctx.fill(); glint(); return;
+  }
+  if (kind === 'plaza' || kind === 'market') {   // paving, with an inlaid ring under a fountain
+    diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(snow ? [214, 218, 226] : [224, 216, 202]); ctx.fill();
+    ctx.strokeStyle = L([186, 176, 160], 1, 0.6); ctx.lineWidth = 1; ctx.beginPath();
+    for (let k = -2; k <= 2; k++) { const a = q(k * 0.2, -0.5), b = q(k * 0.2, 0.5), c = q(-0.5, k * 0.2), d = q(0.5, k * 0.2); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); }
+    ctx.stroke();
+    if (plazaHub(l)) { ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.4, h * 0.4, 0, 0, 7); ctx.fillStyle = L([204, 194, 176]); ctx.fill(); }
+    return;
+  }
+  diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(grass(hash(x, y) * 8, kind === 'woods' ? -1.6 : 2.4)); ctx.fill();
+  if (kind === 'court') {
+    const col = hash(x, y, 62) < 0.5 ? [196, 112, 86] : [70, 132, 168];
+    poly([q(-0.38, -0.27), q(0.38, -0.27), q(0.38, 0.27), q(-0.38, 0.27)]); ctx.fillStyle = L(snow ? [210, 214, 222] : col); ctx.fill();
+    ctx.strokeStyle = L([244, 246, 250], 1, 0.85); ctx.lineWidth = Math.max(1, z); poly([q(-0.33, -0.22), q(0.33, -0.22), q(0.33, 0.22), q(-0.33, 0.22)]); ctx.stroke(); line(q(0, -0.22), q(0, 0.22));
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.1, h * 0.1, 0, 0, 7); ctx.stroke(); return;
+  }
+  if (kind === 'woods') {   // undergrowth
+    if (!snow) { ctx.fillStyle = L([62, 118, 84], 1, 0.55); for (let i = 0; i < 9; i++) { const a = hash(x, y, 64 + i) * 6.28, r = hash(x, y, 74 + i) * 0.4; ctx.beginPath(); ctx.ellipse(p.x + Math.cos(a) * w * r, p.y + Math.sin(a) * h * r, w * 0.09, h * 0.09, 0, 0, 7); ctx.fill(); } }
+    return;
+  }
   ctx.lineCap = 'round'; ctx.strokeStyle = L(snow ? [206, 212, 222] : [228, 218, 196]); ctx.lineWidth = Math.max(1.5, 4.2 * z);
-  for (const [dx, dy] of DIRS) if (parkAt(l.x + dx, l.y + dy) || (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)))
-    line(iso(l.x + dx * (kind === 'pond' ? 0.34 : 0), l.y + dy * (kind === 'pond' ? 0.34 : 0)), iso(l.x + dx * 0.5, l.y + dy * 0.5));
+  for (const [dx, dy] of DIRS) if (parkAt(x + dx, y + dy) || (inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)))
+    line(iso(x + dx * (kind === 'pond' ? 0.34 : 0), y + dy * (kind === 'pond' ? 0.34 : 0)), iso(x + dx * 0.5, y + dy * 0.5));
   ctx.lineCap = 'butt';
   if (kind === 'pond') {
     ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.56, h * 0.56, 0, 0, 7); ctx.fillStyle = L(snow ? [206, 212, 222] : [228, 218, 196]); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.47, h * 0.47, 0, 0, 7); ctx.fillStyle = snow ? L([208, 222, 236]) : rgb(mix(lit([64, 140, 206]), E.top, 0.35)); ctx.fill();
-    ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,224,170,.35)' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
-    line({ x: p.x - w * 0.22, y: Math.round(p.y - h * 0.1) + 0.5 }, { x: p.x + w * 0.04, y: Math.round(p.y - h * 0.1) + 0.5 }); line({ x: p.x - w * 0.02, y: Math.round(p.y + h * 0.16) + 0.5 }, { x: p.x + w * 0.2, y: Math.round(p.y + h * 0.16) + 0.5 });
-  } else if (kind === 'flowers' && !snow) {
-    for (let b = 0; b < 3; b++) { const a = hash(l.x, l.y, 36 + b) * 6.28, c = { x: p.x + Math.cos(a) * w * 0.3, y: p.y + Math.sin(a) * h * 0.3 }, col = hex(ART_PAL[[3, 5, 12, 11, 4, 1][Math.floor(hash(l.x, l.y, 39 + b) * 6)]]);
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.47, h * 0.47, 0, 0, 7); ctx.fillStyle = water(); ctx.fill(); glint();
+  } else if (kind === 'garden' && !snow) {
+    for (let b = 0; b < 3; b++) { const a = hash(x, y, 36 + b) * 6.28, c = { x: p.x + Math.cos(a) * w * 0.3, y: p.y + Math.sin(a) * h * 0.3 }, col = hex(ART_PAL[[3, 5, 12, 11, 4, 1][Math.floor(hash(x, y, 39 + b) * 6)]]);
       ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.14, h * 0.14, 0, 0, 7); ctx.fillStyle = L([70, 136, 92]); ctx.fill();
-      ctx.fillStyle = L(col, 1.02); for (let i = 0; i < 7; i++) { const q = hash(b, i, l.x * 7 + l.y) * 6.28, r = hash(b, i, 3) * 0.11; ctx.beginPath(); ctx.arc(c.x + Math.cos(q) * w * r, c.y + Math.sin(q) * h * r, Math.max(0.8, 1.1 * z), 0, 7); ctx.fill(); } }
+      ctx.fillStyle = L(col, 1.02); for (let i = 0; i < 7; i++) { const g = hash(b, i, x * 7 + y) * 6.28, r = hash(b, i, 3) * 0.11; ctx.beginPath(); ctx.arc(c.x + Math.cos(g) * w * r, c.y + Math.sin(g) * h * r, Math.max(0.8, 1.1 * z), 0, 7); ctx.fill(); } }
   }
+}
+// What stands on kept land: a fountain in a square, stalls in a market.
+function drawLandProp(o) {
+  const p = iso(o.x, o.y), z = cam.z; if (!onScreen(p, 50)) return;
+  if (o.type === 'stall') {
+    const col = hex(ART_PAL[[3, 5, 12, 11, 4, 1][Math.floor(o.hue * 6)]]), t = up(p, 13 * z), a = { x: p.x - 7 * z, y: p.y }, b = { x: p.x + 7 * z, y: p.y };
+    box(p, 7 * z, 3.5 * z, 5 * z, [150, 120, 92]);
+    ctx.strokeStyle = L([70, 72, 80]); ctx.lineWidth = Math.max(1, z); line(up(a, 5 * z), up(a, 13 * z)); line(up(b, 5 * z), up(b, 13 * z));
+    poly([{ x: t.x - 9 * z, y: t.y }, { x: t.x, y: t.y + 4.5 * z }, { x: t.x, y: t.y + 7 * z }, { x: t.x - 9 * z, y: t.y + 2.5 * z }]); ctx.fillStyle = L(col, 0.8); ctx.fill();
+    poly([{ x: t.x + 9 * z, y: t.y }, { x: t.x, y: t.y + 4.5 * z }, { x: t.x, y: t.y + 7 * z }, { x: t.x + 9 * z, y: t.y + 2.5 * z }]); ctx.fillStyle = L([244, 240, 232], 0.9); ctx.fill();
+    poly([{ x: t.x - 9 * z, y: t.y }, { x: t.x, y: t.y + 4.5 * z }, { x: t.x + 9 * z, y: t.y }, { x: t.x, y: t.y - 4.5 * z }]); ctx.fillStyle = L(col, 1.05); ctx.fill();
+    if (E.n > 0.3) qGlow(p.x, p.y - 8 * z, 12 * z, `rgba(255,206,140,${0.5 * E.n})`);
+    return;
+  }
+  const snow = SEASON() === 'winter';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y, 13 * z, 6.5 * z, 0, 0, 7); ctx.fillStyle = L([172, 166, 154]); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.5 * z, 11 * z, 5.5 * z, 0, 0, 7); ctx.fillStyle = snow ? L([208, 222, 236]) : rgb(mix(lit([84, 160, 220]), E.top, 0.3)); ctx.fill();
+  box({ x: p.x, y: p.y - 1.5 * z }, 2.2 * z, 1.1 * z, 7 * z, [190, 184, 172]);
+  if (!snow) { ctx.strokeStyle = `rgba(232,244,255,${0.8 - 0.35 * E.n})`; ctx.lineWidth = Math.max(1, 1.1 * z); ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + state.time * 0.4, ex = Math.cos(a) * 8 * z, ey = Math.sin(a) * 4 * z, top = p.y - 9 * z;
+      ctx.moveTo(p.x, top); ctx.quadraticCurveTo(p.x + ex * 0.6, top - 6 * z + ey * 0.3, p.x + ex, p.y - 1.5 * z + ey); }
+    ctx.stroke(); }
 }
 function drawLotGround(l, p, w, h) {
   if (l.park) return drawParkGround(l, p, w, h);
@@ -1796,7 +2289,7 @@ function drawLotGround(l, p, w, h) {
 // ---- the static ground layer
 const ground = { c: null, key: '', cam: null, M: 320, W: 0, H: 0 };
 let worldSig = '', sigT = 0;
-function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.park ? 'k' : l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0); return s; }
+function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.park ? LANDS[l.land][1] : l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0); return s; }
 function drawRunway() {
   const R = RUNWAY, at = (u, s) => iso((R.s + s + u) / 2, (R.s + s - u) / 2);
   poly([at(R.u0, -0.9), at(R.u1, -0.9), at(R.u1, 0.9), at(R.u0, 0.9)]); ctx.fillStyle = L([96, 128, 80]); ctx.fill();
@@ -1842,7 +2335,7 @@ function renderGround() {
       ctx.globalCompositeOperation = 'lighter';
       for (const m of LAMPS) { const p = iso(m.x, m.y); glow(p.x, p.y, 40 * cam.z, `rgba(255,190,110,${0.3 * E.n})`); }
       for (const l of state.lots.values()) if (l.floors > 0) { const p = iso(l.x, l.y); glow(p.x, p.y + TH() * 0.9, 24 * cam.z, `rgba(255,200,130,${0.2 * E.n})`); }
-        else if (l.park && hash(l.x, l.y, 58) < 0.7) { const p = iso(l.x + 0.4, l.y - 0.4); glow(p.x, p.y, 34 * cam.z, `rgba(255,214,150,${0.28 * E.n})`); }
+        else if (LAND_LAMP[l.land] && hash(l.x, l.y, 58) < 0.7) { const p = iso(l.x + 0.4, l.y - 0.4); glow(p.x, p.y, 34 * cam.z, `rgba(255,214,150,${0.28 * E.n})`); }
       if (E.n > 0.2 && !CHAIN.on) { // plaza screen halo: static, so it lives here instead of costing a big blend every frame
         const g = iso(MID, MID), z = cam.z, b = state.plaza.holder ? brandInfo(state.plaza.holder) : { color: '#f1ece2' };
         glow(g.x, g.y - 150 * z - 24 * z, 128 * z * 0.9, `rgba(${hex(b.color).join(',')},${0.25 * E.n})`); }
@@ -2100,8 +2593,9 @@ function lightsOf(l) {
   if (l.floors < 2) return null;
   if (l.owner === 'you') {
     if (!l.lights && CHAIN.on && !l.litTried) { l.litTried = true; const s = pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y); if (s) l.lights = lightsDecode(s); }
-    return l.lights || null;
+    return l.lights && (!l.litBy || l.litBy === 'you') ? l.lights : null;
   }
+  if (l.lights && l.litBy === l.owner) return l.lights;   // an AI resident's own painting
   const rl = !CHAIN.on && RIVAL_LIGHTS[l.owner]; if (!rl || l.floors < 3 || hash(l.x, l.y, 95) > 0.6) return null;
   const k = l.owner + l.floors; if (!l.rl || l.rl.k !== k) { l.rl = lightsFrom(rl[0], rl[1], l.floors - 1); l.rl.k = k; }
   return l.rl;
@@ -2317,7 +2811,7 @@ function curioBody(hue, skin, ph, p, umb = false) {
 function drawCurio(c) {
   const q = curioPos(c), p = iso(q.x, q.y), z = cam.z; if (!onScreen(p, 30)) return;
   if (c.look === undefined) c.look = { hue: Math.round(c.hue / 30) * 30, skin: Math.floor(hash(c.hue, 7) * 3) };
-  const fr = c.wait > 0 || c.hold || c.leaving ? 0 : ((Math.round(c.bob / (Math.PI / 4)) % 8) + 8) % 8, h = c.look;
+  const fr = c.wait > 0 || (c.hold && !c.me) || c.leaving || c.idle || (c.roam && c.roam.wait > 0) ? 0 : ((Math.round(c.bob / (Math.PI / 4)) % 8) + 8) % 8, h = c.look;
   const umb = (state.weather === 'rain' || state.weather === 'storm') && SEASON() !== 'winter' && hash(c.hue, 3) < 0.7;
   const W = Math.ceil(14 * z) + 4, H = Math.ceil(22 * z) + 4;
   if (cheering(c)) p.y -= Math.abs(Math.sin(state.time * 9 + c.hue)) * 4 * z;
@@ -2331,6 +2825,7 @@ function drawCurio(c) {
     ctx.beginPath(); ctx.arc(d.x + (dx - dy >= 0 ? 2.4 : -2.4) * z, d.y - 3.6 * z - hop, 1.3 * z, 0, 7); ctx.fill();
   }
   if (a) ctx.globalAlpha = 1;
+  if (c.me || c.ai || c === state.selPerson) personMark(c, p);
 }
 function beaconSet() {
   const best = {};
@@ -2383,14 +2878,16 @@ function drawPerf(frameMs) {
 let staticList = [], staticSig = '';
 function staticItems() {
   let sig = '' + ROT;
-  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : l.park ? 'k' : !l.owner ? 't' : '-');
+  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : l.park ? 'k' + LANDS[l.land][1] : !l.owner ? 't' : '-');
   if (sig === staticSig) return staticList;
   staticSig = sig; const items = [];
   for (const l of state.lots.values()) {
     if (l.floors > 0 || l.df > 0.05) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
     else if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
-    else if (l.park) { const pond = parkKind(l) === 'pond'; for (const t of PARK_TREES.get(l)) if (!pond || Math.hypot(t.x - l.x, t.y - l.y) > 0.36) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
-      if (hash(l.x, l.y, 58) < 0.7) items.push({ d: dsum(l.x + 0.4, l.y - 0.4), k: 5, o: { x: l.x + 0.4, y: l.y - 0.4 } }); }
+    else if (l.park) { const pond = l.land === 'pond'; for (const t of PARK_TREES.get(l)) if (!pond || Math.hypot(t.x - l.x, t.y - l.y) > 0.36) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
+      if (LAND_LAMP[l.land] && hash(l.x, l.y, 58) < 0.7) items.push({ d: dsum(l.x + 0.4, l.y - 0.4), k: 5, o: { x: l.x + 0.4, y: l.y - 0.4 } });
+      if (plazaHub(l)) items.push({ d: dsum(l.x, l.y), k: 12, o: { x: l.x, y: l.y, type: 'fountain' } });
+      if (l.land === 'market') for (let i = 0; i < 3; i++) { const sx = l.x + [-0.24, 0.02, 0.26][i], sy = l.y + [0.2, -0.24, 0.12][i]; items.push({ d: dsum(sx, sy), k: 12, o: { x: sx, y: sy, type: 'stall', hue: hash(l.x, l.y, 70 + i) } }); } }
     else if (!l.owner) { for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t }); items.push({ d: dsum(l.x, l.y) + 0.45, k: 11, o: l }); }
   }
   for (const m of LAMPS) items.push({ d: dsum(m.x, m.y), k: 5, o: m });
@@ -2424,7 +2921,7 @@ function draw() {
   const run = it => { switch (it.k) {
     case 0: drawBuilding(it.o, beacons); break; case 1: drawCurio(it.o); break; case 2: drawTaxi(it.o); break;
     case 3: drawPendingLot(it.o); break; case 4: drawTree(it.o); break; case 5: drawLamp(it.o); break; case 6: drawPlazaPylons(); break;
-    case 7: drawSignal(it.o); break; case 8: drawShelter(it.o); break; case 9: drawEventPart(it.o); break; case 10: drawBench(it.o); break; case 11: drawSaleSign(it.o); } };
+    case 7: drawSignal(it.o); break; case 8: drawShelter(it.o); break; case 9: drawEventPart(it.o); break; case 10: drawBench(it.o); break; case 11: drawSaleSign(it.o); break; case 12: drawLandProp(it.o); } };
   let j = 0;
   for (const it of statics) { while (j < movers.length && movers[j].d <= it.d) run(movers[j++]); run(it); }
   while (j < movers.length) run(movers[j++]);
@@ -2437,6 +2934,7 @@ function draw() {
   drawPlanes();
   drawClouds();
   drawFireworks();
+  drawBubbles();
   drawRanks();
   drawBoards();
   drawActSign();
@@ -2673,7 +3171,7 @@ function drawFx() {
 function drawTooltip() {
   if (!state.hover || !state.mouse || drag) return;
   const l = lot(...state.hover); if (!l) return;
-  const text = l.park ? 'Park · kept by the city' : !l.owner ? `Empty lot · ${lotPrice(l)} coin${facesMain(l) ? ' · main street' : ''}${byPark(l) ? ' · by a park' : ''}`
+  const text = l.park ? LANDS[l.land][0] + ' · kept by the city' : !l.owner ? `Empty lot · ${lotPrice(l)} coin${facesMain(l) ? ' · main street' : ''}${byPark(l) ? ' · by a park' : ''}`
     : `${l.owner === 'you' ? 'You' : RIVAL[l.owner].name} · ${l.floors} floor${l.floors === 1 ? '' : 's'}${l.ask ? ' · for sale at ' + l.ask : ''}`;
   ctx.font = '500 12px ui-sans-serif, system-ui, sans-serif'; const w = ctx.measureText(text).width + 20;
   const x = state.mouse.x + 14, y = state.mouse.y + 16;
@@ -2748,20 +3246,22 @@ function updateCamera(dt) {
     zoomAt(nz, t.sx, t.sy); if (nz === t.z) CTL.zoomT = null; }
   if (CTL.panT) { const t = CTL.panT, dx = Math.abs(t.dx) < 1 ? t.dx : t.dx * e, dy = Math.abs(t.dy) < 1 ? t.dy : t.dy * e;
     panBy(dx, dy); t.dx -= dx; t.dy -= dy; if (!t.dx && !t.dy) CTL.panT = null; }
+  if (ax || ay) state.follow = null;
+  if (state.follow && !state.follow.off && !drag && !CTL.gest) { const q = curioPos(state.follow), p = iso(q.x, q.y), f = 1 - Math.exp(-dt / 0.3); panBy((viewW() / 2 - p.x) * f, (viewCY() - p.y) * f); }
   clampCam();
   // integer camera when settled keeps sprites pixel-crisp
-  if (!CTL.zoomT && !CTL.panT && !CTL.glide && !CTL.gest && !drag) { cam.x = Math.round(cam.x); cam.y = Math.round(cam.y); }
+  if (!CTL.zoomT && !CTL.panT && !CTL.glide && !CTL.gest && !drag && !state.follow) { cam.x = Math.round(cam.x); cam.y = Math.round(cam.y); }
 }
 function selectAt(sx, sy) {
-  const sp = pickSpecial(sx, sy), tx = sp ? null : pickTaxi(sx, sy);
-  state.selSpecial = sp; state.selTaxi = tx; state.selected = null;
-  if (!sp && !tx) { const t = pick(sx, sy); state.selected = t && lot(...t) ? t : null; }
+  const sp = pickSpecial(sx, sy), who = sp ? null : pickPerson(sx, sy), tx = sp || who ? null : pickTaxi(sx, sy);
+  state.selSpecial = sp; state.selTaxi = tx; state.selPerson = who; state.selected = null;
+  if (!sp && !tx && !who) { const t = pick(sx, sy); state.selected = t && lot(...t) ? t : null; if (t) meGo(t); }   // you walk to what you select
   renderPanel();
   if (narrow()) focusSelection();   // lift it clear of the sheet
 }
-function deselect() { state.selected = null; state.selSpecial = null; state.selTaxi = null; renderPanel(); }
+function deselect() { state.selected = null; state.selSpecial = null; state.selTaxi = null; state.selPerson = null; renderPanel(); }
 // Select a lot from a list or a chip, and bring it into view.
-function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = null; state.selected = [l.x, l.y]; renderPanel(); focusSelection(); }
+function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = null; state.selPerson = null; state.selected = [l.x, l.y]; renderPanel(); focusSelection(); }
 // The one thing a player most likely wants from the selected lot: buy it, or
 // add a floor. Null when there is nothing to do (a rival's bare lot, the top
 // floor, a write in flight). The world shows it as a sign on the lot (drawActSign).
@@ -2892,7 +3392,8 @@ cv.addEventListener('pointerdown', e => {
   if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4, trail: [] };
   // Pressing the selected lot starts a hold; it acts on release once full.
   CTL.hold = null;
-  if (CTL.ptrs.size === 1 && e.button === 0) {
+  if (state.build && CTL.ptrs.size === 1 && e.button === 0) { drag.paint = true; paintAt(e.clientX, e.clientY); }   // shaping the city: the left button paints
+  else if (CTL.ptrs.size === 1 && e.button === 0) {
     if (inRect(CTL.fwBox, e.clientX, e.clientY)) { if (state.coin >= CFG.fireworksCost) CTL.hold = { t0: now(), w: 'fw' }; }
     else if (state.selected) { const a = primaryAct(); if (a && !a.off && onSelected(e.clientX, e.clientY)) CTL.hold = { t0: now(), w: 'act' }; }
   }
@@ -2914,14 +3415,16 @@ cv.addEventListener('pointermove', e => {
     return;
   }
   if (!drag) return;
+  if (drag.paint) { paintAt(e.clientX, e.clientY); return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (!drag.moved && Math.hypot(dx, dy) > drag.slop) { drag.moved = true; CTL.hold = null; cv.classList.add('dragging'); }
+  if (!drag.moved && Math.hypot(dx, dy) > drag.slop) { drag.moved = true; CTL.hold = null; state.follow = null; cv.classList.add('dragging'); }
   if (drag.moved) { cam.x = drag.cx + dx; cam.y = drag.cy + dy; CTL.did.pan = true;
     drag.trail.push({ x: e.clientX, y: e.clientY, t: now() }); if (drag.trail.length > 6) drag.trail.shift(); }
 });
 function endPointer(e, cancel) {
   if (!CTL.ptrs.has(e.pointerId)) return;
   CTL.ptrs.delete(e.pointerId);
+  if (drag && drag.paint) { drag = null; saveWorld(); return; }
   const w = CTL.hold && CTL.hold.w, held = !!w && holdK(w) >= 1; CTL.hold = null;
   if (CTL.gest) { if (CTL.ptrs.size < 2) { CTL.gest = null; drag = null; snapZoom(viewW() / 2, innerHeight / 2); } return; }
   if (drag && !drag.moved && !cancel && drag.btn === 0) { const b = CTL.signBox; if (held) { if (w === 'fw') buyFireworks(); else runPrimary(); }
@@ -2937,13 +3440,13 @@ function endPointer(e, cancel) {
 }
 cv.addEventListener('pointerup', e => endPointer(e, false));
 cv.addEventListener('pointercancel', e => endPointer(e, true));
-cv.addEventListener('dblclick', e => { selectAt(e.clientX, e.clientY); focusScreen(e.clientX, e.clientY, 1); });
+cv.addEventListener('dblclick', e => { if (state.build) return; selectAt(e.clientX, e.clientY); focusScreen(e.clientX, e.clientY, 1); });
 addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') { state.mouse = null; state.hover = null; return; }
   const t = inRect(CTL.fwBox, e.clientX, e.clientY) ? null : pick(e.clientX, e.clientY); state.hover = t && lot(...t) ? t : null;
   state.mouse = e.target === cv ? { x: e.clientX, y: e.clientY } : null;
   // The cursor says what a click would do: a hand over anything that can be selected.
-  cv.classList.toggle('can', !!(state.mouse && !drag && (state.hover || inRect(CTL.fwBox, e.clientX, e.clientY) || pickSpecial(e.clientX, e.clientY) || pickTaxi(e.clientX, e.clientY))));
+  cv.classList.toggle('can', !!(state.mouse && !drag && (state.hover || inRect(CTL.fwBox, e.clientX, e.clientY) || pickSpecial(e.clientX, e.clientY) || pickTaxi(e.clientX, e.clientY) || pickPerson(e.clientX, e.clientY))));
 });
 // Wheel: there is no reliable way to tell a mouse wheel from a trackpad, so:
 // ctrl+wheel (trackpad pinch, Ctrl+scroll) zooms smoothly; sideways scroll pans;
@@ -3015,8 +3518,10 @@ addEventListener('keydown', e => {
     case 'KeyB': $('mktBtn').click(); break;
     case 'KeyI': document.body.classList.toggle('more'); break;
     case 'KeyF': focusSelection(); break;
+    case 'KeyC': state.follow = state.follow === state.me ? null : state.me; toast(state.follow ? 'Following you. Drag to let go.' : 'No longer following.'); break;
+    case 'KeyG': setBuild(!state.build); break;
     case 'KeyR': { const l = state.selected && lot(...state.selected); if (l && l.owner === 'you') raise(l); break; }
-    case 'Escape': if (!$('help').hidden) toggleHelp(false); else { document.body.classList.remove('more'); deselect(); } break;
+    case 'Escape': if (!$('help').hidden) toggleHelp(false); else if (state.build) setBuild(false); else { document.body.classList.remove('more'); deselect(); } break;
     case 'Slash': if (e.shiftKey) toggleHelp(); break;
   }
 });
@@ -3212,9 +3717,26 @@ function renderPanelView() {
     const tb = $('taxiBtn'); if (tb) tb.onclick = () => rentTaxi(c);
     return;
   }
-  if (!state.selected) { el.innerHTML = `<h2>Skylot</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price, then hold it to buy it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
-  if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">Curios walk here. Busy streets are near tall buildings and main streets.</div>`; return; }
-  if (l.park) { el.innerHTML = `<h2>Park</h2><span class="tag">(${l.x},${l.y})</span><div class="muted" style="margin-top:6px">The city keeps this lot as a park. It is not for sale and nothing can be built on it. Lots that look onto a park cost ${Math.round((CFG.parkBonus - 1) * 100)}% more.</div>`; return; }
+  if (state.selPerson) {
+    const c = state.selPerson, h = c.res && c.home, ag = c.ai && AGENTS.get(c.ai), landlord = h && h.owner ? (h.owner === 'you' ? 'you' : RIVAL[h.owner].name) : '';
+    const owns = ag ? [...state.lots.values()].filter(l => l.owner === c.ai && l.floors > 0) : [];
+    el.innerHTML = `<h2>${esc(c.name || 'A visitor')}</h2><span class="tag ${c.me || c.ai ? 'hot' : ''}">${c.me ? 'This is you' : c.ai ? 'AI resident' : c.res ? 'Resident' : 'Visitor'}</span>
+      <div class="row" style="margin-top:8px"><span>Now</span><b>${esc(activity(c))}</b></div>
+      ${h ? `<div class="row"><span>Home</span><span>(${h.x},${h.y}) · ${h.floors} floors${h.owner === c.ai ? ' · their own' : landlord ? ' · rents from ' + esc(landlord) : ''}</span></div>` : ''}
+      ${ag ? `<div class="row"><span>Coin</span><b>${Math.floor(coinOf(c.ai))}</b></div><div class="row"><span>Owns</span><span>${owns.length ? owns.map(l => `${l.floors} floors at (${l.x},${l.y})`).join(', ') : 'nothing yet'}</span></div>
+        ${ag.last ? `<div class="row"><span>Last act</span><span>${esc(ag.last.act.do || '?')}${ag.last.res.ok ? '' : ' · refused: ' + esc(ag.last.res.error)}</span></div>` : ''}${ag.err ? `<div class="muted">Its mind failed: ${esc(ag.err)}</div>` : ''}` : ''}
+      ${c.say && state.time < c.say.until + 20 ? `<div class="muted" style="margin-top:6px">“${esc(c.say.text)}”</div>` : ''}
+      <div class="grid2" style="margin-top:10px"><button class="secondary" id="followBtn">${state.follow === c ? 'Stop following' : 'Follow'}</button>${h ? '<button class="secondary" id="homeBtn">Show home</button>' : ''}</div>
+      <div class="muted" style="margin-top:8px">${c.me ? 'Select a lot or a street and you walk there. You go inside your own buildings and out into parks and squares. Press C to keep yourself in view.'
+        : c.ai ? 'An AI that lives here. It sees the city as data and acts with the verbs you have: walk, buy, raise, price, paint, say. It earns coin by work, as you do.'
+        : c.res ? `Lives in this city and pays ${CFG.roomRent} coin a day for a room.` : 'Passing through. Visitors come for tall buildings, signs and parks.'}</div>`;
+    $('followBtn').onclick = () => { state.follow = state.follow === c ? null : c; renderPanel(); };
+    if ($('homeBtn')) $('homeBtn').onclick = () => showLot(h);
+    return;
+  }
+  if (!state.selected) { const an = [...AGENTS.values()].map(a => a.acct.name); el.innerHTML = `<h2>${esc(WORLD.name)}</h2><div class="muted">${state.pop || 0} people live here${an.length ? ', ' + esc(an.join(' and ')) + ' among them (AI)' : ''}. Click anyone to meet them.</div><div class="muted" style="margin-top:6px">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price, then hold it to buy it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
+  if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">People walk here: residents on their way, and visitors. Busy streets are near tall buildings and main streets. You are walking over.</div>`; return; }
+  if (l.park) { el.innerHTML = `<h2>${LANDS[l.land][0]}</h2><span class="tag">(${l.x},${l.y})</span><div class="muted" style="margin-top:6px">The city keeps this lot as ${LANDS[l.land][2]}. It is not for sale and nothing can be built on it. Residents come here, and lots that look onto it cost ${Math.round((CFG.parkBonus - 1) * 100)}% more.</div>`; return; }
   const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}${byPark(l) ? '<span class="tag">By a park</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
   if (!l.owner) {
     const p = lotPrice(l), wait = secsToAfford(p);
@@ -3228,6 +3750,9 @@ function renderPanelView() {
   const common = `<div class="row"><span>Owner</span><b title="${esc(RIVAL[l.owner] ? RIVAL[l.owner].id : '')}">${owner}</b></div>
     ${mk ? `<div class="row"><span>Moniker</span><span>${esc(new URL(mk).hostname)} <button class="secondary" id="monikerBtn" title="Opens ${esc(owner)} on ${esc(new URL(mk).hostname)} in a new tab">Open link</button></span></div>` : ''}
     <div class="row"><span>Floors</span><b>${l.floors || '—'}</b></div>
+    ${l.floors ? (() => { const who = state.curios.filter(c => c.res && c.home === l); return `<div class="row"><span>Residents</span><b>${who.length} / ${homeCap(l)}</b></div>
+      ${who.length ? `<div class="muted who">${who.slice(0, 6).map(c => `<button data-pid="${c.id}">${esc(c.name)}</button>`).join('')}${who.length > 6 ? ` and ${who.length - 6} more` : ''}</div>` : ''}
+      ${l.owner === 'you' && !CHAIN.on ? `<div class="row"><span>Room rent</span><span>${who.length * CFG.roomRent} coin a day</span></div>` : ''}`; })() : ''}
     <div class="row"><span>Skyline rank</span><b>${l.floors ? '#' + heightRank(l) : '—'}</b></div>
     <div class="row"><span>Human views today</span><b>${l.viewsToday}</b></div>
     ${brandOf(l) === 'you' ? `<div class="muted">Counted when your sign is legible on another player’s screen. ${CHAIN.on ? 'Views aren’t on chain yet, so it stays at 0.' : 'This offline prototype has no other players, so it stays at 0.'}</div>` : ''}
@@ -3293,7 +3818,8 @@ function renderPanelView() {
 // The panel, plus what every view shares: chain status, the connect button, and a sign's link.
 function renderPanel() {
   renderPanelView();
-  const sel = !!(state.selected || state.selSpecial || state.selTaxi);
+  const sel = !!(state.selected || state.selSpecial || state.selTaxi || state.selPerson);
+  $('panel').querySelectorAll('[data-pid]').forEach(b => b.onclick = () => { const c = state.curios.find(c => c.res && c.id === +b.dataset.pid); if (c) selectPerson(c); });
   document.body.classList.toggle('sel', sel); if (sel && narrow()) document.body.classList.remove('more');
   const el = $('panel');
   if (CHAIN.on) el.insertAdjacentHTML('afterbegin', chainBar());
@@ -3406,8 +3932,8 @@ FIRST_RUN = !pref('seenControls'); setTimeout(() => pref('seenControls', '1'), 4
 state.realClock = pref('clock') === 'local'; let tiltOn = pref('tilt') === 'on';
 $('clockBtn').onclick = () => { state.realClock = !state.realClock; pref('clock', state.realClock ? 'local' : 'game'); renderHud(); };
 $('tiltBtn').onclick = () => { tiltOn = !tiltOn; pref('tilt', tiltOn ? 'on' : 'off'); renderHud(); };
-$('mktBtn').onclick = () => { state.selSpecial = 'market'; state.selected = null; state.selTaxi = null; renderPanel(); };
-$('flyBtn').onclick = () => { state.selSpecial = 'flight'; state.selected = null; state.selTaxi = null; renderPanel(); };
+$('mktBtn').onclick = () => { state.selSpecial = 'market'; state.selected = null; state.selTaxi = null; state.selPerson = null; renderPanel(); };
+$('flyBtn').onclick = () => { state.selSpecial = 'flight'; state.selected = null; state.selTaxi = null; state.selPerson = null; renderPanel(); };
 $('fwBtn').onclick = () => buyFireworks();
 $('soundBtn').onclick = () => { sfxInit(); sfxSet(!sfx.on); };
 $('speedBtn').onclick = () => { state.speed = state.speed === 1 ? 3 : 1; $('speedBtn').textContent = state.speed + '×'; };
@@ -3657,7 +4183,7 @@ async function chainBoot() {
       : `Couldn't load the chain client: ${B && B.error ? B.error.message || B.error : 'this browser has no module scripts'}.`;
     renderPanel(); return;
   }
-  CHAIN.lib = B.lib; CHAIN.bridge = B; setParks(B.lib.RULES && B.lib.RULES.parks);
+  CHAIN.lib = B.lib; CHAIN.bridge = B; setLand(B.lib.RULES && (B.lib.RULES.land || B.lib.RULES.parks)); landChanged();
   CHAIN.wallet = await B.wallet();   // waits briefly for lattice#initialized
   const loop = async () => { await chainSync(); setTimeout(loop, CHAIN_POLL_MS); };
   loop();
@@ -3687,6 +4213,7 @@ function tick(dt) {
   if (!CHAIN.on) { state.rivalT += dt; if (state.rivalT >= CFG.rivalActEverySec) { state.rivalT = 0; rivalsAct(); } }
   state.dayT += dt; if (state.dayT >= CFG.dayLengthSec) { state.dayT = 0; endDay(); }
   for (const c of state.curios) stepCurio(c, dt);
+  stepResidents(dt); if (!CHAIN.on) stepAgents(dt);
   stepPeople(dt); stepTraffic(dt);
   const vs = allVehicles(); for (const c of vs) if (!c.off) c._p = taxiPos(c);
   for (const c of vs) stepTaxi(c, dt);
@@ -3708,14 +4235,15 @@ function frame(now) {
   draw();
   drawTurnFade();
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; renderHud(); renderBoard(); renderGoals();
-    const k = JSON.stringify([state.sales.length, state.selSpecial === 'market' && [...state.lots.values()].map(l => l.ask + (l.pending ? 'p' : '')).join(), state.selected && lot(...state.selected) && lot(...state.selected).ask, state.selSpecial, state.plaza.holder, state.plaza.top && state.plaza.top.amt, state.plaza.viewsToday, state.blimp.brand, state.blimp.days, state.blimp.viewsToday, state.selTaxi && [state.selTaxi.id, state.selTaxi.brand, state.selTaxi.days, state.selTaxi.viewsToday], state.selected, Math.floor(state.coin), state.selected && lot(...state.selected) && [lot(...state.selected).viewsToday, lot(...state.selected).floors, !!lot(...state.selected).pending, lot(...state.selected).owner, lot(...state.selected).style], CHAIN.on && [CHAIN.error, CHAIN.synced, CHAIN.me, CHAIN.wallet === undefined ? 0 : CHAIN.wallet ? 1 : 2, CHAIN.brandKey, String(CHAIN.balance)]]);
+    const k = JSON.stringify([state.pop, state.selPerson && [state.selPerson.id, activity(state.selPerson), state.follow === state.selPerson, state.selPerson.say && state.selPerson.say.text, state.selPerson.ai && Math.floor(coinOf(state.selPerson.ai))], state.selected && lot(...state.selected) && state.homes && state.homes.get(lot(...state.selected)), state.sales.length, state.selSpecial === 'market' && [...state.lots.values()].map(l => l.ask + (l.pending ? 'p' : '')).join(), state.selected && lot(...state.selected) && lot(...state.selected).ask, state.selSpecial, state.plaza.holder, state.plaza.top && state.plaza.top.amt, state.plaza.viewsToday, state.blimp.brand, state.blimp.days, state.blimp.viewsToday, state.selTaxi && [state.selTaxi.id, state.selTaxi.brand, state.selTaxi.days, state.selTaxi.viewsToday], state.selected, Math.floor(state.coin), state.selected && lot(...state.selected) && [lot(...state.selected).viewsToday, lot(...state.selected).floors, !!lot(...state.selected).pending, lot(...state.selected).owner, lot(...state.selected).style], CHAIN.on && [CHAIN.error, CHAIN.synced, CHAIN.me, CHAIN.wallet === undefined ? 0 : CHAIN.wallet ? 1 : 2, CHAIN.brandKey, String(CHAIN.balance)]]);
     if (k !== panelKey && !state.artPainting && !(document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName))) { panelKey = k; renderPanel(); } }
 }
 note(CHAIN.on ? `Welcome to Skylot on ${CHAIN.path}. Land, buildings and signs are on the chain; Selfhold signs every write.` : 'Welcome to Skylot. Your device is grinding coin for a sponsor. Find a lot you can afford.');
+initPeople(); mountBuild();
 renderPanel(); renderCompass(); requestAnimationFrame(frame);
 
 // Test hook: lets an automated run fast-forward and act (used for QA screenshots).
-window.__curio = { state, CFG, lot, buy, raise, saveSign, lotPrice, floorCost, endDay, perfStats, chain: CHAIN, chainSync };
+window.__curio = { state, CFG, lot, buy, raise, observe, act, saveSign, lotPrice, floorCost, endDay, perfStats, chain: CHAIN, chainSync };
 
 
 { const tp = new URLSearchParams(location.search).get('t'); if (tp !== null) setTimeout(() => { state.dayT = +tp * CFG.dayLengthSec; }, 0); }
@@ -3730,6 +4258,7 @@ if (location.search.includes('demo') && !CHAIN.on) {
   for (let f = 0; f < 6; f++) { state.coin += floorCost(l); raise(l); run(4); }
   run(70);                                     // one full day: rivals act, day ends
   state.selected = [14, 10]; renderPanel();
+  { const d = doorOf(l), me = state.me; if (me.off || !(me.fx === d.x && me.fy === d.y)) { standAt(me, d.x, d.y, l); me.fade = 1; me.idle = true; } }
   state.taxis[0].brand = 'you'; state.taxis[0].days = 3;
   launchPlane('you', 'PIXEL PARLOR · NOW OPEN'); const pl = state.planes[state.planes.length - 1]; pl.u = 3 * pl.dir; pl.s = MID * 2 - 4; pl.alt = pl.cruise; pl.v = CFG.planeSpeed;
   launchPlane('neon', null, false); const p2 = state.planes[state.planes.length - 1]; p2.u = -12 * p2.dir; p2.s = MID * 2 + 6; p2.alt = 230;
