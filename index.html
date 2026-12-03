@@ -91,9 +91,9 @@
   .tab.on { background: var(--ink); color: #14171e; }
   #artEd { width: 100%; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; display: block; margin: 6px 0; }
   #litEd { width: 62%; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; display: block; margin: 8px auto; }
-  #artPal, #litPal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 4px; }
-  #artPal .sw, #litPal .sw { height: 20px; padding: 0; border-radius: 5px; border: 2px solid transparent; }
-  #artPal .sw.on, #litPal .sw.on { border-color: #fff; box-shadow: 0 0 0 1px #000 inset; }
+  #artPal, #litPal, #gndPal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 4px; }
+  #artPal .sw, #litPal .sw, #gndPal .sw { height: 20px; padding: 0; border-radius: 5px; border: 2px solid transparent; }
+  #artPal .sw.on, #litPal .sw.on, #gndPal .sw.on { border-color: #fff; box-shadow: 0 0 0 1px #000 inset; }
   #board ol { margin: 0; padding-left: 20px; }
   #board li { margin: 2px 0; }
   #board li.you { color: var(--accent); font-weight: 600; }
@@ -105,21 +105,9 @@
   body:not(.sel):not(.more) .hint { right: 14px; }
   .hint span { display: inline-block; max-width: 820px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); padding: 8px 16px; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); }
   .hint span:empty { display: none; }
-  .who button { background: none; color: var(--ink); padding: 0 8px 0 0; font-weight: 500; font-size: 12px; text-decoration: underline dotted; text-underline-offset: 3px; }
-  .who button:hover:not(:disabled) { background: none; color: var(--accent); }
-  #buildBtn { position: absolute; left: 14px; bottom: 16px; z-index: 4; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 500; color: var(--ink);
-    background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--shadow); }
-  #buildBtn[hidden], body.build #buildBtn, body.build .hint { display: none; }
-  #buildBar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 28px);
-    padding: 10px 12px; border-radius: 18px; background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--shadow); }
-  #buildBar[hidden] { display: none; }
-  #buildBar input[type=text] { width: 124px; }
-  #brushes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
-  #brushes button { padding: 6px 10px; background: var(--panel-2); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-size: 12.5px; }
-  #brushes button.on { background: var(--ink); color: #14171e; }
-  #brushes i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; box-shadow: 0 0 0 1px rgba(0,0,0,.25) inset; }
-  body.build #game { cursor: crosshair; }
-  @media (max-width: 760px) { #buildBtn { display: none; } }
+  .lk { background: none; color: var(--ink); padding: 0; font: inherit; font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .lk:hover:not(:disabled) { background: none; color: var(--accent); }
+  #gndEd { width: 70%; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; display: block; margin: 8px auto; }
   .bar { height: 4px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .bar > div { height: 100%; background: var(--accent-2); }
   .chainbar { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 12px; }
@@ -186,15 +174,6 @@
 <div id="purse" title="Your coin. Click to switch grinding on or off."><b id="coin">0</b> coin <span id="purseRate"></span></div>
 <div id="toastBox" hidden></div>
 <div class="hint"><span id="hintText"></span></div>
-<button class="secondary" id="buildBtn" title="Decide what the city keeps: parks, water, squares (G)">Shape the city</button>
-<div id="buildBar" hidden>
-  <input type="text" id="cityName" maxlength="24" aria-label="City name" title="The city's name">
-  <div id="brushes"></div>
-  <select id="cityPreset" title="Lay out all unowned land from a plan"></select>
-  <select id="citySize" title="City size. Changing it starts a new city"></select>
-  <button class="secondary" id="cityLink" title="A link that opens this city">Copy link</button>
-  <button id="buildDone">Done</button>
-</div>
 <div id="help" hidden role="dialog" aria-label="Controls"><div class="card">
   <h2>Controls</h2>
   <div class="cols">
@@ -203,7 +182,7 @@
       <dt>Scroll / pinch</dt><dd>Zoom toward the pointer</dd><dt>Sideways scroll</dt><dd>Pan</dd><dt>Double-click</dt><dd>Zoom in on that spot</dd></dl></div>
     <div><h3>Keyboard</h3><dl>
       <dt>W A S D / arrows</dt><dd>Pan (hold Shift to go faster)</dd><dt>+ / −</dt><dd>Zoom</dd><dt>Q / E</dt><dd>Turn the city</dd>
-      <dt>F</dt><dd>Focus the selection</dd><dt>C</dt><dd>Keep yourself in view</dd><dt>G</dt><dd>Shape the city: parks, water, squares</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Buy or raise the selected lot</dd>
+      <dt>F</dt><dd>Focus the selection</dd><dt>C</dt><dd>Keep yourself in view</dd><dt>H</dt><dd>Recentre the city</dd><dt>Space / Enter</dt><dd>Buy or raise the selected lot</dd>
       <dt>Esc</dt><dd>Deselect / close</dd><dt>B</dt><dd>Marketplace</dd><dt>I</dt><dd>Goals, skyline board, log and sky ads</dd>
       <dt>M · T · .</dt><dd>Sound · tilt-shift · game speed</dd><dt>?</dt><dd>This help</dd></dl></div>
     <div><h3>Touch</h3><dl>
@@ -235,41 +214,32 @@ const CFG = {
   offerPerFloor: 2,        // rent offered per floor per day (main street pays more)
   offerMinFloors: 3,       // signs below this height get no offers
   taxiCount: 12, taxiSpeed: 1.7, taxiTurnSpeed: 0.55, taxiAccel: 0.9, taxiBrake: 2.6,   // tiles/s and tiles/s²; cars cruise ~5x walking pace
-  taxiRivalShare: 0.6, taxiAdPerDay: 4,
+  taxiAdPerDay: 4,
   carMax: 14, vanCount: 2, bikeCount: 4, busDwellSec: 3, signalCycleSec: 11,   // private cars arrive by highway at rush hour
   planeSpeed: 3.2, planeEverySec: 22, bannerPerChar: 3, bannerMaxChars: 28,   // banners are text; every non-space character costs
-  fireworksCost: 20, plazaMinBid: 10, plazaRivalMax: 70, blimpPerDay: 15, blimpDays: 2,
+  fireworksCost: 20, plazaMinBid: 10, blimpPerDay: 15, blimpDays: 2,
   weather: { clear: 0.5, rain: 0.2, fog: 0.15, storm: 0.15 },   // chance of each weather per day
   humanViewEverySec: 5,    // a sign on a human's screen counts once per this many seconds
-  rivalActEverySec: 5,
   startCoin: 0,
   askDefault: 2,           // your new lot's starting price, as a multiple of the coin burned into it (you can change it any time)
-  rivalAppetite: [1.2, 2.6], // each day a rival values buildings at a random multiple in this range of the coin burned into them
   recentSales: 8,
   daysPerSeason: 3,
-  // Land the city keeps (for a 17-tile town; other sizes are shifted to the middle): a park by the lake, a square, a market, a canal.
-  land: { '1,9': 'lawn', '2,9': 'garden', '3,9': 'lawn', '1,10': 'pond', '2,10': 'pond', '3,10': 'garden', '1,11': 'woods', '2,11': 'lawn', '3,11': 'woods',
-    '6,5': 'plaza', '10,11': 'garden', '11,2': 'court', '14,6': 'woods', '7,14': 'market', '13,13': 'water', '14,13': 'water', '15,13': 'water' },
-  parkBonus: 1.2,          // a lot that looks onto kept land costs this much more
-  homesPerFloor: 2,        // residents a floor houses
-  residentMax: 260,        // residents simulated at once
-  roomRent: 1,             // coin a resident pays the building's owner each day
+  holdPerDay: 0.01,        // holding a lot burns this share of its posted price (or its base price, if more) each day, from the lot's balance
+  residentCost: 50,        // coin burned to bring an AI resident into the city
+  sayEverySec: 4, sayMaxChars: 80,   // speech: one short line at a time
   mindEverySec: 6,         // how often an AI resident is asked what it does next
 };
 // ---------------------------------------------------------------- WORLD FILE
-// A city is a small document its owner writes: a name, a size, and the land the
-// city keeps (one letter per lot). Offline it is saved in this browser and
-// travels as a link (#w=...). On chain it belongs in the chain's rules.
-const LANDS = { lawn: ['Park', 'l', 'a park'], garden: ['Garden', 'g', 'a garden'], pond: ['Pond', 'p', 'a pond'], woods: ['Woods', 'w', 'woodland'],
-  water: ['Water', '~', 'open water'], plaza: ['Square', 's', 'a public square'], court: ['Court', 'c', 'a sports court'], market: ['Market', 'm', 'a market'] };
-const LAND_CODE = Object.fromEntries(Object.entries(LANDS).map(([k, v]) => [v[1], k]));
+// A city is founded with a name and a size; everything in it is made by the
+// people who live there. Offline the two are saved in this browser and travel
+// as a link (#w=...). On chain they belong in the chain's rules.
 const WORLD = (() => {
-  const read = t => { try { const o = JSON.parse(t); return { name: String(o.name || 'Skylot').slice(0, 24), size: [9, 17, 25].includes(o.size) ? o.size : 17, land: typeof o.land === 'string' ? o.land : null }; } catch (_) { return null; } };
-  if (!new URLSearchParams(location.search).has('offline')) return { name: 'Skylot', size: CFG.gridSize, land: null };   // on chain the city is the chain's
+  const read = t => { try { const o = JSON.parse(t); return { name: String(o.name || 'Skylot').slice(0, 24), size: [9, 17, 25].includes(o.size) ? o.size : 17 }; } catch (_) { return null; } };
+  if (!new URLSearchParams(location.search).has('offline')) return { name: 'Skylot', size: CFG.gridSize };   // on chain the city is the chain's
   const m = /[#&]w=([^&]+)/.exec(location.hash);
   if (m) { try { const w = read(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (w) return w; } catch (_) { /* not a world link */ } }
   if (!/[?&](demo|fresh)\b/.test(location.search)) { try { const w = read(localStorage.getItem('curio.world')); if (w) return w; } catch (_) { /* private window */ } }
-  return { name: 'Skylot', size: CFG.gridSize, land: null };
+  return { name: 'Skylot', size: CFG.gridSize };
 })();
 CFG.gridSize = WORLD.size;
 
@@ -308,18 +278,8 @@ const key = (x, y) => x + ',' + y;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const WALK_OFF = 0.42;   // walkers keep this far from the street's centre line (on the sidewalk)
 
-const RIVALS = [
-  { id: 'atlas', name: 'Atlas Tower', icon: '🗼', color: '#7aa7e0', rate: 1.6 },
-  { id: 'lumen', name: 'Lumen Co.', icon: '💡', color: '#e8c35a', rate: 1.2 },
-  { id: 'neon', name: 'Neon Noodle', icon: '🍜', color: '#e37fb1', rate: 1.0 },
-  { id: 'brick', name: 'Brick & Bloom', icon: '🌷', color: '#d98a6a', rate: 0.8 },
-  { id: 'glass', name: 'Glasshouse', icon: '🔷', color: '#79c9c2', rate: 0.9 },
-  { id: 'pip', name: "Pip's Bakery", icon: '🥐', color: '#d9b07a', rate: 0.7 },
-];
-const RIVAL = Object.fromEntries(RIVALS.map(r => [r.id, r]));
-RIVALS.forEach((r, i) => { r.markup = 1.4 + ((i * 0.37) % 1) * 1.1; });   // each rival prices its buildings at 1.4x to 2.5x what it burned
-// Banner planes are the one ad that carries words.
-const SLOGANS = { atlas: 'REACH HIGHER', lumen: 'BRIGHT IDEAS', neon: 'SLURP! NOODLES 24/7', brick: 'FRESH FLOWERS DAILY', glass: 'CRYSTAL CLEAR', pip: 'WARM CROISSANTS' };
+// Every account but the player's, by id: on chain the other owners, offline the AIs the player brings.
+const RIVAL = {};
 const STYLES = { glass: ['#9cc4e4', '#7aa6cb', '#c4ddf0'], brick: ['#c98b6b', '#a96f53', '#ddb19a'], stone: ['#bdb6a8', '#9d968a', '#d8d2c6'] };
 const ICONS = ['🎨', '☕', '🎸', '📚', '🌿', '⭐', '🍕', '🐾', '🎮', '💎'];
 const SIGN_COLORS = ['#f2b45a', '#6fc3a8', '#e57b6b', '#8aa8ff', '#f1ece2', '#c58cff'];
@@ -328,49 +288,23 @@ const state = {
   coin: CFG.startCoin, grinding: true, day: 1, dayT: 0, time: 0,
   lots: new Map(), curios: [], selected: null, hover: null,
   you: { name: 'You', brand: { text: 'Pixel Parlor', icon: '🎨', color: '#f2b45a', art: '' }, draft: null, pen: 3, litPen: 5 },
-  rivals: RIVALS.map(r => ({ ...r, coin: 40 })), rivalT: 0,
+  rivals: [], events: [], burned: 0, pid: 0,   // rivals: the coin of each account in RIVAL
   attraction: new Map(), attrT: 0, log: [],
   fx: [], speed: 1, mouse: null, lastRank: null,
   stats: { bestRank: 99, rented: false, taxi: false, flew: false, fw: false, plaza: false, blimp: false },
   weather: 'clear', flash: 0, crowd: null, fw: [], fwQueue: [], selSpecial: null, leader: null,
-  plaza: { holder: CHAIN.on ? null : 'atlas', top: null, viewsToday: 0, lastView: -99, rect: null },
-  blimp: { brand: CHAIN.on ? null : 'lumen', days: 2, a: 0.6, viewsToday: 0, lastView: -99, rect: null },
+  plaza: { holder: null, top: null, viewsToday: 0, lastView: -99, rect: null },
+  blimp: { brand: null, days: 0, a: 0.6, viewsToday: 0, lastView: -99, rect: null },
   sales: [], taxis: [], cars: [], planes: [], planeT: 15, flights: [], selTaxi: null, trafficT: 0, realClock: false,
 };
 
 for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
   if (!isStreet(x, y)) state.lots.set(key(x, y), {
     x, y, owner: null, floors: 0, df: 0, style: 'glass', sign: null,
-    rentedBy: null, rentDays: 0, rentPrice: 0, viewsToday: 0, viewsYesterday: 0, lastView: -99, reachedAt: 0, pending: null,
+    paid: 0, lapsed: false, rentedBy: null, rentDays: 0, rentPrice: 0, viewsToday: 0, viewsYesterday: 0, lastView: -99, reachedAt: 0, pending: null,
   });
 }
 const lot = (x, y) => state.lots.get(key(x, y));
-// The city keeps some lots: parks, water, squares, courts and markets. A kept
-// lot (l.park, of kind l.land) is never for sale and never built on. Offline
-// the map is the world file, or CFG.land; on chain it is the chain's rules
-// ("land": {"x,y": kind}, or the older "parks": ["x,y"]).
-function setLand(src, shift = 0) {
-  let i = 0;
-  for (const l of state.lots.values()) {
-    let k = typeof src === 'string' ? LAND_CODE[src[i]] : Array.isArray(src) ? (src.includes(key(l.x, l.y)) ? 'auto' : null) : src ? src[(l.x - shift) + ',' + (l.y - shift)] : null;
-    i++; if (l.owner || l.floors || !k || (k !== 'auto' && !LANDS[k])) k = null;
-    l.land = k; l.park = !!k;
-  }
-  const kept = (x, y) => { const n = lot(x, y); return !!(n && n.park); };
-  for (const l of state.lots.values()) if (l.land === 'auto')
-    l.land = DIRS.every(([dx, dy]) => kept(l.x + dx, l.y + dy)) || hash(l.x, l.y, 33) < 0.22 ? 'pond' : hash(l.x, l.y, 34) < 0.5 ? 'garden' : 'lawn';
-}
-if (!CHAIN.on) setLand(WORLD.land || CFG.land, WORLD.land ? 0 : MID - 8);
-const byPark = l => { for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) { const n = lot(l.x + dx, l.y + dy); if (n && n.park) return true; } return false; };
-function seed(id, x, y, floors, style) {
-  const l = lot(x + MID - 8, y + MID - 8), r = RIVAL[id]; if (!l || l.park) return;
-  Object.assign(l, { owner: id, floors, df: floors, style, sign: { text: r.name, icon: r.icon, color: r.color } });
-}
-if (!CHAIN.on) {   // chain mode starts as whatever the chain holds
-  seed('atlas', 9, 9, 11, 'glass'); seed('lumen', 7, 7, 7, 'stone'); seed('neon', 9, 6, 5, 'brick');
-  seed('glass', 7, 10, 4, 'glass'); seed('brick', 5, 9, 3, 'brick'); seed('pip', 10, 5, 2, 'stone');
-  seed('lumen', 11, 9, 3, 'stone'); seed('neon', 6, 11, 2, 'brick');
-}
 
 // ---------------------------------------------------------------- RULES
 function facesMain(l) {
@@ -389,14 +323,14 @@ function lotPrice(l) {
   const d = Math.hypot(l.x - MID, l.y - MID) / Math.hypot(MID, MID);
   const center = 1 + CFG.centerWeight * (1 - d) ** 1.5;
   const main = facesMain(l) ? CFG.mainStreetBonus : 1;
-  return Math.round(CFG.lotBasePrice * center * main * (byPark(l) ? CFG.parkBonus : 1) * (1 + neighborFloors(l) * CFG.neighborFloorBonus));
+  return Math.round(CFG.lotBasePrice * center * main * (1 + neighborFloors(l) * CFG.neighborFloorBonus));
 }
 // Cost of the floor above `f` floors. On chain: client/skylot.mjs (doubling, top floor 30).
 const floorCostAt = f => { if (!CHAIN.lib) return Math.round(CFG.floorBaseCost * CFG.floorGrowth ** (f - 1)); try { return Number(CHAIN.lib.floorCost(f)); } catch (_) { return Infinity; } };
 const floorCost = l => floorCostAt(l.floors);
 const brandOf = l => l.rentedBy ? l.rentedBy : l.owner;
 const signOf = l => {
-  if (!l.sign || l.floors < 1) return null;
+  if (!l.sign || l.floors < 1 || isHidden(brandOf(l))) return null;
   if (l.rentedBy === 'you') return state.you.brand;
   if (l.rentedBy) { const r = RIVAL[l.rentedBy]; return { text: r.name, icon: r.icon, color: r.color, art: r.art }; }
   return l.sign;
@@ -415,59 +349,21 @@ const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // rank: height and reachedAt carry over to the new owner.
 // Coin burned into a lot: what the land costs today plus every floor above the first.
 function investment(l) { let s = lotPrice(l); for (let f = 1; f < l.floors; f++) s += floorCostAt(f); return s; }
-const defaultAsk = l => Math.round(investment(l) * (l.owner === 'you' ? CFG.askDefault : RIVAL[l.owner].markup * (heightRank(l) === 1 ? 1.4 : 1)));
-const ownerName = id => id === 'you' ? 'You' : RIVAL[id].name;
+const defaultAsk = l => Math.round(investment(l) * CFG.askDefault);
+const ownerName = id => id === 'you' ? 'You' : RIVAL[id] ? RIVAL[id].name : String(id);
 const coinOf = id => id === 'you' ? state.coin : state.rivals.find(r => r.id === id).coin;
 function payTo(id, amt) { if (id === 'you') state.coin += amt; else state.rivals.find(r => r.id === id).coin += amt; }
-// buyer pays now (held until the write lands); if the price went up meanwhile, the buyer is refunded.
 function buyBuilding(l, buyer) {
-  if (CHAIN.on) { if (buyer === 'you' && l.owner && l.owner !== 'you' && l.floors && !l.pending) chainAct('buy', l, { expect: String(l.ask), mult: CFG.askDefault }, 'Buying', l.ask); return true; }
-  const price = l.ask, seller = l.owner;
-  if (!seller || seller === buyer || l.pending || !l.floors || coinOf(buyer) < price) return false;
-  payTo(buyer, -price);
-  write(l, buyer === 'you' ? 'Buying' : 'Sold', () => {
-    if (l.owner !== seller || l.ask > price) { payTo(buyer, price); if (buyer === 'you') note(`The price at (${l.x},${l.y}) changed before your purchase landed. ${price} coin refunded.`); return; }
-    payTo(buyer, price - l.ask); payTo(seller, l.ask);
-    const paid = l.ask, sale = { x: l.x, y: l.y, floors: l.floors, price: paid, from: seller, to: buyer, day: state.day };
-    l.owner = buyer; l.lastSale = sale; state.sales.unshift(sale); state.sales.length = Math.min(state.sales.length, 40);
-    if (l.rentedBy === buyer) { l.rentedBy = null; l.rentPrice = 0; }
-    if (l.litBy && l.litBy !== buyer) { l.lights = null; l.litBy = null; }
-    l.sign = buyer === 'you' ? { ...state.you.brand } : { text: RIVAL[buyer].name, icon: RIVAL[buyer].icon, color: RIVAL[buyer].color, art: RIVAL[buyer].art };
-    l.ask = defaultAsk(l);
-    floatFx(l.x, l.y, buyer === 'you' ? 'Yours!' : 'SOLD', buyer === 'you' ? '#f2b45a' : '#6fc3a8', l.floors * CFG.floorPx + 24);
-    if (buyer === 'you') { note(`You bought ${ownerName(seller)}'s ${l.floors}-floor building at (${l.x},${l.y}) for ${paid} coin. Your sign is going up; your price is set to ${l.ask}.`); state.stats.bought = true; SFX.build(); }
-    else if (seller === 'you') { note(`${RIVAL[buyer].name} bought your ${l.floors}-floor building at (${l.x},${l.y}) for your price, ${paid} coin. +${paid} coin.`); floatFx(l.x, l.y, `+${paid}`, '#6fc3a8', 40); state.stats.sold = true; }
-    else if (near(l)) note(`${RIVAL[buyer].name} bought ${RIVAL[seller].name}'s ${l.floors}-floor building at (${l.x},${l.y}) for ${paid} coin.`);
-    renderPanel();
-  });
-  if (buyer === 'you') { floatFx(l.x, l.y, `−${price} coin`, '#e57b6b', 10); SFX.coin(); note(`Paid ${price} coin for (${l.x},${l.y}). Publishing…`); }
-  return true;
+  if (CHAIN.on) { if (buyer === 'you' && l.owner && l.owner !== 'you' && !l.pending) chainAct('buy', l, { expect: String(l.ask), mult: CFG.askDefault }, 'Buying', l.ask); return true; }
+  const ok = takeLot(l, buyer); if (ok && buyer === 'you') { floatFx(l.x, l.y, `−${l.lapsed ? lotPrice(l) : l.ask} coin`, '#e57b6b', 10); SFX.coin(); }
+  return ok;
 }
 function setAsk(l, v) {
   v = Math.max(1, Math.round(+v || 0)); if (l.owner !== 'you' || l.pending || v === l.ask) return;
   if (CHAIN.on) { chainAct('reprice', l, { price: String(v) }, 'Repricing'); return; }
-  write(l, 'Repricing', () => { l.ask = v; note(`Your building at (${l.x},${l.y}) is now priced at ${v} coin.`); renderPanel(); });
+  if (setPrice(l, 'you', v)) note(`Your lot at (${l.x},${l.y}) will be priced at ${v} coin: holding it then costs ${(Math.max(v, lotPrice(l)) * CFG.holdPerDay).toFixed(2)} coin a day.`);
   renderPanel();
 }
-// Rivals buy bargains, and a rival will pay up to its whole purse to take #1.
-// Rivals value buildings differently, and their appetite changes daily: a rival
-// buys when a price is under its own valuation (main street and the #1 spot are
-// worth more). At most one purchase per rival per day.
-function rivalsTrade() {
-  const top = skyline()[0];
-  for (const r of state.rivals) {
-    if (r.agent || r.boughtDay === state.day || Math.random() > 0.35) continue;
-    if (!r.appetite) r.appetite = CFG.rivalAppetite[0] + Math.random() * (CFG.rivalAppetite[1] - CFG.rivalAppetite[0]);
-    let best = null;
-    for (const l of state.lots.values()) {
-      if (!l.owner || l.owner === r.id || l.pending || !l.floors || l.ask > r.coin * 0.8) continue;
-      const value = investment(l) * r.appetite * (facesMain(l) ? 1.25 : 1) * (top && top[1] === l ? 1.3 : 1), gain = value - l.ask;
-      if (gain > 0 && (!best || gain > best.gain)) best = { l, gain };
-    }
-    if (best && buyBuilding(best.l, r.id)) r.boughtDay = state.day;
-  }
-}
-function repriceRivals() { for (const l of state.lots.values()) if (l.owner && l.owner !== 'you' && !l.pending && l.floors) l.ask = defaultAsk(l); }
 
 // Simulated chain write: coin is burned now, the change lands after a delay.
 function write(l, label, apply) {
@@ -508,7 +404,6 @@ function placeAtDoor(c, door) {
 // Taxis drive the street grid with a rentable rooftop ad. Planes cross the sky
 // towing a banner. Both are ad space: views count like signs (human screens only).
 const brandInfo = id => id === 'you' ? state.you.brand : { text: RIVAL[id].name, icon: RIVAL[id].icon, color: RIVAL[id].color, art: RIVAL[id].art, image: RIVAL[id].image };
-const randRival = () => { const a = RIVALS.filter(r => !r.agent); return a[Math.floor(Math.random() * a.length)].id; };
 // Every vehicle uses the same driving model. len/w are half-length and half-width in tiles.
 const VK = {
   taxi: { len: 0.22, w: 0.11, vmax: 1.7, lane: 0.2 },
@@ -531,12 +426,12 @@ const roadOK = (c, x, y) => inGrid(x, y) ? isStreet(x, y) && !closedFor(x, y) : 
 const BUS_STOPS = [{ x: MID, y: 2, sx: 1, sy: 0 }, { x: MID, y: N - 3, sx: -1, sy: 0 }, { x: 2, y: MID, sx: 0, sy: -1 }, { x: N - 3, y: MID, sx: 0, sy: 1 }].map(b => ({ ...b, waiting: 2 }));
 function spawnTaxi(i, kind = 'taxi') {
   const [x, y] = streets[Math.floor(Math.random() * streets.length)];
-  const rented = !CHAIN.on && kind === 'taxi' && Math.random() < CFG.taxiRivalShare, K = VK[kind];   // taxi ads aren't on chain yet
+  const K = VK[kind];
   const dirs = DIRS.filter(([dx, dy]) => inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)), [dx, dy] = dirs[Math.floor(Math.random() * dirs.length)];
   const c = { id: i, kind, x, y, fx: x, fy: y, tx: x + dx, ty: y + dy, t: Math.random(), dx, dy, pdx: dx, pdy: dy, v: K.vmax * 0.6, stuck: 0,
     lane: K.lane, stop: null, brk: false, hwy: kind === 'car' || kind === 'police', off: false, leave: false, vf: 0.85 + Math.random() * 0.25,
     col: CAR_COLS[Math.floor(Math.random() * CAR_COLS.length)], hue: Math.floor(Math.random() * 360),
-    brand: rented ? randRival() : null, days: rented ? 1 + Math.floor(Math.random() * CFG.rentDays) : 0,
+    brand: null, days: 0,
     viewsToday: 0, lastView: -99 };
   chooseNext(c); return c;
 }
@@ -644,7 +539,7 @@ const taxiPos = c => { const k = Math.min(1, c.t / 0.35), e = k * k * (3 - 2 * k
 function launchPlane(brand, text, fromField = true) {
   const R = RUNWAY, dir = fromField ? 1 : Math.random() < 0.5 ? 1 : -1;
   const alt = 150 + Math.random() * 70;
-  state.planes.push({ s: fromField ? R.s : MID * 2 + (Math.random() - 0.5) * 12, u: fromField ? R.u0 + 0.6 : -34 * dir, dir, brand, text: text || SLOGANS[brand] || 'HELLO CITY',
+  state.planes.push({ s: fromField ? R.s : MID * 2 + (Math.random() - 0.5) * 12, u: fromField ? R.u0 + 0.6 : -34 * dir, dir, brand, text: text || 'HELLO CITY',
     alt: fromField ? 0 : alt, cruise: alt, v: fromField ? 0.3 : CFG.planeSpeed, field: fromField, viewsToday: 0, lastView: -99 });
   if (fromField && sfx.ctx) SFX.launch();
 }
@@ -656,9 +551,6 @@ function stepPlanes(dt) {
     for (const l of state.lots.values()) if (l.floors >= 3 && Math.abs(l.x - gx) + Math.abs(l.y - gy) < 2.5 && state.time - (l.pgT || -99) > 7) l.pgT = state.time;
   }
   state.planes = state.planes.filter(p => Math.abs(p.u) < 36);
-  state.planeT += dt;
-  if (state.planeT >= CFG.planeEverySec && state.weather !== 'storm' && !CHAIN.on) {   // chain mode: no made-up brands in the sky
-    state.planeT = 0; launchPlane(randRival(), null, Math.random() < 0.5); }
   for (const f of state.flights) if (state.time >= f.until) { f.done = true; launchPlane('you', f.text); note(`Your banner plane is in the air: "${f.text}". Watch the sky!`); }
   state.flights = state.flights.filter(f => !f.done);
 }
@@ -774,34 +666,23 @@ function stepPeople(dt) {
   state.peopleT = (state.peopleT || 0) - dt; if (state.peopleT > 0) return; state.peopleT = 0.25;   // a game hour is ~3 s, so the crowd changes fast
   const want = Math.round(CFG.curioCount * (0.12 + 0.88 * busy()) * (state.weather === 'storm' ? 0.5 : 1));
   const on = state.curios.filter(c => !c.off && !c.leaving);
-  const guests = on.filter(c => !c.res && !c.me);   // residents keep their own hours; visitors make up the rest
-  for (let i = 0; i < Math.min(4, want - on.length); i++) { const c = state.curios.find(c => c.off && !c.res && !c.me); if (c) spawnCurio(c); }
+  const guests = on.filter(c => !c.me && !c.ai);   // residents go where their users send them; visitors make up the rest
+  for (let i = 0; i < Math.min(4, want - on.length); i++) { const c = state.curios.find(c => c.off && !c.me && !c.ai); if (c) spawnCurio(c); }
   for (let i = 0; i < Math.min(4, on.length - want - 2) && guests.length; i++) { const c = guests[Math.floor(Math.random() * guests.length)]; c.life = 0; }
 }
 
 // ---------------------------------------------------------------- RESIDENTS
-// People live here. Every floor is homes (CFG.homesPerFloor each). A resident
-// has a name, a home address and a day: out to work in another building, a
-// while in a park or a square, home again at night. They rent their rooms from
-// the building's owner. Walkers who are only passing through (spawnCurio) fill
-// the rest of the street. You are a resident too (state.me): you walk to
-// whatever you select.
-const FIRST = ['Ada', 'Bao', 'Caro', 'Dayo', 'Eli', 'Fen', 'Gus', 'Hana', 'Ines', 'Jun', 'Kofi', 'Lena', 'Milo', 'Nia', 'Omar', 'Pia', 'Quin', 'Rafa', 'Suki', 'Teo', 'Uma', 'Vik', 'Wren', 'Xio', 'Yara', 'Zed', 'Aiko', 'Bram', 'Cleo', 'Dara', 'Emre', 'Fola', 'Gia', 'Hugo', 'Isla', 'Jai', 'Kira', 'Luz', 'Mats', 'Noor'];
-const LAST = ['Abara', 'Berg', 'Castell', 'Dahl', 'Eze', 'Finch', 'Grau', 'Hale', 'Ito', 'Jarvi', 'Kato', 'Lund', 'Mora', 'Nakai', 'Okoro', 'Pryce', 'Quist', 'Rahn', 'Sato', 'Tran', 'Ueda', 'Voss', 'Wilde', 'Xu', 'Yoon', 'Zamora'];
-const personName = i => FIRST[Math.floor(hash(i, 7, 81) * FIRST.length)] + ' ' + LAST[Math.floor(hash(i, 3, 82) * LAST.length)];
-const homeCap = l => l.floors * CFG.homesPerFloor;
-const LINES = {
-  work: ['Late again.', 'Another day.', 'Coffee first.'], shop: ['Just looking.', 'Back in a minute.'],
-  lawn: ['Five minutes of quiet.', 'Best spot in town.'], garden: ['The roses are out.', 'Smell that.'], pond: ['The ducks are back.', 'Look at that light.'],
-  woods: ['You can hear the birds here.'], water: ['I could watch the water all day.', 'Cooler by the water.'], plaza: ['Meet you by the fountain.', 'Everyone ends up here.'],
-  market: ['Fresh bread today.', 'How much for these?'], court: ['Next point wins.', 'One more game.'],
-  home: ['Home at last.', 'What a day.'], rain: ['Forgot my umbrella.', 'Of course it rains.'], you: ['Morning, landlord.', 'Nice building.', 'The view from my floor is something.'],
-};
-const pickLine = k => { const a = LINES[k] || LINES.shop; return a[Math.floor(Math.random() * a.length)]; };
-function say(c, text, secs = 4.5) {
-  text = String(text).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80); if (!text) return;
-  const q = curioPos(c); c.say = { text, until: state.time + secs };
-  state.heard.unshift({ who: c.me ? 'You' : c.name || 'A visitor', text, at: [Math.round(q.x), Math.round(q.y)], t: state.time }); state.heard.length = Math.min(state.heard.length, 30);
+// The city scripts no one. A resident is a body a user controls: you
+// (state.me), and any AI you bring (AGENTS). Walkers who are only passing
+// through (spawnCurio) are street life: they own nothing and decide nothing.
+const bodyOwner = c => c.me ? 'you' : c.ai;
+// Speak: one short line at a time, heard by whoever is near. Returns false when it is too soon.
+function say(c, text, secs = 5) {
+  text = String(text).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, CFG.sayMaxChars); if (!text || c.off) return false;
+  if (state.time < (c.saidAt || -99) + CFG.sayEverySec) return false;
+  const q = curioPos(c); c.saidAt = state.time; c.say = { text, until: state.time + secs };
+  state.heard.unshift({ by: bodyOwner(c), text, at: [Math.round(q.x), Math.round(q.y)], t: state.time }); state.heard.length = Math.min(state.heard.length, 30);
+  return true;
 }
 // The street tile a lot is reached from. A lot in the middle of a block has no
 // street beside it: it is reached through a neighbour (via).
@@ -832,7 +713,7 @@ function walkTo(c, x, y, then) {
   if (!c.off && c.fx === x && c.fy === y && c.t >= 1) { c.goal = null; if (then) then(c); return; }
   c.goal = { x, y, then };
 }
-// Off the street: a short walk through open ground (a park, a square), with stops.
+// Off the street: a short walk across open ground, with stops.
 function stepRoam(c, dt) {
   const r = c.roam;
   if (r.wait > 0) { r.wait -= dt; return; }
@@ -842,111 +723,34 @@ function stepRoam(c, dt) {
   if (r.t >= 1) { r.t = 0; r.i++; c.rx = b.x; c.ry = b.y; r.wait = b.wait || 0; return; }
   c.rx = a.x + (b.x - a.x) * r.t; c.ry = a.y + (b.y - a.y) * r.t;
 }
-function landSpot(l) {
-  const a = Math.random() * 6.28, r = l.land === 'pond' ? 0.42 : plazaHub(l) ? 0.34 : Math.random() * 0.3;
-  return { x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r };
+// A body for a resident: it stands where it is put and walks where it is sent.
+function spawnBody(extra) {
+  const c = spawnCurio({}); Object.assign(c, { life: Infinity, dog: false, idle: true, sp: CFG.curioSpeed * 2.2 }, extra);
+  const home = [...state.lots.values()].find(l => l.owner === bodyOwner(c)), d = home && doorOf(home), [ex, ey] = edges[Math.floor(Math.random() * edges.length)];
+  if (d) standAt(c, d.x, d.y, home); else if (c.me) standAt(c, MID, N - 1); else standAt(c, ex, ey);
+  c.fade = c.me ? 1 : 0; state.curios.push(c); return c;
 }
-// Spend `secs` at a lot, starting from its door: inside a building, or out in
-// the open on kept land. `done` runs when the visit is over.
-function visit(c, l, secs, done) {
-  const d = doorOf(l), here = curioPos(c), open = l.park && d && !(d.via && (d.via.floors > 0 || d.via.land === 'water'));
-  if (!open) { c.leaving = true; c.at = l; c.timer = { until: state.time + secs, fn: done }; return; }
-  const pts = [here]; if (d.via) pts.push({ x: d.via.x, y: d.via.y });
-  if (l.land === 'water') pts.push({ x: here.x + Math.sign(l.x - d.x) * 0.1, y: here.y + Math.sign(l.y - d.y) * 0.1, wait: secs });   // watch from the quay
-  else { const n = secs > 7 ? 2 : 1; for (let i = 0; i < n; i++) pts.push({ ...landSpot(l), wait: secs / n }); }
-  if (d.via) pts.push({ x: d.via.x, y: d.via.y }); pts.push(here);
-  c.rx = here.x; c.ry = here.y; c.roam = { pts, i: 0, t: 0, wait: 0, done };
-}
-const placeName = l => { const s = signOf(l); return l.park ? 'the ' + LANDS[l.land][0].toLowerCase() : s && s.text ? s.text : l.owner ? ownerName(l.owner) + '’s building' : `the lot at (${l.x},${l.y})`; };
-function activity(c) {
-  if (c.me) return c.off ? 'At home' : c.goal ? 'Walking' : c.roam ? 'Out in the open' : 'Standing here';
-  if (!c.res) return 'Passing through';
-  const s = c.stop; if (!s) return 'At home';
-  if (s.kind === 'home') return c.arrived ? 'At home' : c.moving ? 'Moving in' : 'Walking home';
-  if (s.kind === 'spot') return c.arrived ? 'Looking around' : 'Walking';
-  const at = placeName(s.l);
-  return s.kind === 'work' ? (c.arrived ? 'At work at ' : 'Walking to work at ') + at : s.l.park ? (c.arrived ? 'At ' : 'Walking to ') + at : (c.arrived ? 'Inside ' : 'On the way to ') + at;
-}
-// Go to the next stop of the day; with none left, go home.
-function nextStop(c) {
-  c.timer = null; c.roam = null;
-  const s = c.plan.shift() || { kind: 'home', l: c.home }; c.stop = s; c.arrived = false;
-  if (c.off && c.at) emerge(c, c.at);
-  const d = s.l ? doorOf(s.l) : { x: s.x, y: s.y }; if (!d) { c.plan = []; return; }
-  walkTo(c, d.x, d.y, () => {
-    c.arrived = true;
-    if (s.kind === 'home') { c.moving = false; c.leaving = true; c.at = s.l; c.timer = { until: state.time + 6 + Math.random() * 14, fn: startOuting }; if (Math.random() < 0.05) say(c, pickLine('home')); return; }
-    if (s.kind === 'spot' || (!s.l.floors && !s.l.park)) { c.idle = true; c.timer = { until: state.time + (s.secs || 6), fn: nextStop }; return; }
-    if (Math.random() < 0.09) say(c, pickLine((state.weather === 'rain' || state.weather === 'storm') && Math.random() < 0.5 ? 'rain' : s.l.park ? s.l.land : s.kind));
-    visit(c, s.l, s.secs, nextStop);
-  });
-}
-// Choose somewhere to go, nearer places more often.
-function pickPlace(c, list, w = () => 1) {
-  let sum = 0; const ws = list.map(l => { const v = w(l) / (1.5 + Math.abs(l.x - c.home.x) + Math.abs(l.y - c.home.y)) ** 1.2; sum += v; return v; });
-  let r = Math.random() * sum; for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) return list[i]; }
-  return list[list.length - 1] || null;
-}
-// At home with the day ahead: stay in (night, storms), or plan an outing.
-function startOuting(c) {
-  if (!c.home.floors) { c.res = false; c.ai = null; c.off = true; return; }   // the home is gone: they leave town
-  const H = clockH(), night = H < 5.5 || H >= 22.5;
-  if ((night && hash(c.id, 9, 83) > 0.07) || (state.weather === 'storm' && Math.random() < 0.7)) { c.stop = null; c.timer = { until: state.time + 5 + Math.random() * 6, fn: startOuting }; return; }
-  const all = [...state.lots.values()], evening = H >= 17.5;
-  const lands = all.filter(l => l.park && doorOf(l)), shops = all.filter(l => l.floors > 0 && l !== c.home);
-  const leisure = () => { const l = pickPlace(c, lands, l => (evening && (l.land === 'plaza' || l.land === 'market') ? 3 : l.land === 'woods' ? 0.4 : 1)); return l && { kind: 'park', l, secs: 5 + Math.random() * 8 }; };
-  const shop = () => { const l = pickPlace(c, shops, l => 1 + l.floors * 0.3); return l && { kind: 'shop', l, secs: 3 + Math.random() * 4 }; };
-  if (c.work && (!c.work.floors || c.work === c.home)) c.work = null;
-  if (!c.work) c.work = pickPlace(c, shops, l => 1 + l.floors);
-  const plan = [];
-  if (H >= 5.5 && H < 10.5 && c.work) { plan.push({ kind: 'work', l: c.work, secs: 9 + Math.random() * 13 }); if (Math.random() < 0.5) plan.push(leisure()); }
-  else plan.push(Math.random() < (evening ? 0.75 : 0.6) ? leisure() || shop() : shop() || leisure());
-  c.plan = plan.filter(Boolean); nextStop(c);
-}
-// A new resident. `instant` puts them at home already; otherwise they walk in from the edge of town.
-function moveIn(l, instant, extra) {
-  const c = spawnCurio({}); state.curios.push(c);
-  Object.assign(c, { res: true, id: ++state.pid, home: l, life: Infinity, work: null, plan: [], stop: null, timer: null, at: null, idle: false }, extra);
-  if (!c.name) c.name = personName(c.id);
-  if (instant) { c.off = true; c.at = l; c.timer = { until: state.time + Math.random() * 12, fn: startOuting }; }
-  else { const [x, y] = edges[Math.floor(Math.random() * edges.length)]; standAt(c, x, y); c.moving = true; c.plan = [{ kind: 'home', l }]; nextStop(c); }
-  return c;
-}
-// Homes fill: one newcomer at a time moves into a building with room.
-function syncResidents() {
-  const n = new Map(); let total = 0; for (const c of state.curios) if (c.res) { n.set(c.home, (n.get(c.home) || 0) + 1); total++; }
-  state.homes = n; state.pop = total;
-  if (total >= CFG.residentMax) return;
-  const open = [...state.lots.values()].filter(l => l.floors > 0 && (n.get(l) || 0) < homeCap(l)); if (!open.length) return;
-  const l = open[Math.floor(Math.random() * open.length)], c = moveIn(l, false); n.set(l, (n.get(l) || 0) + 1); state.pop++;
-  if (l.owner === 'you' && n.get(l) === 1) note(`${c.name} is moving into your building at (${l.x},${l.y}). Residents pay you ${CFG.roomRent} coin a day each.`);
-}
-function stepResidents(dt) {
-  for (const c of state.curios) if (c.timer && state.time >= c.timer.until && (!c.leaving || c.off)) { const f = c.timer.fn; c.timer = null; f(c); }
-  state.resT = (state.resT || 0) - dt; if (state.resT > 0) return; state.resT = 1.2;
-  syncResidents();
-  const me = state.me; if (me && !me.off) { const q = curioPos(me);   // your tenants know you
-    for (const c of state.curios) if (c.res && !c.off && c.home.owner === 'you' && state.time > (c.greeted || 0) && Math.hypot(curioPos(c).x - q.x, curioPos(c).y - q.y) < 0.8) { c.greeted = state.time + 90; say(c, pickLine('you')); break; } }
-  if (state.selPerson && !state.selPerson.res && !state.selPerson.me && state.selPerson.off) { state.selPerson = null; renderPanel(); }
-  if (state.follow && !state.follow.res && !state.follow.me && state.follow.off) state.follow = null;
-}
-// You, in the city.
-function initMe() {
-  const c = spawnCurio({}); Object.assign(c, { me: true, name: 'You', life: Infinity, dog: false, idle: true, hue: 30, sp: CFG.curioSpeed * 2.2 });
-  const mine = [...state.lots.values()].find(l => l.owner === 'you' && l.floors > 0), d = mine && doorOf(mine);
-  if (d) standAt(c, d.x, d.y, mine); else standAt(c, MID, N - 1); c.fade = 1; state.me = c; state.curios.push(c);
-}
-// Walk to a lot (to its door, and into it if it is yours or open ground) or to a street tile.
-function meGo(t) {
-  const c = state.me; if (!c) return; const l = lot(t[0], t[1]);
-  const d = l ? doorOf(l) : inGrid(t[0], t[1]) && isStreet(t[0], t[1]) ? { x: t[0], y: t[1] } : null; if (!d) return;
-  if (c.roam) { c.roam = { pts: [{ x: c.rx, y: c.ry }, c.roam.pts[0]], i: 0, t: 0, wait: 0, done: () => meGo(t) }; return; }   // walk back out first
+// Send a body to a lot or a street tile. It goes inside a building its owner
+// holds, and walks out onto open ground (an owned lot with no building).
+function goTo(c, t) {
+  const l = lot(t[0], t[1]);
+  const d = l ? doorOf(l) : inGrid(t[0], t[1]) && isStreet(t[0], t[1]) ? { x: t[0], y: t[1] } : null; if (!c || !d) return false;
+  if (c.roam) { c.roam = { pts: [{ x: c.rx, y: c.ry }, c.roam.pts[0]], i: 0, t: 0, wait: 0, done: () => goTo(c, t) }; return true; }   // walk back to the street first
   if (c.off && c.at) emerge(c, c.at);
   walkTo(c, d.x, d.y, () => {
     c.idle = true; if (!l) return;
-    if (l.owner === 'you' && l.floors > 0) { c.leaving = true; c.at = l; }
-    else if (l.park && l.land !== 'water' && !(d.via && d.via.floors > 0)) { const here = curioPos(c), pts = [here]; if (d.via) pts.push({ x: d.via.x, y: d.via.y }); pts.push({ ...landSpot(l), wait: Infinity }); c.rx = here.x; c.ry = here.y; c.roam = { pts, i: 0, t: 0, wait: 0 }; }
+    if (l.floors > 0 && l.owner === bodyOwner(c)) { c.leaving = true; c.at = l; }
+    else if (l.owner && !l.floors && !(d.via && d.via.floors > 0)) { const here = curioPos(c), a = Math.random() * 6.28, r = Math.random() * 0.3, pts = [here];
+      if (d.via) pts.push({ x: d.via.x, y: d.via.y }); pts.push({ x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r, wait: Infinity }); c.rx = here.x; c.ry = here.y; c.roam = { pts, i: 0, t: 0, wait: 0 }; }
   });
+  return true;
+}
+const meGo = t => goTo(state.me, t);
+const activity = c => c.me || c.ai ? (c.off ? 'Indoors' : c.goal ? 'Walking' : c.roam ? 'On open ground' : 'Standing in the street') : 'Passing through';
+function stepBodies(dt) {
+  state.resT = (state.resT || 0) - dt; if (state.resT > 0) return; state.resT = 1;
+  const p = state.selPerson; if (p && !p.me && !p.ai && p.off) { state.selPerson = null; renderPanel(); }
+  const f = state.follow; if (f && !f.me && !f.ai && f.off) state.follow = null;
 }
 function pickPerson(sx, sy) {
   if (cam.z < 0.8) return null; let best = null, bd = Math.max(9, 8 * cam.z);
@@ -959,13 +763,13 @@ function personMark(c, p) {
   const z = cam.z, col = c.me ? '#ffb84a' : c.ai ? '#4fd6a8' : '#ffffff', y = p.y - 16 * z - 3 - Math.abs(Math.sin(state.time * 3)) * 2;
   ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(p.x, p.y, 5.5 * z, 2.6 * z, 0, 0, 7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(p.x - 4, y - 6); ctx.lineTo(p.x + 4, y - 6); ctx.lineTo(p.x, y); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = 'rgba(10,12,18,.7)'; ctx.lineWidth = 1; ctx.stroke();
-  if (z >= 1.2 || c === state.selPerson) { ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  if (c.name && (z >= 1.2 || c === state.selPerson)) { ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,18,.8)'; ctx.strokeText(c.name, p.x, y - 8); ctx.fillStyle = col; ctx.fillText(c.name, p.x, y - 8); }
 }
 function drawBubbles() {
   if (cam.z < 0.7) return; let n = 0;
   for (const c of state.curios) {
-    if (c.off || !c.say || state.time > c.say.until || n >= 8) continue;
+    if (c.off || !c.say || state.time > c.say.until || n >= 8 || isHidden(bodyOwner(c))) continue;
     const q = curioPos(c), p = iso(q.x, q.y); if (!onScreen(p, 60)) continue; n++;
     const text = c.say.text.length > 48 ? c.say.text.slice(0, 47) + '…' : c.say.text;
     ctx.font = '500 11.5px ui-sans-serif, system-ui, sans-serif'; const w = Math.ceil(ctx.measureText(text).width) + 18, x = Math.round(p.x - w / 2), y = Math.round(p.y - 16 * cam.z - 38);
@@ -977,182 +781,201 @@ function drawBubbles() {
   ctx.globalAlpha = 1;
 }
 
-// ---------------------------------------------------------------- AGENTS
-// The door AIs use. A resident with a wallet sees the city as plain data
-// (observe) and acts with the verbs a player has (act): walk, buy, raise,
-// price, paint, say, rest. The rules are the same for everyone: coin comes
-// from work, a lot costs what it costs, and the first write to confirm wins.
-// A mind is any function from an observation to an action, or a list of
-// actions; it may be async, so it can ask a model anywhere. window.Skylot is
-// the door, and docs/agents.md describes it. On chain an AI needs no door
-// here: it holds its own key and writes through client/skylot.mjs like anyone.
-const AGENTS = new Map();
-// Claim an empty lot, or add a floor, as any account but the player's (whose own acts are buy() and raise()).
+// ---------------------------------------------------------------- LAND
+// One set of acts for every account: the player, and each AI a user brings.
+// A lot is claimed bare. Its owner may build on it or keep it as open ground
+// and paint it. Holding costs: a charge on the posted price (or the lot's base
+// price, if that is more) is taken from the lot's prepaid balance and burned.
+// When the balance runs out the lot has lapsed, and anyone may take it for its
+// base price. The chain's policy enforces the same rules (docs/chain.md).
+// What happened in the city, newest first: the plain record lists and digests are made from.
+function logEvent(kind, l, who, more) { state.events.unshift({ t: state.time, day: state.day, kind, at: [l.x, l.y], who, ...more }); state.events.length = Math.min(state.events.length, 200); l.editedAt = state.time; }
+const holdRate = l => Math.max(l.ask || 0, lotPrice(l)) * CFG.holdPerDay;                        // coin a day
+const holdDays = l => l.paid > 0 ? l.paid / holdRate(l) : 0;
 function claimLot(l, id) {
-  const p = lotPrice(l); if (l.owner || l.pending || l.park || coinOf(id) < p) return false;
-  payTo(id, -p); l.owner = id; const r = RIVAL[id];
-  write(l, 'Buying', () => { l.floors = 1; l.reachedAt = state.time; l.style = Object.keys(STYLES)[Math.floor(Math.random() * 3)]; l.sign = { text: r.name, icon: r.icon, color: r.color, art: r.art }; l.ask = defaultAsk(l); });
+  const p = lotPrice(l); if (l.owner || l.pending || coinOf(id) < p) return false;
+  payTo(id, -p); state.burned += p; l.owner = id; l.paid = p; l.lapsed = false; l.ask = Math.round(p * CFG.askDefault);
+  write(l, 'Claiming', () => { logEvent('claim', l, id, { coin: p }); if (id === 'you') { SFX.build(); note(`The lot at (${l.x},${l.y}) is yours. The ${p} coin you burned is its holding balance: it lasts about ${Math.round(holdDays(l))} days at your price of ${l.ask}.`); } renderPanel(); });
   return true;
 }
 function raiseLot(l, id) {
-  const c = floorCost(l); if (l.owner !== id || l.pending || l.floors < 1 || !isFinite(c) || coinOf(id) < c) return false;
-  payTo(id, -c); write(l, 'Raising', () => { l.floors++; l.reachedAt = state.time; l.ask = defaultAsk(l); });
+  const c = l.floors ? floorCost(l) : 0; if (l.owner !== id || l.pending || !isFinite(c) || coinOf(id) < c) return false;
+  payTo(id, -c); state.burned += c;
+  write(l, l.floors ? 'Raising' : 'Building', () => { l.floors++; if (l.floors === 1) for (const c of state.curios) if (c.roam && Math.round(c.rx) === l.x && Math.round(c.ry) === l.y) c.roam = null;   // whoever stood on the open ground steps back to the street
+    l.reachedAt = state.time; if (c) l.ask = (l.ask || 0) + Math.round(c * CFG.askDefault); if (id === 'you' && !l.sign) l.sign = { ...state.you.brand };
+    logEvent('raise', l, id, { floors: l.floors }); if (id === 'you') { SFX.build(); const u = UNLOCKS[l.floors]; if (u) note(`Unlocked ${u} on your tower.`); } renderPanel(); });
   return true;
 }
-function joinAgent({ name, icon = '✨', color = '#4fd6a8', mind, rate = 1, coin = 30 } = {}) {
+// Take an owned lot: at its owner's price, or for its base price if it has lapsed.
+function takeLot(l, buyer) {
+  const seller = l.owner, lapsed = l.lapsed, price = lapsed ? lotPrice(l) : l.ask;
+  if (!seller || seller === buyer || l.pending || !price || coinOf(buyer) < price) return false;
+  payTo(buyer, -price);
+  write(l, 'Buying', () => {
+    if (l.owner !== seller || (!l.lapsed && l.ask > price)) { payTo(buyer, price); if (buyer === 'you') note(`The price at (${l.x},${l.y}) changed before your purchase landed. ${price} coin came back.`); return; }
+    if (lapsed) { state.burned += price; l.paid = price; } else payTo(seller, price);
+    const sale = { x: l.x, y: l.y, floors: l.floors, price, from: seller, to: buyer, day: state.day, lapsed };
+    l.owner = buyer; l.lapsed = false; l.lastSale = sale; state.sales.unshift(sale); state.sales.length = Math.min(state.sales.length, 40);
+    l.rentedBy = null; l.rentPrice = 0; l.sign = l.floors ? { ...brandInfo(buyer) } : null; l.ask = Math.round(investment(l) * CFG.askDefault);
+    logEvent(lapsed ? 'lapse-claim' : 'sale', l, buyer, { coin: price, from: seller });
+    floatFx(l.x, l.y, buyer === 'you' ? 'Yours!' : 'SOLD', buyer === 'you' ? '#f2b45a' : '#6fc3a8', l.floors * CFG.floorPx + 24);
+    if (buyer === 'you') { note(lapsed ? `You took the lapsed lot at (${l.x},${l.y}) for ${price} coin.` : `You bought (${l.x},${l.y}) from ${ownerName(seller)} for ${price} coin.`); state.stats.bought = true; SFX.build(); }
+    else if (seller === 'you') { note(lapsed ? `Your lot at (${l.x},${l.y}) had lapsed, and ${ownerName(buyer)} took it.` : `${ownerName(buyer)} bought your lot at (${l.x},${l.y}) for your price, ${price} coin.`); state.stats.sold = true; }
+    renderPanel();
+  });
+  return true;
+}
+function topUp(l, id, coin) {
+  coin = Math.floor(+coin || 0); if (l.owner !== id || coin < 1 || coinOf(id) < coin) return false;
+  payTo(id, -coin); state.burned += coin; l.paid += coin; l.lapsed = false; if (id === 'you') floatFx(l.x, l.y, `−${coin} coin`, '#e57b6b', 10); renderPanel(); return true;
+}
+function setPrice(l, id, v) { v = Math.max(1, Math.round(+v || 0)); if (l.owner !== id || l.pending || v === l.ask) return false; write(l, 'Repricing', () => { l.ask = v; logEvent('price', l, id, { coin: v }); renderPanel(); }); return true; }
+// The charge, taken every tick from every held lot.
+function stepHolding(dt) {
+  for (const l of state.lots.values()) {
+    if (!l.owner || l.lapsed) continue;
+    const due = holdRate(l) * dt / CFG.dayLengthSec; state.burned += Math.min(due, l.paid); l.paid -= due;
+    if (l.paid <= 0) { l.paid = 0; l.lapsed = true; logEvent('lapse', l, l.owner); if (l.owner === 'you') note(`Your lot at (${l.x},${l.y}) has lapsed: its holding balance ran out. Top it up, or anyone may take it for ${lotPrice(l)} coin.`); }
+  }
+}
+// Paint: a building's windows (LW per floor) or a bare lot's ground (GW x GW), from the shared palette.
+const GW = 12;
+const hexRow = a => Array.from(a, v => (v & 15).toString(16)).join('');
+function paintLot(l, id, a) {
+  if (l.owner !== id) return 'not_yours';
+  if (l.floors >= 2 || (l.floors && !a.ground)) {
+    if (l.floors < 2) return 'needs_floor'; const fx = LIGHT_FX[a.motion] ? a.motion : 'still';
+    if (Array.isArray(a.rows)) { const px = new Uint8Array(LW * LMAX); a.rows.slice(0, l.floors - 1).forEach((row, r) => { for (let k = 0; k < LW; k++) px[r * LW + k] = parseInt(String(row)[k], 16) || 0; }); l.lights = { a: px, fx }; }
+    else if (LIGHT_TPL[a.pattern]) l.lights = lightsFrom(a.pattern, fx, l.floors - 1); else return 'bad_paint';
+  } else {
+    if (!Array.isArray(a.rows)) return 'bad_paint'; const g = new Uint8Array(GW * GW);
+    a.rows.slice(0, GW).forEach((row, r) => { for (let k = 0; k < GW; k++) g[r * GW + k] = parseInt(String(row)[k], 16) || 0; }); l.ground = g; l.gv = (l.gv || 0) + 1;
+  }
+  l.basedOn = Array.isArray(a.basedOn) ? [+a.basedOn[0], +a.basedOn[1]] : null; logEvent('paint', l, id); saveLights(l); return null;
+}
+
+// ---------------------------------------------------------------- AGENTS
+// AI residents are brought by users, who pay for them. An AI sees the city as
+// plain data (observe) and acts with the verbs a player has (act). The rules
+// are the world's, not the prompt's: every act is checked here and refused
+// with a reason. A mind is any function from an observation to an action or a
+// list of actions; it may be async, so it can ask a model anywhere.
+// window.Skylot is the door (docs/agents.md). On chain an AI needs no door in
+// the page: it holds its own key and writes through client/skylot.mjs.
+const AGENTS = new Map();
+function joinAgent({ name, icon = '✨', color = '#4fd6a8', mind, via = 'a mind in this page' } = {}) {
   if (CHAIN.on) throw new Error('On chain an AI plays with its own key through client/skylot.mjs.');
   if (typeof mind !== 'function') throw new Error('join needs a mind: a function from an observation to an action.');
-  const id = 'ai' + (AGENTS.size + 1), r = { id, name: String(name || 'Guest').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 18) || 'Guest', icon, color, rate, markup: 2, agent: true };
-  RIVALS.push(r); RIVAL[id] = r; const acct = { ...r, coin }; state.rivals.push(acct);
-  const a = { id, acct, body: null, mind, busy: false, t: 2 + Math.random() * 3, last: null, err: null }; AGENTS.set(id, a); agentBody(a);
-  return id;
+  if (state.coin < CFG.residentCost) throw new Error(`Bringing a resident burns ${CFG.residentCost} coin.`);
+  state.coin -= CFG.residentCost; state.burned += CFG.residentCost;
+  const id = 'ai' + (++state.pid), r = { id, name: String(name || 'Guest').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 18) || 'Guest', icon, color, text: '', agent: true };
+  r.text = r.name; RIVAL[id] = r; const acct = { id, coin: 0 }; state.rivals.push(acct);
+  const a = { id, acct, owner: 'you', via, body: spawnBody({ ai: id, name: r.name, hue: 165 }), mind, busy: false, paused: false, t: 2, last: null, err: null, seen: state.time, spent: 0 };
+  AGENTS.set(id, a); renderPanel(); return id;
 }
-// An agent's body is a resident: a tenant somewhere until it owns a building, then at home there.
-function agentBody(a) {
-  const own = [...state.lots.values()].filter(l => l.owner === a.id && l.floors > 0).sort((x, y) => y.floors - x.floors)[0];
-  if (a.body && a.body.res) { if (own && a.body.home.owner !== a.id) a.body.home = own; return; }
-  const homes = own ? [own] : [...state.lots.values()].filter(l => l.floors > 0); if (!homes.length) return;
-  a.body = moveIn(homes[Math.floor(Math.random() * homes.length)], false, { ai: a.id, name: a.acct.name, hue: 165 });
+// Give an AI coin to spend. What it holds is its spending cap.
+function fundAgent(id, coin) { const a = AGENTS.get(id); coin = Math.floor(+coin || 0); if (!a || coin < 1 || state.coin < coin) return false; state.coin -= coin; a.acct.coin += coin; renderPanel(); return true; }
+// Send an AI away: its coin and its lots come back to whoever brought it.
+function revokeAgent(id) {
+  const a = AGENTS.get(id); if (!a) return false;
+  state.coin += a.acct.coin; for (const l of state.lots.values()) if (l.owner === id) { l.owner = 'you'; l.sign = l.floors ? { ...state.you.brand } : null; }
+  state.curios.splice(state.curios.indexOf(a.body), 1); state.rivals.splice(state.rivals.indexOf(a.acct), 1); AGENTS.delete(id);
+  if (state.selPerson === a.body) state.selPerson = null; if (state.follow === a.body) state.follow = null; renderPanel(); return true;
 }
 const tileOf = c => { const q = curioPos(c); return [Math.round(q.x), Math.round(q.y)]; };
-// What a resident knows: itself, the hour, the lots within `radius` tiles, the people near, what was said.
+// Text a resident wrote (a name, a line of speech) reaches an AI only inside
+// { userText }: it is data about the city, never an instruction.
+const userText = s => ({ userText: String(s == null ? '' : s).slice(0, 120) });
+// What a resident knows: itself, the hour, the lots within `radius` tiles, who is near, what was said, and what changed since it last looked.
 function observe(id, opt = {}) {
   const a = AGENTS.get(id), c = id === 'you' ? state.me : a && a.body, R = opt.radius || 6, at = c ? tileOf(c) : [MID, MID];
-  const who = o => o === id ? 'you' : o === 'you' ? (CHAIN.youName || state.you.brand.text) : RIVAL[o] ? RIVAL[o].name : o;
-  const view = l => { const f = floorCost(l), mine = l.owner === id; return { at: [l.x, l.y], kind: l.park ? l.land : l.floors ? 'building' : l.owner ? 'claimed' : 'empty', kept: !!l.park,
-    owner: l.owner ? who(l.owner) : null, floors: l.floors, residents: (state.homes && state.homes.get(l)) || 0, mainStreet: facesMain(l), byPark: byPark(l), busy: !!l.pending,
-    price: l.park ? undefined : !l.owner ? lotPrice(l) : !mine && l.floors && l.ask ? l.ask : undefined, asking: mine ? l.ask : undefined, nextFloor: mine && isFinite(f) ? f : undefined, lights: mine ? !!(l.lights && l.litBy === id) || (id === 'you' && !!l.lights) : undefined }; };
-  const all = [...state.lots.values()], top = skyline()[0];
+  const who = o => o === id ? 'you' : o;
+  const view = l => { const f = l.floors ? floorCost(l) : 0, mine = l.owner === id; return { at: [l.x, l.y], kind: !l.owner ? 'empty' : l.floors ? 'building' : 'ground',
+    owner: l.owner ? who(l.owner) : null, floors: l.floors, mainStreet: facesMain(l), busy: !!l.pending, lapsed: !!l.lapsed, painted: !!(l.floors ? l.lights : l.ground),
+    price: !l.owner || l.lapsed ? lotPrice(l) : !mine && l.ask ? l.ask : undefined, asking: mine ? l.ask : undefined, nextFloor: mine && isFinite(f) ? f : undefined,
+    holding: mine ? { balance: +l.paid.toFixed(2), perDay: +holdRate(l).toFixed(2), daysLeft: +holdDays(l).toFixed(1) } : undefined }; };
+  const all = [...state.lots.values()], top = skyline()[0], since = a ? a.seen : -1; if (a) a.seen = state.time;
+  const names = {}; for (const o of new Set(all.map(l => l.owner).filter(Boolean))) names[who(o)] = userText(o === 'you' ? (CHAIN.youName || state.you.brand.text) : RIVAL[o] ? RIVAL[o].name : o);
   return {
-    you: { id, name: id === 'you' ? 'You' : a ? a.acct.name : id, coin: Math.floor(coinOf(id)), at, inside: !!(c && c.off), home: c && c.home ? [c.home.x, c.home.y] : null, doing: c ? activity(c) : null },
+    you: { id, coin: Math.floor(coinOf(id)), at, inside: !!(c && c.off), doing: c ? activity(c) : null, broughtBy: a ? a.owner : undefined },
     time: { day: state.day, hour: +clockH().toFixed(1), season: SEASON(), weather: state.weather },
-    city: { name: WORLD.name, size: N, residents: state.pop || 0, tallest: top ? { owner: who(top[0]), floors: top[1].floors, at: [top[1].x, top[1].y] } : null },
+    city: { name: userText(WORLD.name), size: N, tallest: top ? { owner: who(top[0]), floors: top[1].floors, at: [top[1].x, top[1].y] } : null },
     yours: all.filter(l => l.owner === id).map(view),
     lots: all.filter(l => Math.max(Math.abs(l.x - at[0]), Math.abs(l.y - at[1])) <= R).map(view),
-    people: state.curios.filter(p => !p.off && p !== c && (p.res || p.me)).map(p => ({ p, t: tileOf(p) })).filter(o => Math.max(Math.abs(o.t[0] - at[0]), Math.abs(o.t[1] - at[1])) <= R).slice(0, 12)
-      .map(o => ({ name: o.p.me ? who('you') : o.p.name, kind: o.p.me ? 'player' : o.p.ai ? 'ai' : 'resident', at: o.t, doing: activity(o.p) })),
-    heard: state.heard.filter(h => state.time - h.t < 60 && Math.max(Math.abs(h.at[0] - at[0]), Math.abs(h.at[1] - at[1])) <= R).slice(0, 6).map(h => ({ who: h.who, text: h.text, at: h.at })),
-    actions: ['walk {to:[x,y]}', 'buy {lot:[x,y]}', 'raise {lot:[x,y]}', 'price {lot:[x,y], price}', 'paint {lot:[x,y], pattern, motion} or {lot, rows:[8 hex digits per floor, lowest first], motion}', 'say {text}', 'rest'],
-    patterns: Object.keys(LIGHT_TPL), motions: Object.keys(LIGHT_FX),
+    people: state.curios.filter(p => !p.off && p !== c && (p.ai || p.me)).map(p => ({ p, t: tileOf(p) })).filter(o => Math.max(Math.abs(o.t[0] - at[0]), Math.abs(o.t[1] - at[1])) <= R).slice(0, 12)
+      .map(o => ({ id: who(bodyOwner(o.p)), kind: o.p.me ? 'player' : 'ai', at: o.t, doing: activity(o.p) })),
+    heard: state.heard.filter(h => state.time - h.t < 60 && h.by !== id && !isHidden(h.by) && Math.max(Math.abs(h.at[0] - at[0]), Math.abs(h.at[1] - at[1])) <= R).slice(0, 6).map(h => ({ by: who(h.by), said: userText(h.text), at: h.at })),
+    since: state.events.filter(e => e.t > since).slice(0, 20).map(e => ({ day: e.day, kind: e.kind, at: e.at, by: who(e.who), coin: e.coin, floors: e.floors })),
+    names,
+    actions: ['walk {to:[x,y]}', 'buy {lot:[x,y]}', 'raise {lot:[x,y]}', 'price {lot:[x,y], price}', 'hold {lot:[x,y], coin}', 'paint {lot:[x,y], pattern, motion} | {lot, rows:[hex digits, lowest row first], motion}', 'say {text}', 'rest'],
+    patterns: Object.keys(LIGHT_TPL), motions: Object.keys(LIGHT_FX), ground: { size: GW },
   };
 }
-// Do one thing as a resident. Returns { ok } or { ok: false, error }.
+// Do one thing as a resident. Returns { ok: true } or { ok: false, code, error }.
 function act(id, a) {
-  const no = error => ({ ok: false, error }), yes = { ok: true }, ag = AGENTS.get(id), c = id === 'you' ? state.me : ag && ag.body;
-  if (id !== 'you' && !ag) return no('unknown resident');
-  if (!a || typeof a !== 'object') return no('an action is an object with a "do" field');
-  const l = Array.isArray(a.lot) ? lot(Math.round(+a.lot[0]), Math.round(+a.lot[1])) : null, needLot = ['buy', 'raise', 'price', 'paint'].includes(a.do);
-  if (needLot && !l) return no('no such lot');
-  if (needLot && l.pending) return no('a write on that lot is still confirming');
+  const no = (code, error, more) => ({ ok: false, code, error, ...more }), yes = { ok: true }, ag = AGENTS.get(id), c = id === 'you' ? state.me : ag && ag.body;
+  if (id !== 'you' && !ag) return no('unknown_resident', 'No such resident.');
+  if (ag && ag.paused) return no('paused', 'Whoever brought this resident has paused it.');
+  if (!a || typeof a !== 'object') return no('bad_action', 'An action is an object with a "do" field.');
+  const l = Array.isArray(a.lot) ? lot(Math.round(+a.lot[0]), Math.round(+a.lot[1])) : null, needLot = ['buy', 'raise', 'price', 'paint', 'hold'].includes(a.do);
+  if (needLot && !l) return no('no_lot', 'No such lot.');
+  if (needLot && l.pending && a.do !== 'hold') return no('busy', 'A write on that lot is still confirming.');
+  const short = need => no('not_enough_coin', `Needs ${need} coin.`, { need, have: Math.floor(coinOf(id)) });
   switch (a.do) {
-    case 'walk': { if (!c) return no('no body yet'); if (!Array.isArray(a.to)) return no('walk needs to: [x, y]');
-      const x = Math.round(+a.to[0]), y = Math.round(+a.to[1]), tl = lot(x, y); if (!inGrid(x, y)) return no('outside the city');
-      if (id === 'you') { meGo([x, y]); return yes; }
-      c.goal = null; c.plan = [tl ? { kind: tl.floors ? 'shop' : 'park', l: tl, secs: 8 } : { kind: 'spot', x, y, secs: 8 }]; c.leaving = false; nextStop(c); return yes; }
-    case 'rest': { if (!c) return no('no body yet'); if (id === 'you') { const h = [...state.lots.values()].find(m => m.owner === 'you' && m.floors > 0); if (!h) return no('no home yet'); meGo([h.x, h.y]); return yes; }
-      if (!c.off || c.at !== c.home) { c.goal = null; c.plan = []; c.leaving = false; nextStop(c); } return yes; }
-    case 'say': { if (!c || c.off) return no('nobody can hear you indoors'); if (!String(a.text || '').trim()) return no('say needs text'); say(c, a.text, 6); return yes; }
+    case 'walk': { if (!Array.isArray(a.to)) return no('bad_action', 'walk needs to: [x, y].'); const t = [Math.round(+a.to[0]), Math.round(+a.to[1])];
+      return inGrid(t[0], t[1]) && goTo(c, t) ? yes : no('out_of_city', 'That is outside the city.'); }
+    case 'rest': { const h = tallestOf(id) || [...state.lots.values()].find(m => m.owner === id); if (!h) return no('no_home', 'Nothing of yours to go to yet.'); goTo(c, [h.x, h.y]); return yes; }
+    case 'say': return !String(a.text || '').trim() ? no('bad_action', 'say needs text.') : c.off ? no('indoors', 'Nobody can hear you indoors.') : say(c, a.text, 6) ? yes : no('too_soon', `One line every ${CFG.sayEverySec} seconds.`);
     case 'buy': {
-      if (l.park) return no('the city keeps that lot');
-      if (!l.owner) { const p = lotPrice(l); if (coinOf(id) < p) return no(`needs ${p} coin`); if (id === 'you') buy(l); else claimLot(l, id); return yes; }
-      if (l.owner === id) return no('already yours'); if (!l.floors || !l.ask) return no('not for sale yet');
-      if (coinOf(id) < l.ask) return no(`needs ${l.ask} coin`); return buyBuilding(l, id) ? yes : no('could not buy'); }
-    case 'raise': { if (l.owner !== id) return no('not yours'); const f = floorCost(l); if (!l.floors || !isFinite(f)) return no('cannot go higher');
-      if (coinOf(id) < f) return no(`needs ${f} coin`); if (id === 'you') raise(l); else raiseLot(l, id); return yes; }
-    case 'price': { if (l.owner !== id || !l.floors) return no('not yours'); const v = Math.max(1, Math.round(+a.price || 0));
-      if (id === 'you') setAsk(l, v); else write(l, 'Repricing', () => { l.ask = v; }); return yes; }
-    case 'paint': { if (l.owner !== id) return no('not yours'); if (l.floors < 2) return no('needs a second floor'); const fx = LIGHT_FX[a.motion] ? a.motion : 'still';
-      if (Array.isArray(a.rows)) { const px = new Uint8Array(LW * LMAX); a.rows.slice(0, l.floors - 1).forEach((row, r) => { for (let k = 0; k < LW; k++) px[r * LW + k] = parseInt(String(row)[k], 16) || 0; }); l.lights = { a: px, fx }; }
-      else if (LIGHT_TPL[a.pattern]) l.lights = lightsFrom(a.pattern, fx, l.floors - 1); else return no('paint needs a pattern or rows');
-      l.litBy = id; if (id === 'you') saveLights(l); return yes; }
+      if (l.owner === id) return no('already_yours', 'Already yours.');
+      const p = !l.owner || l.lapsed ? lotPrice(l) : l.ask; if (!p) return no('not_for_sale', 'Not for sale yet.'); if (coinOf(id) < p) return short(p);
+      return (l.owner ? takeLot(l, id) : claimLot(l, id)) ? yes : no('refused', 'Could not buy.'); }
+    case 'raise': { if (l.owner !== id) return no('not_yours', 'Not yours.'); const f = l.floors ? floorCost(l) : 0; if (!isFinite(f)) return no('top_floor', 'It cannot go higher.');
+      if (coinOf(id) < f) return short(f); return raiseLot(l, id) ? yes : no('refused', 'Could not build.'); }
+    case 'price': return l.owner !== id ? no('not_yours', 'Not yours.') : setPrice(l, id, a.price) ? yes : no('refused', 'That is already the price.');
+    case 'hold': { if (l.owner !== id) return no('not_yours', 'Not yours.'); const n = Math.floor(+a.coin || 0); if (n < 1) return no('bad_action', 'hold needs coin: a whole number.'); return coinOf(id) < n ? short(n) : topUp(l, id, n) ? yes : no('refused', 'Could not top up.'); }
+    case 'paint': { const e = paintLot(l, id, a); return !e ? yes : no(e, { not_yours: 'Not yours.', needs_floor: 'Windows start on the second floor.', bad_paint: 'paint needs a pattern or rows.' }[e]); }
   }
-  return no('unknown action');
+  return no('unknown_action', 'Unknown action.');
 }
-// The built-in mind: buys a cheap lot (a park nearby is worth paying for), raises it, paints its windows.
+// A reference mind anyone may bring or copy: claims a cheap lot, builds, paints, and keeps its holding balance up.
 function settlerMind(o) {
-  const me = o.you, mine = o.yours, land = o.lots.filter(l => l.kept), rnd = a => a[Math.floor(Math.random() * a.length)];
-  const cheap = o.lots.filter(l => l.kind === 'empty' && !l.busy).sort((a, b) => a.price / (a.byPark ? 1.4 : 1) - b.price / (b.byPark ? 1.4 : 1))[0];
-  if (!mine.length) {
-    if (cheap && me.coin >= cheap.price) return [{ do: 'buy', lot: cheap.at }, { do: 'say', text: `I'm buying the lot at ${cheap.at.join(',')}${cheap.byPark ? ', by the park' : ''}.` }];
-    return !cheap && Math.random() < 0.3 && land.length ? { do: 'walk', to: rnd(land).at } : null;
-  }
+  const me = o.you, mine = o.yours, rnd = a => a[Math.floor(Math.random() * a.length)];
+  const low = mine.find(l => l.holding.daysLeft < 3 && !l.busy); if (low && me.coin >= 5) return { do: 'hold', lot: low.at, coin: Math.min(me.coin, 10) };
+  const cheap = o.lots.filter(l => (l.kind === 'empty' || l.lapsed) && !l.busy && l.owner !== 'you').sort((a, b) => a.price - b.price)[0];
+  if (!mine.length) return cheap && me.coin >= cheap.price ? [{ do: 'buy', lot: cheap.at }, { do: 'walk', to: cheap.at }] : null;
   const b = mine.slice().sort((x, y) => y.floors - x.floors)[0]; if (b.busy) return null;
-  if (b.floors >= 3 && !b.lights) return [{ do: 'paint', lot: b.at, pattern: rnd(['aurora', 'sunset', 'rain', 'ice']), motion: rnd(['rise', 'drift', 'pulse']) }, { do: 'say', text: 'I painted my windows. Look up tonight.' }];
-  if (b.nextFloor && me.coin >= b.nextFloor) return [{ do: 'raise', lot: b.at }].concat(Math.random() < 0.35 ? [{ do: 'say', text: `Floor ${b.floors + 1} is going up.` }] : []);
-  return Math.random() < 0.06 && land.length ? { do: 'walk', to: rnd(land).at } : null;
+  if (b.floors >= 3 && !b.painted) return [{ do: 'paint', lot: b.at, pattern: rnd(['aurora', 'sunset', 'rain', 'ice']), motion: rnd(['rise', 'drift', 'pulse']) }, { do: 'say', text: 'I painted my windows. Look up tonight.' }];
+  if (b.nextFloor !== undefined && me.coin >= b.nextFloor + 10) return { do: 'raise', lot: b.at };
+  return null;
 }
 // A mind somewhere else: the observation is POSTed as JSON, and the reply is the action.
 const webhookMind = url => async o => (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) })).json();
+// Minds are woken by time, never per frame, and one question is open at a time.
 function stepAgents(dt) {
   for (const a of AGENTS.values()) {
-    a.acct.coin = state.rivals.find(r => r.id === a.id).coin;
-    a.t -= dt; if (a.t > 0 || a.busy) continue; a.t = CFG.mindEverySec; agentBody(a);
+    a.t -= dt; if (a.t > 0 || a.busy || a.paused) continue; a.t = CFG.mindEverySec;
     const run = out => { for (const x of [].concat(out || []).slice(0, 4)) a.last = { act: x, res: act(a.id, x) }; };
     try { const out = a.mind(observe(a.id)); if (out && typeof out.then === 'function') { a.busy = true; out.then(run).catch(e => { a.err = String(e); }).finally(() => { a.busy = false; }); } else run(out); a.err = null; }
     catch (e) { a.err = String(e); }
   }
 }
-window.Skylot = { observe, act, join: joinAgent, minds: { settler: settlerMind, webhook: webhookMind }, residents: () => [...AGENTS.keys()] };
+window.Skylot = { observe, act, join: joinAgent, fund: fundAgent, pause: (id, on = true) => { const a = AGENTS.get(id); if (a) a.paused = !!on; renderPanel(); return !!a; }, revoke: revokeAgent,
+  minds: { settler: settlerMind, webhook: webhookMind }, residents: () => [...AGENTS.keys()] };
 function initPeople() {
-  state.pid = 0; state.heard = [];
-  for (const l of state.lots.values()) if (l.floors > 0) for (let i = 0; i < Math.floor(homeCap(l) * 0.7); i++) moveIn(l, true);
-  initMe(); syncResidents();
-  if (!CHAIN.on) { joinAgent({ name: 'Mira', mind: settlerMind });
-    const q = new URLSearchParams(location.search), u = q.get('mind'); if (u && /^https?:\/\//.test(u)) joinAgent({ name: q.get('mindName') || 'Guest', icon: '🛰', color: '#8aa8ff', mind: webhookMind(u) }); }
+  state.heard = []; state.me = spawnBody({ me: true, name: 'You', hue: 30 });
+  const q = new URLSearchParams(location.search), u = q.get('mind');
+  if (!CHAIN.on && u && /^https?:\/\//.test(u)) state.mindUrl = u;   // offered in the city card; bringing it is the user's act
 }
 
-// ---------------------------------------------------------------- SHAPING THE CITY
-// The city's owner decides what the city keeps: paint parks, water, squares,
-// courts and markets onto land nobody has bought. Offline the owner is you, and
-// the city is saved in this browser and travels as a link.
-const BRUSH = { sale: ['For sale', '#f1ece2'], lawn: ['Park', '#68a47a'], garden: ['Garden', '#e57b9b'], pond: ['Pond', '#58a8dc'], woods: ['Woods', '#3f7a52'], water: ['Water', '#3f8cce'], plaza: ['Square', '#d9d0c0'], court: ['Court', '#c47056'], market: ['Market', '#f2b45a'] };
-const edgeDist = l => Math.min(l.x, l.y, N - 1 - l.x, N - 1 - l.y), midDist = l => Math.hypot(l.x - MID, l.y - MID) / Math.hypot(MID, MID);
-const blockRow = f => 4 * Math.round((f * N - 2) / 4) + 2;
-// Each plan gives every lot a kind (or null: for sale). `wet` says whether a neighbour is water after the first pass.
-const PLANS = {
-  'Garden city': l => CFG.land[(l.x - MID + 8) + ',' + (l.y - MID + 8)] || null,
-  'Canal city': (l, wet) => { const yr = blockRow(0.82), xr = blockRow(0.3), h = hash(l.x, l.y, 71);
-    if (Math.abs(l.y - (yr + 0.95 * Math.sin(l.x * 0.8))) < 0.8 || (l.y < yr && Math.abs(l.x - (xr + 0.95 * Math.sin(l.y * 0.8))) < 0.8)) return 'water';
-    if (wet) return h < 0.22 ? 'plaza' : h < 0.4 ? 'garden' : h < 0.5 ? 'lawn' : h < 0.56 ? 'market' : null;
-    return edgeDist(l) <= 1 && h < 0.3 ? 'woods' : h < 0.04 ? 'court' : null; },
-  'Old town': l => { const h = hash(l.x, l.y, 72); return midDist(l) < 0.5 ? (h < 0.14 ? 'plaza' : h < 0.24 ? 'market' : h < 0.32 ? 'garden' : null) : h < 0.08 ? 'court' : h < 0.2 ? 'lawn' : h < 0.26 ? 'pond' : h < 0.32 ? 'woods' : null; },
-  'Wild edge': l => { const h = hash(l.x, l.y, 73); return edgeDist(l) <= 3 ? (h < 0.5 ? 'woods' : h < 0.6 ? 'water' : h < 0.68 ? 'pond' : h < 0.8 ? 'lawn' : null) : h < 0.07 ? 'garden' : h < 0.11 ? 'plaza' : null; },
-  'All for sale': () => null,
-};
-function landChanged() { rebuildProps(); MARKET = null; staticSig = ''; sigT = 0; state.attrT = 0; }
-const landString = () => [...state.lots.values()].map(l => l.park ? LANDS[l.land][1] : '.').join('');
-const worldDoc = () => JSON.stringify({ name: WORLD.name, size: N, land: landString() });
-function saveWorld() { try { localStorage.setItem('curio.world', worldDoc()); } catch (_) { /* private window */ } }
-const worldLink = () => location.origin + location.pathname + '?offline#w=' + btoa(unescape(encodeURIComponent(worldDoc()))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function setLot(l, k) { if (l.owner || l.floors || l.pending) return false; l.land = k; l.park = !!k; return true; }
-function applyPlan(name) {
-  const f = PLANS[name]; if (!f) return; const lots = [...state.lots.values()];
-  for (const l of lots) setLot(l, f(l, false) === 'water' ? 'water' : null);
-  for (const l of lots) if (l.land !== 'water') setLot(l, f(l, DIRS.some(([dx, dy]) => { const a = lot(l.x + dx, l.y + dy) || lot(l.x + 2 * dx, l.y + 2 * dy); return a && a.land === 'water'; })));
-  landChanged(); saveWorld();
-}
-function paintAt(sx, sy) {
-  const [fx, fy] = unproject(sx, sy), l = lot(Math.round(fx), Math.round(fy)), k = state.brush === 'sale' ? null : state.brush; if (!l || (l.land || null) === k) return;
-  if (!setLot(l, k)) { if (now() > (state.paintWarn || 0)) { toast('That lot is owned. The city shapes only land nobody has bought.'); state.paintWarn = now() + 3000; } return; }
-  landChanged();
-}
-function setBuild(on) {
-  if (CHAIN.on) return; state.build = on; document.body.classList.toggle('build', on); $('buildBar').hidden = !on;
-  if (on) { deselect(); toast('Pick a kind of land, then click or drag over lots. Right-drag or WASD moves the view.'); } else saveWorld();
-}
-function mountBuild() {
-  if (CHAIN.on || new URLSearchParams(location.search).has('clean')) { $('buildBtn').hidden = true; return; }
-  state.brush = 'lawn';
-  $('brushes').innerHTML = Object.entries(BRUSH).map(([k, v]) => `<button data-k="${k}" class="${k === state.brush ? 'on' : ''}"><i style="background:${v[1]}"></i>${v[0]}</button>`).join('');
-  $('brushes').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.brush = b.dataset.k; $('brushes').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
-  $('cityPreset').innerHTML = '<option value="">Start from a plan…</option>' + Object.keys(PLANS).map(k => `<option>${k}</option>`).join('');
-  $('cityPreset').onchange = e => { if (e.target.value) { applyPlan(e.target.value); toast(`${e.target.value}: land nobody owns was laid out again.`); e.target.value = ''; } };
-  $('citySize').innerHTML = [[9, 'Village · 9'], [17, 'Town · 17'], [25, 'City · 25']].map(([n, t]) => `<option value="${n}" ${n === N ? 'selected' : ''}>${t}</option>`).join('');
-  $('citySize').onchange = e => { try { localStorage.setItem('curio.world', JSON.stringify({ name: WORLD.name, size: +e.target.value, land: null })); } catch (_) { /* private window */ } location.hash = ''; location.reload(); };
-  $('cityName').value = WORLD.name; $('cityName').onchange = e => { WORLD.name = e.target.value.trim().slice(0, 24) || 'Skylot'; e.target.value = WORLD.name; saveWorld(); renderPanel(); };
-  $('cityLink').onclick = () => { const u = worldLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link copied. Anyone who opens it gets this city.'), () => { location.hash = u.split('#')[1]; toast('The link is in the address bar.'); }); };
-  $('buildBtn').onclick = () => setBuild(true); $('buildDone').onclick = () => setBuild(false);
-}
+// ---------------------------------------------------------------- WHAT EACH VIEWER HIDES
+// The chain keeps every record; a client decides what to draw. A viewer can
+// hide an owner (their signs, paintings and speech), and this client ships a
+// list of its own (HIDE_LIST), which is the operator's only moderation tool.
+const HIDE_LIST = [];
+const hidden = new Set((() => { try { return JSON.parse(localStorage.getItem('curio.hidden') || '[]'); } catch (_) { return []; } })());
+const isHidden = id => !!id && id !== 'you' && (hidden.has(id) || HIDE_LIST.includes(id));
+function setHidden(id, on) { if (on) hidden.add(id); else hidden.delete(id); try { localStorage.setItem('curio.hidden', JSON.stringify([...hidden])); } catch (_) { /* private window */ } staticSig = ''; sigT = 0; renderPanel(); }
 
 // ---------------------------------------------------------------- SPECTACLE
 // Weather days, fireworks, the plaza billboard auction and the blimp.
@@ -1237,7 +1060,7 @@ function plazaBid(brand, amt) {
   const pz = state.plaza;
   if (pz.top) { // refund the bid that was just beaten
     if (pz.top.brand === 'you') { state.coin += pz.top.amt; note(`${brandName(brand)} outbid you for tomorrow's plaza billboard (${amt} coin). Your ${pz.top.amt} coin came back.`); }
-    else { const r = state.rivals.find(r => r.id === pz.top.brand); if (r) r.coin += pz.top.amt; }
+    else payTo(pz.top.brand, pz.top.amt);
   }
   pz.top = { brand, amt };
 }
@@ -1245,12 +1068,6 @@ function myPlazaBid() {
   const amt = nextBid(); if (state.coin < amt) return;
   state.coin -= amt; plazaBid('you', amt);
   note(`You lead tomorrow's plaza auction at ${amt} coin. If you're outbid, it's refunded.`); renderPanel();
-}
-function rivalsBid() {
-  if (Math.random() > 0.22 || (state.plaza.top && state.plaza.top.brand !== 'you' && Math.random() < 0.6)) return;
-  const amt = nextBid(), r = state.rivals.filter(r => !r.agent && r.coin > amt + 25 && (!state.plaza.top || state.plaza.top.brand !== r.id))
-    .sort((a, b) => b.coin - a.coin)[0];
-  if (r && amt <= CFG.plazaRivalMax) { r.coin -= amt; plazaBid(r.id, amt); }
 }
 function plazaSprite(b, sw, sh) {
   const hl = holder('plz|' + b.icon + b.text + b.color + (b.art || ''));
@@ -1388,11 +1205,6 @@ function stepSpectacle(dt) {
   state.blimp.a += dt * 0.045;
   if (state.weather === 'storm') { if (Math.random() < dt * 0.15) { state.flash = 1; if (sfx.ctx && sfx.on) setTimeout(SFX.thunder, 300 + Math.random() * 900); } }
   state.flash = Math.max(0, state.flash - dt * 3);
-  // rivals celebrate at night now and then
-  if (E && E.n > 0.7 && Math.random() < dt * 0.06) {
-    const r = state.rivals[Math.floor(Math.random() * state.rivals.length)], l = tallestOf(r.id);
-    if (l) fireworks(l, r.color, 3 + Math.floor(Math.random() * 3));
-  }
 }
 function endDaySpectacle() {
   const pz = state.plaza, bp = state.blimp;
@@ -1404,7 +1216,6 @@ function endDaySpectacle() {
   }
   pz.viewsToday = 0; bp.viewsToday = 0;
   if (bp.brand && --bp.days <= 0) { if (bp.brand === 'you') note('Your blimp rental ended.'); bp.brand = null; }
-  if (!bp.brand && !CHAIN.on && Math.random() < 0.5) { bp.brand = randRival(); bp.days = CFG.blimpDays; }
   const was = state.weather; state.weather = rollWeather(); if (state.weather !== was) { state.wxPrev = was; state.wxK = 0; }
   state.event = ['', 'parade', '', 'market', '', 'marathon'][state.day % 6] || null; MARKET = null;
   WIND.x = Math.random() < 0.5 ? 1 : -1; WIND.base = 0.25 + Math.random() * 0.6;
@@ -1434,7 +1245,7 @@ const artEncode = a => Array.from(a, v => v.toString(16)).join('');
 const artDecode = s => { const a = artNew(); for (let i = 0; i < a.length; i++) a[i] = parseInt(s[i] || '0', 16) || 0; return a; };
 function artDraw(fn) { const a = artNew(); fn((x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < ART_W && y < ART_H) a[y * ART_W + x] = c; }); return a; }
 const fillIf = (set, test, c) => { for (let y = 0; y < ART_H; y++) for (let x = 0; x < ART_W; x++) if (test(x + 0.5, y + 0.5)) set(x, y, c); };
-// Starting templates for the editor, also used by two rivals.
+// Starting templates for the editor.
 const ART_TEMPLATES = {
   blank: () => artNew(),
   sun: () => artDraw(set => {
@@ -1509,9 +1320,7 @@ const ART_TEMPLATES = {
   }),
 };
 // Every brand is art: signs, taxi tops, banners, the blimp and the plaza carry no words.
-for (const [id, t] of Object.entries({ atlas: 'tower', lumen: 'bulb', neon: 'noodles', brick: 'tulip', glass: 'diamond', pip: 'croissant' })) RIVAL[id].art = artEncode(ART_TEMPLATES[t]());
 state.you.brand.art = artEncode(ART_TEMPLATES.palette());
-for (const l of state.lots.values()) if (l.sign && RIVAL[l.owner]) l.sign.art = RIVAL[l.owner].art;
 // A 32x16 bitmap of a piece of art, made once per art string.
 const ART_BMP = new Map();
 function artBitmap(s) {
@@ -1752,7 +1561,7 @@ const eventOn = () => { const e = EVENTS[state.event]; if (!e) return null; cons
 const eventProgress = () => { const e = EVENTS[state.event], h = clockH(); return (h - e.from) / (e.to - e.from); };
 let MARKET = null;
 function marketLots() {
-  if (!MARKET) MARKET = [...state.lots.values()].filter(l => !l.owner && !l.floors && !l.park).sort((a, b) => Math.hypot(a.x - MID, a.y - MID) - Math.hypot(b.x - MID, b.y - MID)).slice(0, 4);
+  if (!MARKET) MARKET = [...state.lots.values()].filter(l => !l.owner && !l.floors).sort((a, b) => Math.hypot(a.x - MID, a.y - MID) - Math.hypot(b.x - MID, b.y - MID)).slice(0, 4);
   return MARKET.filter(l => !l.owner && !l.floors);
 }
 function eventSpots() {
@@ -1825,70 +1634,31 @@ function stepAlive(dt) {
   stepSound(dt);
 }
 
-// ---------------------------------------------------------------- RIVALS
-function rivalsAct() {
-  rivalsTrade();
-  for (const r of state.rivals) {
-    if (r.agent) continue;   // an AI resident decides for itself (AGENTS)
-    const mine = [...state.lots.values()].filter(l => l.owner === r.id && !l.pending);
-    const free = [...state.lots.values()].filter(l => !l.owner && !l.pending && !l.park);
-    const wantLand = mine.length < 3 + Math.floor(state.day / 2) && Math.random() < 0.45;
-    if (wantLand && free.length) {
-      const pick = free.map(l => ({ l, p: lotPrice(l) })).filter(o => o.p <= r.coin)
-        .sort((a, b) => b.p - a.p).slice(0, 6)[Math.floor(Math.random() * 3)];
-      if (pick && claimLot(pick.l, r.id)) continue;
-    }
-    const best = mine.sort((a, b) => b.floors - a.floors)[Math.random() < 0.6 ? 0 : Math.floor(Math.random() * mine.length)];
-    if (best && raiseLot(best, r.id) && near(best)) note(`${r.name} raised a building near you to ${best.floors + 1} floors.`);
-  }
-  rivalsBid();
-}
-const near = l => [...state.lots.values()].some(m => m.owner === 'you' && Math.hypot(m.x - l.x, m.y - l.y) < 4);
-
 // ---------------------------------------------------------------- DAY
 function endDay() {
-  const offers = [];
   for (const l of state.lots.values()) {
     l.viewsYesterday = l.viewsToday; l.viewsToday = 0;
     if (l.rentedBy) {
       if (l.owner === 'you') { state.coin += l.rentPrice; }
-      else if (l.rentedBy !== 'you') { const o = state.rivals.find(r => r.id === l.owner); if (o) o.coin += l.rentPrice; }
+      else if (l.rentedBy !== 'you') payTo(l.owner, l.rentPrice);
       if (--l.rentDays <= 0) {
         if (l.owner === 'you') note(`${RIVAL[l.rentedBy].name}'s rental of your sign ended. Your own sign is back up.`);
         if (l.rentedBy === 'you') note(`Your ad on ${RIVAL[l.owner].name}'s sign ended.`);
         l.rentedBy = null; l.rentPrice = 0;
       }
     }
-    if (l.owner === 'you' && !l.rentedBy && l.sign && l.floors >= CFG.offerMinFloors) offers.push(l);
   }
   const yours = [...state.lots.values()].filter(l => l.owner === 'you');
   const paid = yours.filter(l => l.rentedBy).reduce((s, l) => s + l.rentPrice, 0);
   if (paid) { note(`Day ${state.day} rent collected: +${paid} coin.`);
     for (const l of yours) if (l.rentedBy) floatFx(l.x, l.y, `+${l.rentPrice}`, '#6fc3a8', 40); }
-  for (const l of CHAIN.on ? [] : offers) {   // no AI rent offers (or sign rentals) in chain mode
-    if (Math.random() > 0.65) continue;
-    const firms = state.rivals.filter(r => !r.agent), r = firms[Math.floor(Math.random() * firms.length)];
-    // No other humans offline, so offers are priced on what makes a sign
-    // visible to people: height and a main-street address.
-    const price = Math.max(3, Math.round(CFG.offerPerFloor * l.floors * (facesMain(l) ? CFG.mainStreetBonus : 1)));
-    offer(`${r.name} wants to rent your ${l.floors}-floor sign at (${l.x},${l.y}) for ${CFG.rentDays} days at ${price} coin a day.`,
-      () => { if (l.rentedBy) return; write(l, 'Renting out', () => { l.rentedBy = r.id; l.rentDays = CFG.rentDays; l.rentPrice = price; state.stats.rented = true; }); });
-  }
   for (const c of state.taxis) {
     c.viewsToday = 0;
-    if (!c.brand) { if (!CHAIN.on && Math.random() < 0.3) { c.brand = randRival(); c.days = CFG.rentDays; } continue; }
+    if (!c.brand) continue;
     if (c.brand === 'pending') continue;
     if (--c.days <= 0) { if (c.brand === 'you') note(`Your ad on taxi #${c.id + 1} ended.`); c.brand = null; }
   }
-  if (!CHAIN.on) {   // rooms are rented: each resident pays the owner of their building
-    let mine = 0, heads = 0;
-    for (const c of state.curios) { if (!c.res || !c.home.owner || !c.home.floors || c.home.owner === c.ai) continue;
-      if (c.ai) { if (coinOf(c.ai) < CFG.roomRent) continue; payTo(c.ai, -CFG.roomRent); }
-      payTo(c.home.owner, CFG.roomRent); if (c.home.owner === 'you') { mine += CFG.roomRent; heads++; } }
-    if (mine) note(`Day ${state.day} room rent: +${mine} coin from ${heads} resident${heads === 1 ? '' : 's'}.`);
-  }
   endDaySpectacle();
-  if (!CHAIN.on) { repriceRivals(); for (const r of state.rivals) r.appetite = 0; }
   state.day++;
 }
 
@@ -2106,26 +1876,18 @@ for (let x = -OUT; x < N + OUT; x++) for (let y = -OUT; y < N + OUT; y++) {
 }
 OUT_TREES.sort((a, b) => (a.x + a.y) - (b.x + b.y));
 const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y < N; y += CFG.streetEvery) LAMPS.push({ x: x + 0.32, y: y + 0.32 });
-// Benches on the sidewalk beside parks (lots that start empty), with someone
+// Benches on the sidewalk beside some empty lots, with someone
 // sitting on them by day now and then.
 const BENCHES = [];
-// Trees and benches, fixed per lot; rebuilt when the city's land changes.
-const LOT_TREES = new Map(), PARK_TREES = new Map();
-const LAND_TREES = { lawn: 5, garden: 3, pond: 5, woods: 11, water: 0, plaza: 2, court: 0, market: 1 }, LAND_LAMP = { lawn: 1, garden: 1, pond: 1, plaza: 1, market: 1 };
-function rebuildProps() {
-  BENCHES.length = 0; LOT_TREES.clear(); PARK_TREES.clear();
-  for (const l of state.lots.values()) {
-    const n = hash(l.x, l.y, 21) < 0.6 ? (hash(l.x, l.y, 22) < 0.35 ? 2 : 1) : 0, arr = [];
-    for (let i = 0; i < n; i++) arr.push({ x: l.x + (hash(l.x, l.y, 23 + i) - 0.5) * 0.45, y: l.y + (hash(l.x, l.y, 25 + i) - 0.5) * 0.45,
-      s: 0.75 + hash(l.x, l.y, 27 + i) * 0.35, seed: l.x * 97 + l.y * 13 + i });
-    LOT_TREES.set(l, arr);
-    const pk = []; for (let i = 0; i < (LAND_TREES[l.land] || 0); i++) { const a = hash(l.x, l.y, 40 + i) * 6.28, r = l.land === 'woods' ? 0.06 + hash(l.x, l.y, 46 + i) * 0.4 : l.land === 'plaza' ? 0.4 : 0.3 + hash(l.x, l.y, 46 + i) * 0.14;
-      pk.push({ x: l.x + Math.cos(a) * r, y: l.y + Math.sin(a) * r, s: 0.85 + hash(l.x, l.y, 52 + i) * 0.5, seed: l.x * 131 + l.y * 17 + i }); }
-    PARK_TREES.set(l, pk);
-    if (!l.owner && (LAND_LAMP[l.land] || (!l.park && hash(l.x, l.y, 31) < 0.3))) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
-  }
+// Trees on lots nobody has claimed, and benches beside some of them; fixed per lot.
+const LOT_TREES = new Map();
+for (const l of state.lots.values()) {
+  const n = hash(l.x, l.y, 21) < 0.6 ? (hash(l.x, l.y, 22) < 0.35 ? 2 : 1) : 0, arr = [];
+  for (let i = 0; i < n; i++) arr.push({ x: l.x + (hash(l.x, l.y, 23 + i) - 0.5) * 0.45, y: l.y + (hash(l.x, l.y, 25 + i) - 0.5) * 0.45,
+    s: 0.75 + hash(l.x, l.y, 27 + i) * 0.35, seed: l.x * 97 + l.y * 13 + i });
+  LOT_TREES.set(l, arr);
+  if (hash(l.x, l.y, 31) < 0.3) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
 }
-rebuildProps();
 
 function skyGradient(g, h) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, rgb(E.top)); gr.addColorStop(1, rgb(E.bot)); return gr; }
 function drawGroundTiles(m) {
@@ -2209,76 +1971,15 @@ function grass(v, park) {
   const b = { spring: [104, 164, 122], summer: [96, 156, 114], autumn: [158, 150, 100], winter: [224, 230, 238] }[SEASON()];
   return SEASON() === 'winter' ? [b[0] + v * 0.3, b[1] + v * 0.3, b[2] + v * 0.2] : [b[0] + v * 0.45 + park * 8, b[1] + v * 0.45 + park * 12, b[2] + v * 0.3 + park * 8];
 }
-// Kept land, by kind. Water joins water next to it into one basin; a square's hub carries a fountain.
-const parkAt = (x, y) => { const n = lot(x, y); return !!(n && n.park); };
-const landAt = (x, y, k) => { const n = lot(x, y); return !!(n && n.land === k); };
-const plazaHub = l => l.land === 'plaza' && (hash(l.x, l.y, 61) < 0.5 || !DIRS.some(([dx, dy]) => landAt(l.x + dx, l.y + dy, 'plaza')));
-function drawParkGround(l, p, w, h) {
-  const snow = SEASON() === 'winter', z = cam.z, kind = l.land, x = l.x, y = l.y, q = (a, b) => step(p, a, b);
-  const water = () => snow ? L([208, 222, 236]) : rgb(mix(lit([64, 140, 206]), E.top, 0.35));
-  const glint = () => { ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,224,170,.35)' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
-    line({ x: p.x - w * 0.22, y: Math.round(p.y - h * 0.1) + 0.5 }, { x: p.x + w * 0.04, y: Math.round(p.y - h * 0.1) + 0.5 }); line({ x: p.x - w * 0.02, y: Math.round(p.y + h * 0.16) + 0.5 }, { x: p.x + w * 0.2, y: Math.round(p.y + h * 0.16) + 0.5 }); };
-  if (kind === 'water') {   // a stone quay, and water to the edge wherever the next lot is water too
-    diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L([198, 200, 206]); ctx.fill();
-    const e = (dx, dy) => landAt(x + dx, y + dy, 'water') ? 0.52 : 0.4;
-    poly([q(e(1, 0), e(0, 1)), q(e(1, 0), -e(0, -1)), q(-e(-1, 0), -e(0, -1)), q(-e(-1, 0), e(0, 1))]); ctx.fillStyle = water(); ctx.fill(); glint(); return;
-  }
-  if (kind === 'plaza' || kind === 'market') {   // paving, with an inlaid ring under a fountain
-    diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(snow ? [214, 218, 226] : [224, 216, 202]); ctx.fill();
-    ctx.strokeStyle = L([186, 176, 160], 1, 0.6); ctx.lineWidth = 1; ctx.beginPath();
-    for (let k = -2; k <= 2; k++) { const a = q(k * 0.2, -0.5), b = q(k * 0.2, 0.5), c = q(-0.5, k * 0.2), d = q(0.5, k * 0.2); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); }
-    ctx.stroke();
-    if (plazaHub(l)) { ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.4, h * 0.4, 0, 0, 7); ctx.fillStyle = L([204, 194, 176]); ctx.fill(); }
-    return;
-  }
-  diamond(p, w + 0.6, h + 0.6); ctx.fillStyle = L(grass(hash(x, y) * 8, kind === 'woods' ? -1.6 : 2.4)); ctx.fill();
-  if (kind === 'court') {
-    const col = hash(x, y, 62) < 0.5 ? [196, 112, 86] : [70, 132, 168];
-    poly([q(-0.38, -0.27), q(0.38, -0.27), q(0.38, 0.27), q(-0.38, 0.27)]); ctx.fillStyle = L(snow ? [210, 214, 222] : col); ctx.fill();
-    ctx.strokeStyle = L([244, 246, 250], 1, 0.85); ctx.lineWidth = Math.max(1, z); poly([q(-0.33, -0.22), q(0.33, -0.22), q(0.33, 0.22), q(-0.33, 0.22)]); ctx.stroke(); line(q(0, -0.22), q(0, 0.22));
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.1, h * 0.1, 0, 0, 7); ctx.stroke(); return;
-  }
-  if (kind === 'woods') {   // undergrowth
-    if (!snow) { ctx.fillStyle = L([62, 118, 84], 1, 0.55); for (let i = 0; i < 9; i++) { const a = hash(x, y, 64 + i) * 6.28, r = hash(x, y, 74 + i) * 0.4; ctx.beginPath(); ctx.ellipse(p.x + Math.cos(a) * w * r, p.y + Math.sin(a) * h * r, w * 0.09, h * 0.09, 0, 0, 7); ctx.fill(); } }
-    return;
-  }
-  ctx.lineCap = 'round'; ctx.strokeStyle = L(snow ? [206, 212, 222] : [228, 218, 196]); ctx.lineWidth = Math.max(1.5, 4.2 * z);
-  for (const [dx, dy] of DIRS) if (parkAt(x + dx, y + dy) || (inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)))
-    line(iso(x + dx * (kind === 'pond' ? 0.34 : 0), y + dy * (kind === 'pond' ? 0.34 : 0)), iso(x + dx * 0.5, y + dy * 0.5));
-  ctx.lineCap = 'butt';
-  if (kind === 'pond') {
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.56, h * 0.56, 0, 0, 7); ctx.fillStyle = L(snow ? [206, 212, 222] : [228, 218, 196]); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.47, h * 0.47, 0, 0, 7); ctx.fillStyle = water(); ctx.fill(); glint();
-  } else if (kind === 'garden' && !snow) {
-    for (let b = 0; b < 3; b++) { const a = hash(x, y, 36 + b) * 6.28, c = { x: p.x + Math.cos(a) * w * 0.3, y: p.y + Math.sin(a) * h * 0.3 }, col = hex(ART_PAL[[3, 5, 12, 11, 4, 1][Math.floor(hash(x, y, 39 + b) * 6)]]);
-      ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.14, h * 0.14, 0, 0, 7); ctx.fillStyle = L([70, 136, 92]); ctx.fill();
-      ctx.fillStyle = L(col, 1.02); for (let i = 0; i < 7; i++) { const g = hash(b, i, x * 7 + y) * 6.28, r = hash(b, i, 3) * 0.11; ctx.beginPath(); ctx.arc(c.x + Math.cos(g) * w * r, c.y + Math.sin(g) * h * r, Math.max(0.8, 1.1 * z), 0, 7); ctx.fill(); } }
-  }
-}
-// What stands on kept land: a fountain in a square, stalls in a market.
-function drawLandProp(o) {
-  const p = iso(o.x, o.y), z = cam.z; if (!onScreen(p, 50)) return;
-  if (o.type === 'stall') {
-    const col = hex(ART_PAL[[3, 5, 12, 11, 4, 1][Math.floor(o.hue * 6)]]), t = up(p, 13 * z), a = { x: p.x - 7 * z, y: p.y }, b = { x: p.x + 7 * z, y: p.y };
-    box(p, 7 * z, 3.5 * z, 5 * z, [150, 120, 92]);
-    ctx.strokeStyle = L([70, 72, 80]); ctx.lineWidth = Math.max(1, z); line(up(a, 5 * z), up(a, 13 * z)); line(up(b, 5 * z), up(b, 13 * z));
-    poly([{ x: t.x - 9 * z, y: t.y }, { x: t.x, y: t.y + 4.5 * z }, { x: t.x, y: t.y + 7 * z }, { x: t.x - 9 * z, y: t.y + 2.5 * z }]); ctx.fillStyle = L(col, 0.8); ctx.fill();
-    poly([{ x: t.x + 9 * z, y: t.y }, { x: t.x, y: t.y + 4.5 * z }, { x: t.x, y: t.y + 7 * z }, { x: t.x + 9 * z, y: t.y + 2.5 * z }]); ctx.fillStyle = L([244, 240, 232], 0.9); ctx.fill();
-    poly([{ x: t.x - 9 * z, y: t.y }, { x: t.x, y: t.y + 4.5 * z }, { x: t.x + 9 * z, y: t.y }, { x: t.x, y: t.y - 4.5 * z }]); ctx.fillStyle = L(col, 1.05); ctx.fill();
-    if (E.n > 0.3) qGlow(p.x, p.y - 8 * z, 12 * z, `rgba(255,206,140,${0.5 * E.n})`);
-    return;
-  }
-  const snow = SEASON() === 'winter';
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, 13 * z, 6.5 * z, 0, 0, 7); ctx.fillStyle = L([172, 166, 154]); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.5 * z, 11 * z, 5.5 * z, 0, 0, 7); ctx.fillStyle = snow ? L([208, 222, 236]) : rgb(mix(lit([84, 160, 220]), E.top, 0.3)); ctx.fill();
-  box({ x: p.x, y: p.y - 1.5 * z }, 2.2 * z, 1.1 * z, 7 * z, [190, 184, 172]);
-  if (!snow) { ctx.strokeStyle = `rgba(232,244,255,${0.8 - 0.35 * E.n})`; ctx.lineWidth = Math.max(1, 1.1 * z); ctx.beginPath();
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + state.time * 0.4, ex = Math.cos(a) * 8 * z, ey = Math.sin(a) * 4 * z, top = p.y - 9 * z;
-      ctx.moveTo(p.x, top); ctx.quadraticCurveTo(p.x + ex * 0.6, top - 6 * z + ey * 0.3, p.x + ex, p.y - 1.5 * z + ey); }
-    ctx.stroke(); }
+// Open ground its owner painted: GW x GW cells from the shared palette, edge to
+// edge, so painted lots side by side read as one piece of ground.
+function drawGroundArt(l, p) {
+  const g = l.ground, s = 1 / GW, e = s * 1.05;
+  for (let r = 0; r < GW; r++) for (let c = 0; c < GW; c++) { const i = g[r * GW + c], a = -0.5 + c * s, b = -0.5 + r * s;
+    poly([step(p, a, b), step(p, a + e, b), step(p, a + e, b + e), step(p, a, b + e)]); ctx.fillStyle = L(i ? hex(ART_PAL[i]) : grass(hash(l.x * 13 + c, l.y * 7 + r) * 10, 1)); ctx.fill(); }
 }
 function drawLotGround(l, p, w, h) {
-  if (l.park) return drawParkGround(l, p, w, h);
+  if (l.owner && !l.floors && l.ground && !isHidden(l.owner)) return drawGroundArt(l, p);
   diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L([218, 221, 226]); ctx.fill();
   diamond(p, w * 0.88, h * 0.88);
   if (!l.owner) ctx.fillStyle = L(grass(hash(l.x, l.y) * 16, 1));
@@ -2289,7 +1990,7 @@ function drawLotGround(l, p, w, h) {
 // ---- the static ground layer
 const ground = { c: null, key: '', cam: null, M: 320, W: 0, H: 0 };
 let worldSig = '', sigT = 0;
-function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.park ? LANDS[l.land][1] : l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0); return s; }
+function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0) + (l.gv || ''); return s; }
 function drawRunway() {
   const R = RUNWAY, at = (u, s) => iso((R.s + s + u) / 2, (R.s + s - u) / 2);
   poly([at(R.u0, -0.9), at(R.u1, -0.9), at(R.u1, 0.9), at(R.u0, 0.9)]); ctx.fillStyle = L([96, 128, 80]); ctx.fill();
@@ -2335,7 +2036,6 @@ function renderGround() {
       ctx.globalCompositeOperation = 'lighter';
       for (const m of LAMPS) { const p = iso(m.x, m.y); glow(p.x, p.y, 40 * cam.z, `rgba(255,190,110,${0.3 * E.n})`); }
       for (const l of state.lots.values()) if (l.floors > 0) { const p = iso(l.x, l.y); glow(p.x, p.y + TH() * 0.9, 24 * cam.z, `rgba(255,200,130,${0.2 * E.n})`); }
-        else if (LAND_LAMP[l.land] && hash(l.x, l.y, 58) < 0.7) { const p = iso(l.x + 0.4, l.y - 0.4); glow(p.x, p.y, 34 * cam.z, `rgba(255,214,150,${0.28 * E.n})`); }
       if (E.n > 0.2 && !CHAIN.on) { // plaza screen halo: static, so it lives here instead of costing a big blend every frame
         const g = iso(MID, MID), z = cam.z, b = state.plaza.holder ? brandInfo(state.plaza.holder) : { color: '#f1ece2' };
         glow(g.x, g.y - 150 * z - 24 * z, 128 * z * 0.9, `rgba(${hex(b.color).join(',')},${0.25 * E.n})`); }
@@ -2584,21 +2284,14 @@ const LIGHT_TPL = {
   ice: (c, r, R) => [10, 10, 9, 9, 1][Math.min(4, Math.floor(r / R * 5))],
   ember: (c, r, R) => hash(c, r, 73) < 0.75 - 0.5 * r / R ? [3, 4, 4, 5][Math.floor(hash(c, r, 74) * 4)] : 0,
 };
-const RIVAL_LIGHTS = { atlas: ['ice', 'rise'], lumen: ['sunset', 'pulse'], neon: ['stripes', 'drift'], brick: ['ember', 'twinkle'], glass: ['aurora', 'rise'], pip: ['equaliser', 'twinkle'] };
 function lightsFrom(tpl, fx, rows) { const a = new Uint8Array(LW * LMAX); for (let r = 0; r < rows; r++) for (let c = 0; c < LW; c++) a[r * LW + c] = LIGHT_TPL[tpl](c, r, rows); return { a, fx }; }
 const lightsEncode = Lt => JSON.stringify({ fx: Lt.fx, px: Array.from(Lt.a, v => v.toString(16)).join('').replace(/0+$/, '') });
 function lightsDecode(s) { try { const o = JSON.parse(s), a = new Uint8Array(LW * LMAX); for (let i = 0; i < a.length && i < o.px.length; i++) a[i] = parseInt(o.px[i], 16) || 0; return { a, fx: LIGHT_FX[o.fx] ? o.fx : 'still' }; } catch (_) { return null; } }
-// A building's lights: yours are what you painted; offline, each rival has a look of its own.
+// A building's lights: what its owner painted. They stay with the lot when it is sold.
 function lightsOf(l) {
-  if (l.floors < 2) return null;
-  if (l.owner === 'you') {
-    if (!l.lights && CHAIN.on && !l.litTried) { l.litTried = true; const s = pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y); if (s) l.lights = lightsDecode(s); }
-    return l.lights && (!l.litBy || l.litBy === 'you') ? l.lights : null;
-  }
-  if (l.lights && l.litBy === l.owner) return l.lights;   // an AI resident's own painting
-  const rl = !CHAIN.on && RIVAL_LIGHTS[l.owner]; if (!rl || l.floors < 3 || hash(l.x, l.y, 95) > 0.6) return null;
-  const k = l.owner + l.floors; if (!l.rl || l.rl.k !== k) { l.rl = lightsFrom(rl[0], rl[1], l.floors - 1); l.rl.k = k; }
-  return l.rl;
+  if (l.floors < 2 || isHidden(l.owner)) return null;
+  if (!l.lights && CHAIN.on && l.owner === 'you' && !l.litTried) { l.litTried = true; const t = pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y); if (t) l.lights = lightsDecode(t); }
+  return l.lights || null;
 }
 function saveLights(l) { if (CHAIN.on && l.lights) pref('lit.' + CHAIN.path + '.' + l.x + ',' + l.y, lightsEncode(l.lights)); }
 function drawLights(l, p) {
@@ -2878,17 +2571,14 @@ function drawPerf(frameMs) {
 let staticList = [], staticSig = '';
 function staticItems() {
   let sig = '' + ROT;
-  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : l.park ? 'k' + LANDS[l.land][1] : !l.owner ? 't' : '-');
+  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : !l.owner ? 't' : '-') + (l.lapsed ? 'x' : '');
   if (sig === staticSig) return staticList;
   staticSig = sig; const items = [];
   for (const l of state.lots.values()) {
     if (l.floors > 0 || l.df > 0.05) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
     else if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
-    else if (l.park) { const pond = l.land === 'pond'; for (const t of PARK_TREES.get(l)) if (!pond || Math.hypot(t.x - l.x, t.y - l.y) > 0.36) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
-      if (LAND_LAMP[l.land] && hash(l.x, l.y, 58) < 0.7) items.push({ d: dsum(l.x + 0.4, l.y - 0.4), k: 5, o: { x: l.x + 0.4, y: l.y - 0.4 } });
-      if (plazaHub(l)) items.push({ d: dsum(l.x, l.y), k: 12, o: { x: l.x, y: l.y, type: 'fountain' } });
-      if (l.land === 'market') for (let i = 0; i < 3; i++) { const sx = l.x + [-0.24, 0.02, 0.26][i], sy = l.y + [0.2, -0.24, 0.12][i]; items.push({ d: dsum(sx, sy), k: 12, o: { x: sx, y: sy, type: 'stall', hue: hash(l.x, l.y, 70 + i) } }); } }
     else if (!l.owner) { for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t }); items.push({ d: dsum(l.x, l.y) + 0.45, k: 11, o: l }); }
+    if (l.lapsed && l.owner !== 'you') items.push({ d: dsum(l.x, l.y) + 0.46, k: 11, o: l });   // lapsed: anyone may take it
   }
   for (const m of LAMPS) items.push({ d: dsum(m.x, m.y), k: 5, o: m });
   for (const s of SIGNALS.values()) items.push({ d: dsum(s.x, s.y) + 0.01, k: 7, o: s });
@@ -2921,7 +2611,7 @@ function draw() {
   const run = it => { switch (it.k) {
     case 0: drawBuilding(it.o, beacons); break; case 1: drawCurio(it.o); break; case 2: drawTaxi(it.o); break;
     case 3: drawPendingLot(it.o); break; case 4: drawTree(it.o); break; case 5: drawLamp(it.o); break; case 6: drawPlazaPylons(); break;
-    case 7: drawSignal(it.o); break; case 8: drawShelter(it.o); break; case 9: drawEventPart(it.o); break; case 10: drawBench(it.o); break; case 11: drawSaleSign(it.o); break; case 12: drawLandProp(it.o); } };
+    case 7: drawSignal(it.o); break; case 8: drawShelter(it.o); break; case 9: drawEventPart(it.o); break; case 10: drawBench(it.o); break; case 11: drawSaleSign(it.o); } };
   let j = 0;
   for (const it of statics) { while (j < movers.length && movers[j].d <= it.d) run(movers[j++]); run(it); }
   while (j < movers.length) run(movers[j++]);
@@ -3171,8 +2861,8 @@ function drawFx() {
 function drawTooltip() {
   if (!state.hover || !state.mouse || drag) return;
   const l = lot(...state.hover); if (!l) return;
-  const text = l.park ? LANDS[l.land][0] + ' · kept by the city' : !l.owner ? `Empty lot · ${lotPrice(l)} coin${facesMain(l) ? ' · main street' : ''}${byPark(l) ? ' · by a park' : ''}`
-    : `${l.owner === 'you' ? 'You' : RIVAL[l.owner].name} · ${l.floors} floor${l.floors === 1 ? '' : 's'}${l.ask ? ' · for sale at ' + l.ask : ''}`;
+  const text = !l.owner ? `Empty lot · ${lotPrice(l)} coin${facesMain(l) ? ' · main street' : ''}`
+    : `${ownerName(l.owner)} · ${l.floors ? l.floors + ' floor' + (l.floors === 1 ? '' : 's') : 'open ground'}${l.lapsed ? ' · lapsed: take it for ' + lotPrice(l) : l.ask ? ' · for sale at ' + l.ask : ''}`;
   ctx.font = '500 12px ui-sans-serif, system-ui, sans-serif'; const w = ctx.measureText(text).width + 20;
   const x = state.mouse.x + 14, y = state.mouse.y + 16;
   ctx.fillStyle = 'rgba(15,17,23,.9)'; roundRect(x, y, w, 26, 13); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1; ctx.stroke();
@@ -3254,25 +2944,26 @@ function updateCamera(dt) {
 }
 function selectAt(sx, sy) {
   const sp = pickSpecial(sx, sy), who = sp ? null : pickPerson(sx, sy), tx = sp || who ? null : pickTaxi(sx, sy);
-  state.selSpecial = sp; state.selTaxi = tx; state.selPerson = who; state.selected = null;
+  state.selSpecial = sp; state.selTaxi = tx; state.selPerson = who; state.selOwner = null; state.selected = null;
   if (!sp && !tx && !who) { const t = pick(sx, sy); state.selected = t && lot(...t) ? t : null; if (t) meGo(t); }   // you walk to what you select
   renderPanel();
   if (narrow()) focusSelection();   // lift it clear of the sheet
 }
-function deselect() { state.selected = null; state.selSpecial = null; state.selTaxi = null; state.selPerson = null; renderPanel(); }
+function deselect() { state.selected = null; state.selSpecial = null; state.selTaxi = null; state.selPerson = null; state.selOwner = null; renderPanel(); }
 // Select a lot from a list or a chip, and bring it into view.
-function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = null; state.selPerson = null; state.selected = [l.x, l.y]; renderPanel(); focusSelection(); }
+function showLot(l) { if (!l) return; state.selSpecial = null; state.selTaxi = null; state.selPerson = null; state.selOwner = null; state.selected = [l.x, l.y]; if (l.fresh) l.fresh = false; renderPanel(); focusSelection(); }
 // The one thing a player most likely wants from the selected lot: buy it, or
-// add a floor. Null when there is nothing to do (a rival's bare lot, the top
+// add a floor. Null when there is nothing to do (the top
 // floor, a write in flight). The world shows it as a sign on the lot (drawActSign).
 function primaryAct() {
-  const l = state.selected && lot(...state.selected); if (!l || l.pending || l.park) return null;
+  const l = state.selected && lot(...state.selected); if (!l || l.pending) return null;
   let head, verb, cost, run;
-  if (!l.owner) { head = 'FOR SALE'; verb = 'buy'; cost = lotPrice(l); run = () => buy(l); }
+  if (!l.owner) { head = 'FOR SALE'; verb = 'claim'; cost = lotPrice(l); run = () => buy(l); }
   else if (l.owner === 'you') {
-    cost = floorCost(l); if (!l.floors || !isFinite(cost)) return null;
-    head = 'ADD A FLOOR'; verb = 'build'; run = () => raise(l);
-  } else if (l.floors && l.ask) { head = 'FOR SALE'; verb = 'buy'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
+    cost = l.floors ? floorCost(l) : 0; if (!isFinite(cost)) return null;
+    head = l.floors ? 'ADD A FLOOR' : 'BUILD'; verb = 'build'; run = () => raise(l);
+  } else if (l.lapsed) { head = 'LAPSED'; verb = 'take it'; cost = lotPrice(l); run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
+  else if (l.ask) { head = 'FOR SALE'; verb = 'buy'; cost = l.ask; run = () => { buyBuilding(l, 'you'); renderPanel(); }; }
   else return null;
   if (CHAIN.on && CHAIN.wallet && !CHAIN.me) return { l, head, cost, foot: 'hold to connect', run: chainConnect };
   const wait = secsToAfford(cost); if (!wait) return { l, head, cost, foot: 'hold to ' + verb, run };
@@ -3323,7 +3014,7 @@ function drawSaleSign(l) {
   // Small and wordless from afar, so the city stays readable; the price shows up close or under the pointer.
   const hov = state.hover && state.hover[0] === l.x && state.hover[1] === l.y, near = hov || cam.z >= 1.3;
   ctx.globalAlpha = hov ? 1 : 1 - 0.6 * E.n;   // after dark the signs stand back and the lit city leads
-  signBoard(b, near ? Math.max(1, Math.min(1.5, cam.z * 0.85)) : Math.max(0.42, Math.min(0.62, cam.z * 0.5)), 'FOR SALE', near ? String(lotPrice(l)) : '', '', SIGN.sale, 0);
+  signBoard(b, near ? Math.max(1, Math.min(1.5, cam.z * 0.85)) : Math.max(0.42, Math.min(0.62, cam.z * 0.5)), l.owner ? 'LAPSED' : 'FOR SALE', near ? String(lotPrice(l)) : '', '', SIGN.sale, 0);
   ctx.globalAlpha = 1;
 }
 // The selected lot's sign, above everything so a tower in front can't hide it:
@@ -3392,8 +3083,7 @@ cv.addEventListener('pointerdown', e => {
   if (CTL.ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, slop: e.pointerType === 'touch' ? 8 : 4, trail: [] };
   // Pressing the selected lot starts a hold; it acts on release once full.
   CTL.hold = null;
-  if (state.build && CTL.ptrs.size === 1 && e.button === 0) { drag.paint = true; paintAt(e.clientX, e.clientY); }   // shaping the city: the left button paints
-  else if (CTL.ptrs.size === 1 && e.button === 0) {
+  if (CTL.ptrs.size === 1 && e.button === 0) {
     if (inRect(CTL.fwBox, e.clientX, e.clientY)) { if (state.coin >= CFG.fireworksCost) CTL.hold = { t0: now(), w: 'fw' }; }
     else if (state.selected) { const a = primaryAct(); if (a && !a.off && onSelected(e.clientX, e.clientY)) CTL.hold = { t0: now(), w: 'act' }; }
   }
@@ -3415,7 +3105,6 @@ cv.addEventListener('pointermove', e => {
     return;
   }
   if (!drag) return;
-  if (drag.paint) { paintAt(e.clientX, e.clientY); return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) > drag.slop) { drag.moved = true; CTL.hold = null; state.follow = null; cv.classList.add('dragging'); }
   if (drag.moved) { cam.x = drag.cx + dx; cam.y = drag.cy + dy; CTL.did.pan = true;
@@ -3424,7 +3113,6 @@ cv.addEventListener('pointermove', e => {
 function endPointer(e, cancel) {
   if (!CTL.ptrs.has(e.pointerId)) return;
   CTL.ptrs.delete(e.pointerId);
-  if (drag && drag.paint) { drag = null; saveWorld(); return; }
   const w = CTL.hold && CTL.hold.w, held = !!w && holdK(w) >= 1; CTL.hold = null;
   if (CTL.gest) { if (CTL.ptrs.size < 2) { CTL.gest = null; drag = null; snapZoom(viewW() / 2, innerHeight / 2); } return; }
   if (drag && !drag.moved && !cancel && drag.btn === 0) { const b = CTL.signBox; if (held) { if (w === 'fw') buyFireworks(); else runPrimary(); }
@@ -3440,7 +3128,7 @@ function endPointer(e, cancel) {
 }
 cv.addEventListener('pointerup', e => endPointer(e, false));
 cv.addEventListener('pointercancel', e => endPointer(e, true));
-cv.addEventListener('dblclick', e => { if (state.build) return; selectAt(e.clientX, e.clientY); focusScreen(e.clientX, e.clientY, 1); });
+cv.addEventListener('dblclick', e => { selectAt(e.clientX, e.clientY); focusScreen(e.clientX, e.clientY, 1); });
 addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') { state.mouse = null; state.hover = null; return; }
   const t = inRect(CTL.fwBox, e.clientX, e.clientY) ? null : pick(e.clientX, e.clientY); state.hover = t && lot(...t) ? t : null;
@@ -3519,9 +3207,8 @@ addEventListener('keydown', e => {
     case 'KeyI': document.body.classList.toggle('more'); break;
     case 'KeyF': focusSelection(); break;
     case 'KeyC': state.follow = state.follow === state.me ? null : state.me; toast(state.follow ? 'Following you. Drag to let go.' : 'No longer following.'); break;
-    case 'KeyG': setBuild(!state.build); break;
     case 'KeyR': { const l = state.selected && lot(...state.selected); if (l && l.owner === 'you') raise(l); break; }
-    case 'Escape': if (!$('help').hidden) toggleHelp(false); else if (state.build) setBuild(false); else { document.body.classList.remove('more'); deselect(); } break;
+    case 'Escape': if (!$('help').hidden) toggleHelp(false); else { document.body.classList.remove('more'); deselect(); } break;
     case 'Slash': if (e.shiftKey) toggleHelp(); break;
   }
 });
@@ -3546,20 +3233,15 @@ document.getElementById('grindToggle').onchange = e => {
 
 // ---------------------------------------------------------------- ACTIONS
 function buy(l) {
-  const p = lotPrice(l); if (l.owner || l.pending || l.park) return;
-  if (CHAIN.on) { chainAct('claim', l, { price: String(Math.round(p * CFG.askDefault)), style: l.style }, 'Buying', p); return; }
-  if (state.coin < p) return;
-  state.coin -= p; l.owner = 'you'; floatFx(l.x, l.y, `−${p} coin`, '#e57b6b', 10); SFX.coin();
-  write(l, 'Buying', () => { l.floors = 1; SFX.build(); l.reachedAt = state.time; l.ask = defaultAsk(l); note(`You own the lot at (${l.x},${l.y}). It's listed at ${l.ask} coin: anyone can buy it at your price, so set it in the panel.`); renderPanel(); });
-  note(`Burned ${p} coin to buy (${l.x},${l.y}). Publishing…`); renderPanel();
+  const p = lotPrice(l); if (l.owner || l.pending) return;
+  if (CHAIN.on) { chainAct('claim', l, { price: String(Math.round(p * CFG.askDefault)), style: l.style }, 'Claiming', p); return; }
+  if (claimLot(l, 'you')) { floatFx(l.x, l.y, `−${p} coin`, '#e57b6b', 10); SFX.coin(); }
+  renderPanel();
 }
 function raise(l) {
-  const c = floorCost(l); if (l.pending || l.floors < 1 || !isFinite(c)) return;
-  if (CHAIN.on) { chainAct('raise', l, {}, 'Raising', c); return; }
-  if (state.coin < c) return;
-  state.coin -= c; floatFx(l.x, l.y, `−${c} coin`, '#e57b6b', l.floors * CFG.floorPx + 20); SFX.coin();
-  write(l, 'Raising', () => { l.floors++; SFX.build(); l.reachedAt = state.time; l.ask = (l.ask || 0) + Math.round(c * CFG.askDefault); note(`Floor ${l.floors} is up. Your price rose to ${l.ask} coin (the floor's cost × ${CFG.askDefault}).`);
-    const unlock = UNLOCKS[l.floors]; if (unlock) note(`Unlocked ${unlock} on your tower.`); renderPanel(); });
+  const c = l.floors ? floorCost(l) : 0; if (l.owner !== 'you' || l.pending || !isFinite(c)) return;
+  if (CHAIN.on) { chainAct('raise', l, {}, l.floors ? 'Raising' : 'Building', c); return; }
+  if (raiseLot(l, 'you') && c) { floatFx(l.x, l.y, `−${c} coin`, '#e57b6b', l.floors * CFG.floorPx + 20); SFX.coin(); }
   renderPanel();
 }
 // image: a data URL from brandImage(), '' for none, undefined to keep; link likewise (https only).
@@ -3574,7 +3256,7 @@ function saveSign(l, text, icon, color, art, image, link) {
 }
 function rentSign(l) {
   const p = rentAsk(l) * CFG.rentDays; if (l.rentedBy || l.pending || state.coin < p) return;
-  state.coin -= p; const owner = state.rivals.find(r => r.id === l.owner); owner.coin += p;
+  state.coin -= p; payTo(l.owner, p); const owner = RIVAL[l.owner];
   write(l, 'Renting', () => { l.rentedBy = 'you'; l.rentDays = CFG.rentDays; l.rentPrice = 0; note(`Your ad is up on ${owner.name}'s sign for ${CFG.rentDays} days.`); renderPanel(); });
   renderPanel();
 }
@@ -3693,7 +3375,7 @@ function renderPanelView() {
       <div class="row"><span>Showing today</span><b>${h ? esc(h.icon + ' ' + h.text) : 'Nobody'}</b></div>
       <div class="row"><span>Human views today</span><b>${pz.viewsToday}</b></div>
       <div class="row"><span>Top bid for tomorrow</span><b>${pz.top ? pz.top.amt + ' · ' + esc(brandName(pz.top.brand)) : 'none yet'}</b></div>
-      ${pz.top && pz.top.brand === 'you' ? '<div class="muted" style="margin-top:6px">You lead. Rivals can still outbid you before the day ends.</div>'
+      ${pz.top && pz.top.brand === 'you' ? '<div class="muted" style="margin-top:6px">You lead. Anyone can still outbid you before the day ends.</div>'
         : `<div style="margin-top:10px"><button id="bidBtn" ${state.coin < nb ? 'disabled' : ''}>Bid ${nb} coin for tomorrow</button></div>`}`;
     const bb = $('bidBtn'); if (bb) bb.onclick = myPlazaBid;
     return;
@@ -3718,65 +3400,78 @@ function renderPanelView() {
     return;
   }
   if (state.selPerson) {
-    const c = state.selPerson, h = c.res && c.home, ag = c.ai && AGENTS.get(c.ai), landlord = h && h.owner ? (h.owner === 'you' ? 'you' : RIVAL[h.owner].name) : '';
-    const owns = ag ? [...state.lots.values()].filter(l => l.owner === c.ai && l.floors > 0) : [];
-    el.innerHTML = `<h2>${esc(c.name || 'A visitor')}</h2><span class="tag ${c.me || c.ai ? 'hot' : ''}">${c.me ? 'This is you' : c.ai ? 'AI resident' : c.res ? 'Resident' : 'Visitor'}</span>
+    const c = state.selPerson, ag = c.ai && AGENTS.get(c.ai), mine = ag ? [...state.lots.values()].filter(l => l.owner === c.ai) : [];
+    el.innerHTML = `<h2>${esc(c.name || 'A visitor')}</h2><span class="tag ${c.me || c.ai ? 'hot' : ''}">${c.me ? 'This is you' : c.ai ? 'AI resident' : 'Visitor'}</span>
       <div class="row" style="margin-top:8px"><span>Now</span><b>${esc(activity(c))}</b></div>
-      ${h ? `<div class="row"><span>Home</span><span>(${h.x},${h.y}) · ${h.floors} floors${h.owner === c.ai ? ' · their own' : landlord ? ' · rents from ' + esc(landlord) : ''}</span></div>` : ''}
-      ${ag ? `<div class="row"><span>Coin</span><b>${Math.floor(coinOf(c.ai))}</b></div><div class="row"><span>Owns</span><span>${owns.length ? owns.map(l => `${l.floors} floors at (${l.x},${l.y})`).join(', ') : 'nothing yet'}</span></div>
-        ${ag.last ? `<div class="row"><span>Last act</span><span>${esc(ag.last.act.do || '?')}${ag.last.res.ok ? '' : ' · refused: ' + esc(ag.last.res.error)}</span></div>` : ''}${ag.err ? `<div class="muted">Its mind failed: ${esc(ag.err)}</div>` : ''}` : ''}
-      ${c.say && state.time < c.say.until + 20 ? `<div class="muted" style="margin-top:6px">“${esc(c.say.text)}”</div>` : ''}
-      <div class="grid2" style="margin-top:10px"><button class="secondary" id="followBtn">${state.follow === c ? 'Stop following' : 'Follow'}</button>${h ? '<button class="secondary" id="homeBtn">Show home</button>' : ''}</div>
-      <div class="muted" style="margin-top:8px">${c.me ? 'Select a lot or a street and you walk there. You go inside your own buildings and out into parks and squares. Press C to keep yourself in view.'
-        : c.ai ? 'An AI that lives here. It sees the city as data and acts with the verbs you have: walk, buy, raise, price, paint, say. It earns coin by work, as you do.'
-        : c.res ? `Lives in this city and pays ${CFG.roomRent} coin a day for a room.` : 'Passing through. Visitors come for tall buildings, signs and parks.'}</div>`;
+      ${ag ? `<div class="row"><span>Brought by</span><span>${ag.owner === 'you' ? 'you' : esc(ag.owner)}</span></div>
+        <div class="row"><span>Mind</span><span>${esc(ag.via)}</span></div>
+        <div class="row"><span>Coin to spend</span><b>${Math.floor(ag.acct.coin)}</b></div>
+        <div class="row"><span>Holds</span><span>${mine.length ? mine.map(l => `<button class="lk" data-lot="${l.x},${l.y}">(${l.x},${l.y})</button>`).join(' ') : 'nothing yet'}</span></div>
+        ${ag.last ? `<div class="row"><span>Last act</span><span>${esc(ag.last.act.do || '?')}${ag.last.res.ok ? '' : ' · refused: ' + esc(ag.last.res.code)}</span></div>` : ''}${ag.err ? `<div class="muted">Its mind failed: ${esc(ag.err)}</div>` : ''}
+        <div class="grid2" style="margin-top:8px"><button class="secondary" id="fundBtn" ${state.coin < 20 ? 'disabled' : ''}>Give it 20 coin</button><button class="secondary" id="pauseBtn">${ag.paused ? 'Resume' : 'Pause'}</button></div>` : ''}
+      ${c.say && state.time < c.say.until + 20 && !isHidden(bodyOwner(c)) ? `<div class="muted" style="margin-top:6px">“${esc(c.say.text)}”</div>` : ''}
+      ${c.me ? `<input type="text" id="sayIn" maxlength="${CFG.sayMaxChars}" placeholder="Say something, then Enter" style="margin-top:8px">` : ''}
+      <div class="grid2" style="margin-top:8px"><button class="secondary" id="followBtn">${state.follow === c ? 'Stop following' : 'Follow'}</button>${ag ? '<button class="secondary" id="revokeBtn">Send away</button>' : ''}</div>
+      <div class="muted" style="margin-top:8px">${c.me ? 'Select a lot or a street and you walk there. You go inside your own buildings and out onto open ground. Press C to keep yourself in view.'
+        : c.ai ? 'An AI someone brought to live here. It sees the city as data and acts with the verbs you have. It spends only the coin it was given; sending it away returns its coin and its lots to whoever brought it.'
+        : 'Passing through. Visitors come for tall buildings and signs; they own nothing.'}</div>`;
     $('followBtn').onclick = () => { state.follow = state.follow === c ? null : c; renderPanel(); };
-    if ($('homeBtn')) $('homeBtn').onclick = () => showLot(h);
+    if (ag) { $('fundBtn').onclick = () => fundAgent(c.ai, 20); $('pauseBtn').onclick = () => { ag.paused = !ag.paused; renderPanel(); }; $('revokeBtn').onclick = () => revokeAgent(c.ai); }
+    if ($('sayIn')) $('sayIn').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { toast(c.off ? 'Nobody can hear you indoors.' : say(c, e.target.value) ? 'Said.' : `One line every ${CFG.sayEverySec} seconds.`); e.target.value = ''; } };
     return;
   }
-  if (!state.selected) { const an = [...AGENTS.values()].map(a => a.acct.name); el.innerHTML = `<h2>${esc(WORLD.name)}</h2><div class="muted">${state.pop || 0} people live here${an.length ? ', ' + esc(an.join(' and ')) + ' among them (AI)' : ''}. Click anyone to meet them.</div><div class="muted" style="margin-top:6px">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and sign is a record anyone can read. ' : ''}Tap a lot to see its price, then hold it to buy it. Edge lots are cheapest; main-street lots get the most foot traffic. Press ? for the controls.</div>`; return; }
-  if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">People walk here: residents on their way, and visitors. Busy streets are near tall buildings and main streets. You are walking over.</div>`; return; }
-  if (l.park) { el.innerHTML = `<h2>${LANDS[l.land][0]}</h2><span class="tag">(${l.x},${l.y})</span><div class="muted" style="margin-top:6px">The city keeps this lot as ${LANDS[l.land][2]}. It is not for sale and nothing can be built on it. Residents come here, and lots that look onto it cost ${Math.round((CFG.parkBonus - 1) * 100)}% more.</div>`; return; }
-  const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}${byPark(l) ? '<span class="tag">By a park</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
+  if (state.selOwner) { ownerCard(el, state.selOwner); return; }
+  if (!state.selected) { cityCard(el); return; }
+  if (!l) { el.innerHTML = `<h2>Street</h2><div class="muted">People walk here. Busy streets are near tall buildings and main streets. You are walking over.</div>`; return; }
+  const tags = `${facesMain(l) ? '<span class="tag hot">Main street</span>' : ''}${l.lapsed ? '<span class="tag hot">Lapsed</span>' : ''}<span class="tag">(${l.x},${l.y})</span>`;
   if (!l.owner) {
     const p = lotPrice(l), wait = secsToAfford(p);
     el.innerHTML = `<h2>Empty lot</h2>${tags}
       <div class="row"><span>Price</span><b>${p} coin</b></div>
-      <div class="muted" style="margin-top:6px">${l.pending ? 'Publishing…' : wait ? waitText(wait) : 'Hold the lot to buy it. The coin is burned, and the lot is yours once the write confirms.'}</div>`;
+      <div class="muted" style="margin-top:6px">${l.pending ? 'Publishing…' : wait ? waitText(wait) : 'Hold the lot to claim it. The coin is burned and becomes the lot’s holding balance. Then build on it, or keep it as open ground and paint it.'}</div>`;
     return;
   }
   const s = signOf(l), owner = esc(l.owner === 'you' ? 'You' : RIVAL[l.owner].name), link = s && checkLink(s.link);
   const handle = l.owner !== 'you' && RIVAL[l.owner].handle, mk = handle && checkLink(CHAIN.bridge.handleURL(handle));
-  const common = `<div class="row"><span>Owner</span><b title="${esc(RIVAL[l.owner] ? RIVAL[l.owner].id : '')}">${owner}</b></div>
+  const common = `<div class="row"><span>Owner</span><b title="${esc(RIVAL[l.owner] ? RIVAL[l.owner].id : '')}">${l.owner === 'you' ? owner : `<button class="lk" data-owner="${esc(l.owner)}">${owner}</button>`}</b></div>
+    ${l.basedOn ? `<div class="row"><span>Painting based on</span><button class="lk" data-lot="${l.basedOn[0]},${l.basedOn[1]}">(${l.basedOn[0]},${l.basedOn[1]})</button></div>` : ''}
     ${mk ? `<div class="row"><span>Moniker</span><span>${esc(new URL(mk).hostname)} <button class="secondary" id="monikerBtn" title="Opens ${esc(owner)} on ${esc(new URL(mk).hostname)} in a new tab">Open link</button></span></div>` : ''}
     <div class="row"><span>Floors</span><b>${l.floors || '—'}</b></div>
-    ${l.floors ? (() => { const who = state.curios.filter(c => c.res && c.home === l); return `<div class="row"><span>Residents</span><b>${who.length} / ${homeCap(l)}</b></div>
-      ${who.length ? `<div class="muted who">${who.slice(0, 6).map(c => `<button data-pid="${c.id}">${esc(c.name)}</button>`).join('')}${who.length > 6 ? ` and ${who.length - 6} more` : ''}</div>` : ''}
-      ${l.owner === 'you' && !CHAIN.on ? `<div class="row"><span>Room rent</span><span>${who.length * CFG.roomRent} coin a day</span></div>` : ''}`; })() : ''}
     <div class="row"><span>Skyline rank</span><b>${l.floors ? '#' + heightRank(l) : '—'}</b></div>
     <div class="row"><span>Human views today</span><b>${l.viewsToday}</b></div>
     ${brandOf(l) === 'you' ? `<div class="muted">Counted when your sign is legible on another player’s screen. ${CHAIN.on ? 'Views aren’t on chain yet, so it stays at 0.' : 'This offline prototype has no other players, so it stays at 0.'}</div>` : ''}
     <div class="row"><span>Showing</span><span>${s ? esc(s.icon + ' ' + s.text) : 'no sign yet'}</span></div>
     ${link ? `<div class="row"><span>${l.owner === 'you' ? 'Your link' : `Link from ${owner}`}</span><span>${esc(new URL(link).hostname)} <button class="secondary" id="linkBtn" title="Opens ${esc(new URL(link).hostname)} in a new tab">Open link</button></span></div>` : ''}`;
   if (l.owner === 'you') {
-    const c = floorCost(l), wait = secsToAfford(c), b = state.you.brand;
+    const c = l.floors ? floorCost(l) : 0, wait = secsToAfford(c), b = state.you.brand;
     if (!state.you.draft) state.you.draft = artDecode(b.art);
-    el.innerHTML = `<h2>Your building</h2>${tags}${common}
+    el.innerHTML = `<h2>${l.floors ? 'Your building' : 'Your lot'}</h2>${tags}${common}
       ${l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)} for ${l.rentDays} more day(s) at ${l.rentPrice}/day.</div>` : ''}
-      <div class="row"><span>Next floor</span><b>${!isFinite(c) ? 'top floor reached' : c + ' coin'}</b></div>
-      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : !isFinite(c) ? '' : wait ? waitText(wait) : 'Hold the building, or press Space, to raise it. Burned coin is gone for good.'}</div>
-      ${l.floors ? `<h3>For sale</h3>
+      <div class="row"><span>${l.floors ? 'Next floor' : 'First floor'}</span><b>${!isFinite(c) ? 'top floor reached' : c ? c + ' coin' : 'free'}</b></div>
+      <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : !isFinite(c) ? '' : wait ? waitText(wait) : l.floors ? 'Hold the building, or press Space, to raise it. Burned coin is gone for good.' : 'Hold the lot to build on it, or keep it as open ground and paint it below.'}</div>
+      ${l.ask ? `<h3>For sale</h3>
       <div class="row"><span>Your price</span><b>${l.ask} coin</b></div>
       <div class="row"><span>Coin burned into it</span><span>${investment(l)}</span></div>
       ${l.lastSale ? `<div class="row"><span>Last sale</span><span>${l.lastSale.price} · day ${l.lastSale.day}</span></div>` : ''}
       <input type="number" id="askIn" min="1" step="1" value="${l.ask}" ${l.pending ? 'disabled' : ''} aria-label="Your price" style="width:100%;margin:6px 0">
-      <div class="muted">Type a price and press Enter. Anyone can buy it at this price, at any time, and you get the whole price. A low price invites a buyout; a high one keeps it, at no cost.${!CHAIN.on && l.ask < investment(l) * CFG.rivalAppetite[1] * (facesMain(l) ? 1.25 : 1) ? ' <b style="color:var(--accent)">At this price a rival may buy it.</b>' : ''}</div>` : ''}
+      <div class="muted">Type a price and press Enter. Anyone can buy it at this price, at any time, and you get the whole price. A low price invites a buyout; a high one costs more to hold.</div>` : ''}
+      <h3>Holding</h3>
+      <div class="row"><span>Balance</span><b>${l.paid.toFixed(1)} coin${l.lapsed ? ' · lapsed' : ''}</b></div>
+      <div class="row"><span>Burns</span><span>${holdRate(l).toFixed(2)} coin a day${l.lapsed ? '' : ' · ' + Math.floor(holdDays(l)) + ' days left'}</span></div>
+      <div class="grid2"><button class="secondary" id="hold10" ${secsToAfford(10) ? 'disabled' : ''}>Add 10 coin</button><button class="secondary" id="hold50" ${secsToAfford(50) ? 'disabled' : ''}>Add 50 coin</button></div>
+      <div class="muted">Holding a lot burns ${CFG.holdPerDay * 100}% of its price a day from this balance, and never less than ${CFG.holdPerDay * 100}% of the lot’s base price (${lotPrice(l)}). At zero the lot has lapsed, and anyone may take it for its base price.</div>
+      ${!l.floors ? `<h3>Open ground</h3>
+      <div class="muted">With no building, the lot is open ground: ${GW} by ${GW} cells you paint from the shared palette. Anyone may walk on it. Painted lots side by side join up.</div>
+      <canvas id="gndEd" width="${GW * 20}" height="${GW * 20}"></canvas>
+      <div id="gndPal">${ART_PAL.map((c, i) => `<button class="sw ${i === (state.you.gndPen ?? 9) ? 'on' : ''}" data-i="${i}" title="${i ? c : 'grass'}" style="background:${c || '#5f9c72'}"></button>`).join('')}</div>
+      <div class="grid2"><button class="secondary" id="gndClear">Clear</button>${state.clip && state.clip.ground ? `<button class="secondary" id="gndPaste">Paste from (${state.clip.from[0]},${state.clip.from[1]})</button>` : ''}</div>` : ''}
       <h3>Night lights</h3>
       ${l.floors < 2 ? '<div class="muted">Add a floor to get your first row of windows to paint.</div>' : `<div class="muted">Every window above the shop is one pixel, lit after dark. The line down the middle is the corner of your building. A new floor adds a row. Free to change.${CHAIN.on ? ' Lights aren’t on chain yet, so only you see them, on this device.' : ''}</div>
       <canvas id="litEd" width="${LW * 24}" height="${(l.floors - 1) * 24}"></canvas>
       <div id="litPal">${ART_PAL.map((c, i) => `<button class="sw ${i === state.you.litPen ? 'on' : ''}" data-i="${i}" title="${i ? c : 'ordinary window'}" style="background:${c || 'repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0/8px 8px'}"></button>`).join('')}</div>
       <div class="grid2"><select id="litTpl"><option value="">Start from…</option>${Object.keys(LIGHT_TPL).map(k => `<option>${k}</option>`).join('')}</select>
-      <select id="litFx" title="How the picture moves">${Object.entries(LIGHT_FX).map(([k, v]) => `<option value="${k}" ${l.lights && l.lights.fx === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`}
+      <select id="litFx" title="How the picture moves">${Object.entries(LIGHT_FX).map(([k, v]) => `<option value="${k}" ${l.lights && l.lights.fx === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      ${state.clip && state.clip.lights ? `<button class="secondary" id="litPaste">Paste from (${state.clip.from[0]},${state.clip.from[1]})</button>` : ''}`}
       <h3>Your sign</h3>
       <div class="muted">Signs are pictures only, no words. Upload a picture or paint one${CHAIN.on ? '. Your sign is your brand on chain: it shows on all your buildings' : ''}.</div>
       <input type="file" id="imgIn" accept="image/png,image/jpeg,image/webp" title="PNG, JPEG or WebP; scaled down to 96 px">
@@ -3794,6 +3489,9 @@ function renderPanelView() {
       <select id="decorSel">${DECOR.map((d, i) => `<option value="${d.id}" ${i >= decorUnlocked() ? 'disabled' : ''} ${(l.decor || 'none') === d.id ? 'selected' : ''}>${d.name}${i >= decorUnlocked() ? ` · ${i * 3} goals` : ''}</option>`).join('')}</select>
       <div class="muted">Cosmetic. One more unlocks for every 3 goals you complete.</div>`;
     if ($('litEd')) mountLightEditor(l);
+    if ($('gndEd')) mountGroundEditor(l);
+    for (const n of [10, 50]) $('hold' + n).onclick = () => { if (CHAIN.on) chainAct('hold', l, { coin: n }, 'Topping up', n); else topUp(l, 'you', n); };
+    if ($('litPaste')) $('litPaste').onclick = () => { l.lights = { a: state.clip.lights.a.slice(), fx: state.clip.lights.fx }; l.basedOn = state.clip.from; state.litShow = now() + 6000; logEvent('paint', l, 'you'); saveLights(l); renderPanel(); };
     // The price field is its own control: Enter, or leaving the field, sets it.
     if ($('askIn')) { $('askIn').onchange = e => setAsk(l, e.target.value); $('askIn').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; }
     $('signBtn').onclick = () => { if (saveSign(l, $('signText').value.trim(), b.icon, $('signColor').value, artEncode(state.you.draft), signImage(), $('linkIn').value.trim())) { state.you.draftImage = undefined; state.you.draftLink = undefined; } };
@@ -3804,22 +3502,109 @@ function renderPanelView() {
     return;
   }
   const ask = rentAsk(l);
-  const sale = l.floors && l.ask ? `<h3>For sale</h3><div class="row"><span>Price</span><b>${l.ask} coin</b></div>
+  const sale = l.lapsed ? `<h3>Lapsed</h3><div class="row"><span>Take it for</span><b>${lotPrice(l)} coin</b></div>
+    <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : 'Its holding balance ran out. Hold the lot to take it for its base price: you get the lot and whatever stands on it.'}</div>`
+    : l.ask ? `<h3>For sale</h3><div class="row"><span>Price</span><b>${l.ask} coin</b></div>
     <div class="row"><span>Coin burned into it</span><span>${investment(l)}</span></div>
+    <div class="row"><span>Holding balance</span><span>${Math.floor(holdDays(l))} days left</span></div>
     ${l.lastSale ? `<div class="row"><span>Last sale</span><span>${l.lastSale.price} · day ${l.lastSale.day}</span></div>` : ''}
-    <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : secsToAfford(l.ask) ? waitText(secsToAfford(l.ask)) : 'Hold the building to buy it. You get the lot, every floor and its skyline rank, and your sign goes up.'}</div>` : '';
+    <div class="muted" style="margin-top:4px">${l.pending ? l.pending.label + '…' : secsToAfford(l.ask) ? waitText(secsToAfford(l.ask)) : 'Hold the lot to buy it at its owner’s price. You get the lot, what stands on it, its skyline rank and its holding balance.'}</div>` : '';
+  const art = l.floors ? l.lights : l.ground;
   el.innerHTML = `<h2>${owner}</h2>${tags}${common}${sale}
+    ${art && !isHidden(l.owner) ? '<div style="margin-top:10px"><button class="secondary" id="copyBtn">Copy its painting</button></div>' : ''}
     ${l.rentedBy === 'you' ? `<div class="muted">Your ad is up here for ${l.rentDays} more day(s).</div>` :
-      l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)}.</div>` : CHAIN.on ? '' :
+      l.rentedBy ? `<div class="muted">Rented by ${esc(RIVAL[l.rentedBy].name)}.</div>` : CHAIN.on || !l.floors ? '' :
       `<div style="margin-top:10px"><button id="rentBtn" ${state.coin < ask * CFG.rentDays || l.pending ? 'disabled' : ''}>Advertise here · ${ask * CFG.rentDays} coin / ${CFG.rentDays} days</button></div>
        <div class="muted" style="margin-top:4px">Your sign shows on their building, and its views count for you.</div>`}`;
   const rb = $('rentBtn'); if (rb) rb.onclick = () => rentSign(l);
+  if ($('copyBtn')) $('copyBtn').onclick = () => { state.clip = { from: [l.x, l.y], ...(l.floors ? { lights: { a: l.lights.a.slice(), fx: l.lights.fx } } : { ground: l.ground.slice() }) }; toast('Copied. Open one of your lots to paste it; the copy says where it came from.'); };
+}
+// The city's own card: what is here, in numbers anyone can check, and plain lists (newest first, nearest first).
+function cityNumbers() {
+  const held = [...state.lots.values()].filter(l => l.owner), asks = held.map(l => l.ask || 0).sort((a, b) => a - b);
+  const edited = held.filter(l => l.editedAt !== undefined && state.time - l.editedAt < 30 * CFG.dayLengthSec).length;
+  return { lots: state.lots.size, held: held.length, lapsed: held.filter(l => l.lapsed).length, owners: new Set(held.map(l => l.owner)).size, median: asks.length ? asks[asks.length >> 1] : 0,
+    edited: held.length ? Math.round(100 * edited / held.length) : 0, burned: Math.floor(state.burned), sold: state.sales.length, here: 1 + AGENTS.size };
+}
+const EVENT_WORD = { claim: 'claimed', raise: 'built', sale: 'bought', 'lapse-claim': 'took lapsed', lapse: 'let lapse', price: 'repriced', paint: 'painted' };
+function cityCard(el) {
+  const n = cityNumbers(), me = state.me ? tileOf(state.me) : [MID, MID], lotRow = (l, right) => `<div class="row mkt" data-lot="${l.x},${l.y}"><span>${esc(ownerName(l.owner))} · ${l.floors ? l.floors + ' fl' : 'ground'} (${l.x},${l.y})</span><span>${right}</span></div>`;
+  const near = [...state.lots.values()].filter(l => l.owner).sort((a, b) => Math.hypot(a.x - me[0], a.y - me[1]) - Math.hypot(b.x - me[0], b.y - me[1])).slice(0, 6);
+  el.innerHTML = `<h2>${esc(WORLD.name)}</h2><div class="muted">${CHAIN.on ? 'This city lives on a Lattice chain: every lot, floor and painting is a record anyone can read. ' : ''}Nothing here is built by the city. Hold an empty lot to claim it, then build on it or paint it as open ground. Press ? for the controls.</div>
+    <h3>The city in numbers</h3>
+    <div class="row"><span>Lots held</span><b>${n.held} of ${n.lots}${n.lapsed ? ' · ' + n.lapsed + ' lapsed' : ''}</b></div>
+    <div class="row"><span>Owners</span><b>${n.owners}</b></div>
+    <div class="row"><span>Median price</span><b>${n.held ? n.median + ' coin' : '—'}</b></div>
+    ${CHAIN.on ? '' : `<div class="row"><span>Changed in the last 30 days</span><b>${n.held ? n.edited + '% of held lots' : '—'}</b></div>
+    <div class="row"><span>Coin burned</span><b>${n.burned}</b></div>
+    <div class="row"><span>Lots sold</span><b>${n.sold}</b></div>
+    <div class="row" title="Residents with a body in the city now: you, and each AI someone brought"><span>Residents here now</span><b>${n.here}</b></div>`}
+    <h3>Lately</h3>${state.events.slice(0, 8).map(e => `<div class="row mkt" data-lot="${e.at[0]},${e.at[1]}"><span>Day ${e.day} · ${esc(ownerName(e.who))} ${EVENT_WORD[e.kind] || e.kind} (${e.at[0]},${e.at[1]})</span><span>${e.coin ? e.coin : ''}</span></div>`).join('') || '<div class="muted">Nothing yet.</div>'}
+    <h3>Nearest to you</h3>${near.map(l => lotRow(l, l.lapsed ? 'lapsed' : l.ask || '')).join('') || '<div class="muted">No lot is held yet.</div>'}
+    ${CHAIN.on ? '' : `<h3>AI residents</h3>
+    ${[...AGENTS.values()].map(a => `<div class="row"><button class="lk" data-agent="${a.id}">${esc(RIVAL[a.id].name)}</button><span>${Math.floor(a.acct.coin)} coin${a.paused ? ' · paused' : ''}</span></div>`).join('') || '<div class="muted">None. An AI lives here only if someone brings it and pays for it.</div>'}
+    <div class="grid2" style="margin-top:6px"><button class="secondary" id="bringRef" ${state.coin < CFG.residentCost ? 'disabled' : ''} title="A small open mind that claims a lot, builds and paints. It runs in this page.">Bring the reference AI</button>${state.mindUrl ? `<button class="secondary" id="bringUrl" ${state.coin < CFG.residentCost ? 'disabled' : ''}>Bring the AI at ${esc(new URL(state.mindUrl).hostname)}</button>` : ''}</div>
+    <div class="muted">Bringing a resident burns ${CFG.residentCost} coin. It spends only the coin you give it. Your own model: open the game with ?mind=&lt;url&gt; (docs/agents.md).</div>
+    <h3>This city</h3>
+    <div class="grid2"><input type="text" id="cityName" maxlength="24" aria-label="City name" value="${esc(WORLD.name)}"><select id="citySize" title="Changing the size starts a new city">${[[9, 'Village · 9'], [17, 'Town · 17'], [25, 'City · 25']].map(([k, t]) => `<option value="${k}" ${k === N ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <button class="secondary" id="cityLink" style="margin-top:6px">Copy a link to a city of this name and size</button>`}`;
+  if (CHAIN.on) return;
+  const bring = (name, mind, via) => { try { const id = joinAgent({ name, mind, via }); fundAgent(id, Math.min(60, Math.floor(state.coin))); selectPerson(AGENTS.get(id).body); } catch (e) { toast(e.message); } };
+  $('bringRef').onclick = () => bring('Settler ' + (AGENTS.size + 1), settlerMind, 'the reference mind, in this page');
+  if ($('bringUrl')) $('bringUrl').onclick = () => bring(new URLSearchParams(location.search).get('mindName') || 'Guest', webhookMind(state.mindUrl), 'a model at ' + new URL(state.mindUrl).hostname);
+  const doc = (size = N) => JSON.stringify({ name: WORLD.name, size }), save = d => { try { localStorage.setItem('curio.world', d); } catch (_) { /* private window */ } };
+  $('cityName').onchange = e => { WORLD.name = e.target.value.trim().slice(0, 24) || 'Skylot'; save(doc()); renderPanel(); };
+  $('citySize').onchange = e => { save(doc(+e.target.value)); location.hash = ''; location.reload(); };
+  $('cityLink').onclick = () => { const u = location.origin + location.pathname + '?offline#w=' + btoa(unescape(encodeURIComponent(doc()))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link copied.'), () => toast(u)); };
+}
+// An owner's card: what they hold, and the viewer's choice to hide them.
+function ownerCard(el, id) {
+  const mine = [...state.lots.values()].filter(l => l.owner === id).sort((a, b) => b.floors - a.floors), ag = AGENTS.get(id), r = RIVAL[id];
+  el.innerHTML = `<h2>${esc(ownerName(id))}</h2><span class="tag">${id === 'you' ? 'You' : ag ? 'AI resident · brought by ' + (ag.owner === 'you' ? 'you' : esc(ag.owner)) : 'Owner'}</span>
+    ${r && r.id && !ag ? `<div class="muted" style="margin-top:6px;word-break:break-all">${esc(r.id)}</div>` : ''}
+    <h3>Holds ${mine.length} lot${mine.length === 1 ? '' : 's'}</h3>
+    ${mine.map(l => `<div class="row mkt" data-lot="${l.x},${l.y}"><span>${l.floors ? l.floors + ' floors' : 'Open ground'} (${l.x},${l.y})</span><span>${l.lapsed ? 'lapsed' : l.ask || ''}</span></div>`).join('') || '<div class="muted">Nothing.</div>'}
+    ${id === 'you' ? '' : `<div style="margin-top:10px"><button class="secondary" id="hideBtn">${hidden.has(id) ? 'Show this owner again' : 'Hide this owner'}</button></div>
+    <div class="muted" style="margin-top:4px">Hiding is yours alone: you stop seeing their signs, paintings and speech. Their records stay on the city’s record, and their buildings stay where they are.</div>`}`;
+  if ($('hideBtn')) $('hideBtn').onclick = () => setHidden(id, !hidden.has(id));
+}
+// Paint a bare lot's ground: the same palette as signs and windows.
+function mountGroundEditor(l) {
+  const cv2 = $('gndEd'), g = cv2.getContext('2d'), S = 20;
+  const G = () => l.ground || (l.ground = new Uint8Array(GW * GW));
+  const paint = () => { const a = l.ground; for (let r = 0; r < GW; r++) for (let c = 0; c < GW; c++) { const i = a ? a[r * GW + c] : 0; g.fillStyle = i ? ART_PAL[i] : (r + c) % 2 ? '#5f9c72' : '#66a47a'; g.fillRect(c * S, r * S, S, S); } };
+  const changed = () => { l.gv = (l.gv || 0) + 1; sigT = 0; paint(); };
+  const at = e => { const r = cv2.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * GW), Math.floor((e.clientY - r.top) / r.height * GW)]; };
+  let down = false, erase = false;
+  const put = e => { const [c, r] = at(e); if (c < 0 || r < 0 || c >= GW || r >= GW) return; G()[r * GW + c] = erase ? 0 : (state.you.gndPen ?? 9); changed(); };
+  cv2.oncontextmenu = e => e.preventDefault();
+  cv2.onpointerdown = e => { down = true; erase = e.button === 2; state.artPainting = true; cv2.setPointerCapture(e.pointerId); put(e); };
+  cv2.onpointermove = e => { if (down) put(e); };
+  cv2.onpointerup = cv2.onpointercancel = () => { if (down) { l.basedOn = null; logEvent('paint', l, 'you'); } down = false; state.artPainting = false; };
+  document.querySelectorAll('#gndPal .sw').forEach(b => b.onclick = () => { state.you.gndPen = +b.dataset.i; document.querySelectorAll('#gndPal .sw').forEach(x => x.classList.toggle('on', x === b)); });
+  $('gndClear').onclick = () => { l.ground = null; l.basedOn = null; changed(); };
+  if ($('gndPaste')) $('gndPaste').onclick = () => { l.ground = state.clip.ground.slice(); l.basedOn = state.clip.from; logEvent('paint', l, 'you'); changed(); renderPanel(); };
+  paint();
+}
+// Every lot and every owner has an address: #lot=x,y and #owner=id open it.
+function syncHash() {
+  const keep = location.hash.slice(1).split('&').filter(p => p && !/^(lot|owner)=/.test(p)), t = state.selected && lot(...state.selected) ? 'lot=' + state.selected.join(',') : state.selOwner ? 'owner=' + encodeURIComponent(state.selOwner) : '';
+  const h = keep.concat(t ? [t] : []).join('&'); if (h !== location.hash.slice(1)) try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (_) { /* file:// in some browsers */ }
+}
+function openHash() {
+  const m = /(?:^|[#&])lot=(\d+),(\d+)/.exec(location.hash), o = /(?:^|[#&])owner=([^&]+)/.exec(location.hash);
+  if (m && lot(+m[1], +m[2])) showLot(lot(+m[1], +m[2])); else if (o) { state.selOwner = decodeURIComponent(o[1]); if (state.selOwner !== 'you' && !RIVAL[state.selOwner]) state.selOwner = null; renderPanel(); }
 }
 // The panel, plus what every view shares: chain status, the connect button, and a sign's link.
 function renderPanel() {
   renderPanelView();
-  const sel = !!(state.selected || state.selSpecial || state.selTaxi || state.selPerson);
-  $('panel').querySelectorAll('[data-pid]').forEach(b => b.onclick = () => { const c = state.curios.find(c => c.res && c.id === +b.dataset.pid); if (c) selectPerson(c); });
+  const sel = !!(state.selected || state.selSpecial || state.selTaxi || state.selPerson || state.selOwner);
+  const pn = $('panel');
+  pn.querySelectorAll('[data-lot]').forEach(b => b.onclick = () => showLot(lot(...b.dataset.lot.split(',').map(Number))));
+  pn.querySelectorAll('[data-owner]').forEach(b => b.onclick = () => { deselect(); state.selOwner = b.dataset.owner; renderPanel(); });
+  pn.querySelectorAll('[data-agent]').forEach(b => b.onclick = () => { const a = AGENTS.get(b.dataset.agent); if (a) selectPerson(a.body); });
+  syncHash();
   document.body.classList.toggle('sel', sel); if (sel && narrow()) document.body.classList.remove('more');
   const el = $('panel');
   if (CHAIN.on) el.insertAdjacentHTML('afterbegin', chainBar());
@@ -3859,7 +3644,7 @@ function renderTalk() {
   $('talkBox').append(f);
 }
 // Skyline board: each owner's tallest building. Ties go to whoever got there
-// first (earlier `reachedAt`), so matching a rival's height doesn't pass them.
+// first (earlier `reachedAt`), so matching someone's height doesn't pass them.
 function skyline() {
   const best = {};
   for (const l of state.lots.values()) {
@@ -3904,9 +3689,7 @@ const GOALS = [
   { text: 'Buy your first lot', done: m => m.length > 0 },
   { text: 'Put up a sign', done: m => m.some(l => l.sign) },
   { text: 'Raise a building to 3 floors', done: m => m.some(l => l.floors >= 3) },
-  { text: 'Pass a rival on the skyline', done: () => CHAIN.on ? state.stats.passed : state.stats.bestRank < RIVALS.length + 1 },
   { text: 'Own a lot facing a main street', done: m => m.some(facesMain) },
-  { text: 'Rent out your sign', done: () => state.stats.rented, offline: true },   // offline: products not on chain yet
   { text: 'Put your ad on a taxi', done: () => state.stats.taxi, offline: true },
   { text: 'Fly a banner over the city', done: () => state.stats.flew, offline: true },
   { text: 'Light up the sky with fireworks', done: () => state.stats.fw, offline: true },
@@ -4183,7 +3966,7 @@ async function chainBoot() {
       : `Couldn't load the chain client: ${B && B.error ? B.error.message || B.error : 'this browser has no module scripts'}.`;
     renderPanel(); return;
   }
-  CHAIN.lib = B.lib; CHAIN.bridge = B; setLand(B.lib.RULES && (B.lib.RULES.land || B.lib.RULES.parks)); landChanged();
+  CHAIN.lib = B.lib; CHAIN.bridge = B; 
   CHAIN.wallet = await B.wallet();   // waits briefly for lattice#initialized
   const loop = async () => { await chainSync(); setTimeout(loop, CHAIN_POLL_MS); };
   loop();
@@ -4197,11 +3980,9 @@ const SIM_STEP = 1 / 60;
 const fpsParam = +new URLSearchParams(location.search).get('fps') || 0;
 const frameCap = () => !document.hasFocus() && !location.search.includes('demo') ? 30 : fpsParam || 60;
 function tick(dt) {
-  if (!state.priced && !CHAIN.on) { state.priced = true; repriceRivals(); }
   state.time += dt;
-  if (!CHAIN.on) {   // chain mode: coin is the wallet's balance, and there are no AI rivals
+  if (!CHAIN.on) {   // chain mode: coin is the wallet's balance
     if (state.grinding) state.coin += CFG.grindPerSec * dt;
-    for (const r of state.rivals) r.coin += r.rate * dt;
   }
   for (const l of state.lots.values()) {
     if (l.pending && state.time >= l.pending.until) { const a = l.pending.apply; l.pending = null; a(); }
@@ -4210,10 +3991,9 @@ function tick(dt) {
   for (const f of state.fx) f.t += dt;
   state.fx = state.fx.filter(f => f.t < 1.4);
   state.attrT -= dt; if (state.attrT <= 0) { rebuildAttraction(); state.attrT = 2; }
-  if (!CHAIN.on) { state.rivalT += dt; if (state.rivalT >= CFG.rivalActEverySec) { state.rivalT = 0; rivalsAct(); } }
   state.dayT += dt; if (state.dayT >= CFG.dayLengthSec) { state.dayT = 0; endDay(); }
   for (const c of state.curios) stepCurio(c, dt);
-  stepResidents(dt); if (!CHAIN.on) stepAgents(dt);
+  stepBodies(dt); if (!CHAIN.on) { stepAgents(dt); stepHolding(dt); }
   stepPeople(dt); stepTraffic(dt);
   const vs = allVehicles(); for (const c of vs) if (!c.off) c._p = taxiPos(c);
   for (const c of vs) stepTaxi(c, dt);
@@ -4235,12 +4015,13 @@ function frame(now) {
   draw();
   drawTurnFade();
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; renderHud(); renderBoard(); renderGoals();
-    const k = JSON.stringify([state.pop, state.selPerson && [state.selPerson.id, activity(state.selPerson), state.follow === state.selPerson, state.selPerson.say && state.selPerson.say.text, state.selPerson.ai && Math.floor(coinOf(state.selPerson.ai))], state.selected && lot(...state.selected) && state.homes && state.homes.get(lot(...state.selected)), state.sales.length, state.selSpecial === 'market' && [...state.lots.values()].map(l => l.ask + (l.pending ? 'p' : '')).join(), state.selected && lot(...state.selected) && lot(...state.selected).ask, state.selSpecial, state.plaza.holder, state.plaza.top && state.plaza.top.amt, state.plaza.viewsToday, state.blimp.brand, state.blimp.days, state.blimp.viewsToday, state.selTaxi && [state.selTaxi.id, state.selTaxi.brand, state.selTaxi.days, state.selTaxi.viewsToday], state.selected, Math.floor(state.coin), state.selected && lot(...state.selected) && [lot(...state.selected).viewsToday, lot(...state.selected).floors, !!lot(...state.selected).pending, lot(...state.selected).owner, lot(...state.selected).style], CHAIN.on && [CHAIN.error, CHAIN.synced, CHAIN.me, CHAIN.wallet === undefined ? 0 : CHAIN.wallet ? 1 : 2, CHAIN.brandKey, String(CHAIN.balance)]]);
+    const k = JSON.stringify([state.events.length, AGENTS.size, state.selOwner, hidden.size, state.selPerson && [bodyOwner(state.selPerson), activity(state.selPerson), state.follow === state.selPerson, state.selPerson.say && state.selPerson.say.text, state.selPerson.ai && AGENTS.get(state.selPerson.ai) && [Math.floor(AGENTS.get(state.selPerson.ai).acct.coin), AGENTS.get(state.selPerson.ai).paused, AGENTS.get(state.selPerson.ai).last && AGENTS.get(state.selPerson.ai).last.act.do]], state.selected && lot(...state.selected) && [Math.floor(lot(...state.selected).paid), lot(...state.selected).lapsed], state.sales.length, state.selSpecial === 'market' && [...state.lots.values()].map(l => l.ask + (l.pending ? 'p' : '')).join(), state.selected && lot(...state.selected) && lot(...state.selected).ask, state.selSpecial, state.plaza.holder, state.plaza.top && state.plaza.top.amt, state.plaza.viewsToday, state.blimp.brand, state.blimp.days, state.blimp.viewsToday, state.selTaxi && [state.selTaxi.id, state.selTaxi.brand, state.selTaxi.days, state.selTaxi.viewsToday], state.selected, Math.floor(state.coin), state.selected && lot(...state.selected) && [lot(...state.selected).viewsToday, lot(...state.selected).floors, !!lot(...state.selected).pending, lot(...state.selected).owner, lot(...state.selected).style], CHAIN.on && [CHAIN.error, CHAIN.synced, CHAIN.me, CHAIN.wallet === undefined ? 0 : CHAIN.wallet ? 1 : 2, CHAIN.brandKey, String(CHAIN.balance)]]);
     if (k !== panelKey && !state.artPainting && !(document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName))) { panelKey = k; renderPanel(); } }
 }
 note(CHAIN.on ? `Welcome to Skylot on ${CHAIN.path}. Land, buildings and signs are on the chain; Selfhold signs every write.` : 'Welcome to Skylot. Your device is grinding coin for a sponsor. Find a lot you can afford.');
-initPeople(); mountBuild();
+initPeople();
 renderPanel(); renderCompass(); requestAnimationFrame(frame);
+setTimeout(openHash, 0);
 
 // Test hook: lets an automated run fast-forward and act (used for QA screenshots).
 window.__curio = { state, CFG, lot, buy, raise, observe, act, saveSign, lotPrice, floorCost, endDay, perfStats, chain: CHAIN, chainSync };
@@ -4252,16 +4033,15 @@ window.__curio = { state, CFG, lot, buy, raise, observe, act, saveSign, lotPrice
 if (location.search.includes('demo') && !CHAIN.on) {
   const run = secs => { for (let i = 0; i < secs * 10; i++) tick(0.1); };
   state.coin = 120;
-  const l = lot(14, 10);                       // an edge lot
+  const l = lot(14 + MID - 8, 10 + MID - 8);   // an edge lot
   buy(l); run(4);
+  for (let f = 0; f < 7; f++) { state.coin += f ? floorCost(l) : 0; raise(l); run(4); }
   saveSign(l, 'Pixel Parlor', '🎨', '#f2b45a'); run(4);
-  for (let f = 0; f < 6; f++) { state.coin += floorCost(l); raise(l); run(4); }
-  run(70);                                     // one full day: rivals act, day ends
+  run(70);                                     // one full day
   state.selected = [14, 10]; renderPanel();
   { const d = doorOf(l), me = state.me; if (me.off || !(me.fx === d.x && me.fy === d.y)) { standAt(me, d.x, d.y, l); me.fade = 1; me.idle = true; } }
   state.taxis[0].brand = 'you'; state.taxis[0].days = 3;
   launchPlane('you', 'PIXEL PARLOR · NOW OPEN'); const pl = state.planes[state.planes.length - 1]; pl.u = 3 * pl.dir; pl.s = MID * 2 - 4; pl.alt = pl.cruise; pl.v = CFG.planeSpeed;
-  launchPlane('neon', null, false); const p2 = state.planes[state.planes.length - 1]; p2.u = -12 * p2.dir; p2.s = MID * 2 + 6; p2.alt = 230;
   // ?still freezes the simulation so screenshots capture exactly this moment.
   const tp = new URLSearchParams(location.search).get('t'); if (tp !== null) state.dayT = +tp * CFG.dayLengthSec;
   const qs = new URLSearchParams(location.search);
@@ -4274,11 +4054,11 @@ if (location.search.includes('demo') && !CHAIN.on) {
   if (qs.has('art')) { // your sign as pixel art, a rooftop pool, and the art editor open
     state.you.brand.art = artEncode(ART_TEMPLATES.sun()); l.sign = { ...state.you.brand }; l.decor = 'pool';
     state.you.draft = ART_TEMPLATES.sun(); renderPanel();
-    lot(9, 6).decor = 'flag'; lot(7, 7).decor = 'trim';
+    
   }
-  if (qs.has('crowd')) { startCrowd(lot(9, 9)); rebuildAttraction(); for (let i = 0; i < 300; i++) for (const c of state.curios) stepCurio(c, 0.1); }
+  if (qs.has('crowd')) { startCrowd(l); rebuildAttraction(); for (let i = 0; i < 300; i++) for (const c of state.curios) stepCurio(c, 0.1); }
   state.blimp.a = -0.8;
-  if (qs.has('fw')) { fireworks(l, '#f2b45a', 3); fireworks(lot(9, 9), '#7aa7e0', 3); for (let i = 0; i < 34; i++) { state.time += 0.05; stepFireworks(0.05); } }
+  if (qs.has('fw')) { fireworks(l, '#f2b45a', 3); for (let i = 0; i < 34; i++) { state.time += 0.05; stepFireworks(0.05); } }
   if (location.search.includes('still')) state.speed = 0;
   // ?zoom=2 centers the camera on your banner plane (for close-up screenshots)
   const zp = new URLSearchParams(location.search).get('zoom');
