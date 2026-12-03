@@ -892,7 +892,7 @@ function observe(id, opt = {}) {
   const a = AGENTS.get(id), c = id === 'you' ? state.me : a && a.body, R = opt.radius || 6, at = c ? tileOf(c) : [MID, MID];
   const who = o => o === id ? 'you' : o;
   const view = l => { const f = l.floors ? floorCost(l) : 0, mine = l.owner === id; return { at: [l.x, l.y], kind: !l.owner ? (l.open ? 'empty' : 'closed') : l.floors ? 'building' : 'ground',
-    owner: l.owner ? who(l.owner) : null, floors: l.floors, mainStreet: facesMain(l), busy: !!l.pending, painted: !!(l.floors ? l.lights : l.ground),
+    owner: l.owner ? who(l.owner) : null, floors: l.floors, mainStreet: facesMain(l), busy: !!l.pending, painted: !!(l.floors ? l.lights : l.ground), nature: isNature(l) ? natureOf(l) : undefined,
     price: !l.owner ? (l.open ? lotPrice(l) : undefined) : !mine && l.ask ? l.ask : undefined, asking: mine ? l.ask : undefined, nextFloor: mine && isFinite(f) ? f : undefined }; };
   const all = [...state.lots.values()], top = skyline()[0], since = a ? a.seen : -1; if (a) a.seen = state.time;
   const names = {}; for (const o of new Set(all.map(l => l.owner).filter(Boolean))) names[who(o)] = userText(o === 'you' ? (CHAIN.youName || state.you.brand.text) : RIVAL[o] ? RIVAL[o].name : o);
@@ -1879,12 +1879,23 @@ const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y
 // Benches on the sidewalk beside some empty lots, with someone
 // sitting on them by day now and then.
 const BENCHES = [];
-// Trees on lots nobody has claimed, and benches beside some of them; fixed per lot.
+// Before anyone builds on it, every lot is nature: a wood, a meadow, a pond or
+// stony ground. Which one, and where its trees stand, follows from the lot's
+// place in the grid, so everyone sees the same land. It stays until the lot is
+// built on or its owner paints the ground.
+const NATURE = ['wood', 'wood', 'meadow', 'meadow', 'pond', 'rocks'];
+const natureOf = l => NATURE[Math.min(NATURE.length - 1, Math.floor(hash(l.x, l.y, 41) * NATURE.length))];
+const painted = l => !!(l.owner && !l.floors && l.ground && !isHidden(l.owner) && l.ground.some(v => v));
+const isNature = l => !l.floors && !painted(l);
 const LOT_TREES = new Map();
 for (const l of state.lots.values()) {
-  const n = hash(l.x, l.y, 21) < 0.6 ? (hash(l.x, l.y, 22) < 0.35 ? 2 : 1) : 0, arr = [];
-  for (let i = 0; i < n; i++) arr.push({ x: l.x + (hash(l.x, l.y, 23 + i) - 0.5) * 0.45, y: l.y + (hash(l.x, l.y, 25 + i) - 0.5) * 0.45,
-    s: 0.75 + hash(l.x, l.y, 27 + i) * 0.35, seed: l.x * 97 + l.y * 13 + i });
+  const k = natureOf(l), n = k === 'wood' ? 4 + (hash(l.x, l.y, 22) < 0.5 ? 1 : 0) : k === 'pond' ? 2 : 1 + (hash(l.x, l.y, 22) < 0.5 ? 1 : 0), arr = [];
+  for (let i = 0; i < n; i++) {
+    // a pond keeps its trees on the bank; elsewhere they stand anywhere on the lot
+    const a = hash(l.x, l.y, 23 + i) * 6.283, r = 0.3 + hash(l.x, l.y, 25 + i) * 0.1;
+    const [ox, oy] = k === 'pond' ? [Math.cos(a) * r, Math.sin(a) * r] : [(hash(l.x, l.y, 23 + i) - 0.5) * 0.72, (hash(l.x, l.y, 25 + i) - 0.5) * 0.72];
+    arr.push({ x: l.x + ox, y: l.y + oy, s: 0.7 + hash(l.x, l.y, 27 + i) * 0.4, seed: l.x * 97 + l.y * 13 + i });
+  }
   LOT_TREES.set(l, arr);
   if (hash(l.x, l.y, 31) < 0.3) for (const [dx, dy] of DIRS) if (inGrid(l.x + dx, l.y + dy) && isStreet(l.x + dx, l.y + dy)) { BENCHES.push({ x: l.x + dx * 0.58, y: l.y + dy * 0.58, dx, dy, seed: l.x * 31 + l.y }); break; }
 }
@@ -1978,19 +1989,41 @@ function drawGroundArt(l, p) {
   for (let r = 0; r < GW; r++) for (let c = 0; c < GW; c++) { const i = g[r * GW + c], a = -0.5 + c * s, b = -0.5 + r * s;
     poly([step(p, a, b), step(p, a + e, b), step(p, a + e, b + e), step(p, a, b + e)]); ctx.fillStyle = L(i ? hex(ART_PAL[i]) : grass(hash(l.x * 13 + c, l.y * 7 + r) * 10, 1)); ctx.fill(); }
 }
+// The ground of a lot nobody has built on: grass to its edges, and what grows or lies there.
+function drawNature(l, p, w, h) {
+  const k = natureOf(l), z = cam.z, S = SEASON(), v = hash(l.x, l.y) * 16, H = i => hash(l.x, l.y, i);
+  const blob = (q, rx, ry, c) => { ctx.beginPath(); ctx.ellipse(q.x, q.y, rx * z, ry * z, 0, 0, 7); ctx.fillStyle = c; ctx.fill(); };
+  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(grass(v, 1)); ctx.fill();
+  for (let i = 0; i < 4; i++)   // rough patches of longer and shorter grass
+    blob(step(p, (H(60 + i) - 0.5) * 0.6, (H(64 + i) - 0.5) * 0.6), 5 + H(68 + i) * 5, 2.2 + H(72 + i) * 2, L(grass(v + (i % 2 ? 12 : -12), 1)));
+  if (k === 'pond') {
+    blob(p, 15, 7.5, L(S === 'winter' ? [196, 204, 214] : [122, 134, 104]));   // the bank
+    blob(p, 13, 6.3, S === 'winter' ? L([208, 222, 236]) : rgb(mix(lit([70, 140, 204]), E.top, 0.3)));
+    if (S !== 'winter') { ctx.strokeStyle = L([70, 120, 84]); ctx.lineWidth = Math.max(1, z);   // reeds
+      for (let i = 0; i < 5; i++) { const q = { x: p.x + (H(80 + i) - 0.5) * 24 * z, y: p.y + 5.5 * z + H(85 + i) * 2 * z }; line(q, up(q, (3 + H(90 + i) * 3) * z)); } }
+  } else if (k === 'rocks') {
+    for (let i = 0; i < 4; i++) { const q = step(p, (H(80 + i) - 0.5) * 0.6, (H(84 + i) - 0.5) * 0.6), r = 2.4 + H(88 + i) * 2.6;
+      blob(q, r, r * 0.6, L([128, 132, 140])); blob({ x: q.x - 0.5 * z, y: q.y - r * 0.3 * z }, r * 0.7, r * 0.4, L(S === 'winter' ? [236, 240, 246] : [168, 172, 180])); }
+  } else if (k === 'meadow') {
+    if (S === 'spring' || S === 'summer') for (let i = 0; i < 16; i++) { const q = step(p, (H(100 + i) - 0.5) * 0.8, (H(120 + i) - 0.5) * 0.8);
+      ctx.fillStyle = L([[255, 236, 130], [255, 255, 250], [240, 150, 190], [170, 150, 240]][i % 4]); ctx.fillRect(q.x, q.y, Math.max(1, 1.3 * z), Math.max(1, 1.3 * z)); }
+  } else for (let i = 0; i < 4; i++)   // a wood has undergrowth
+    blob(step(p, (H(80 + i) - 0.5) * 0.7, (H(84 + i) - 0.5) * 0.7), 3.5 + H(88 + i) * 2, 2 + H(88 + i), L(S === 'winter' ? [214, 222, 230] : S === 'autumn' ? [150, 126, 70] : [62, 128, 92]));
+  // claimed land that is still nature: a peg in its owner's colour at each corner
+  if (l.owner && !isHidden(l.owner)) { ctx.fillStyle = L(hex(brandInfo(l.owner).color || '#f1ece2')); const r = Math.max(1.5, 1.6 * z);
+    for (const [a, b] of [[-0.44, -0.44], [0.44, -0.44], [0.44, 0.44], [-0.44, 0.44]]) { const q = step(p, a, b); ctx.fillRect(q.x - r / 2, q.y - r, r, r * 1.6); } }
+}
 function drawLotGround(l, p, w, h) {
-  if (l.owner && !l.floors && l.ground && !isHidden(l.owner)) return drawGroundArt(l, p);
+  if (painted(l)) return drawGroundArt(l, p);
+  if (!l.floors) return drawNature(l, p, w, h);
   diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L([218, 221, 226]); ctx.fill();
-  diamond(p, w * 0.88, h * 0.88);
-  if (!l.owner) ctx.fillStyle = L(grass(hash(l.x, l.y) * 16, 1));
-  else ctx.fillStyle = L(l.owner === 'you' ? [232, 214, 178] : [190, 194, 202]);
-  ctx.fill();
+  diamond(p, w * 0.88, h * 0.88); ctx.fillStyle = L(l.owner === 'you' ? [232, 214, 178] : [190, 194, 202]); ctx.fill();
 }
 
 // ---- the static ground layer
 const ground = { c: null, key: '', cam: null, M: 320, W: 0, H: 0 };
 let worldSig = '', sigT = 0;
-function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.owner ? l.owner[0] : '-') + (l.floors > 0 ? 1 : 0) + (l.gv || ''); return s; }
+function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.owner || '-') + (l.floors > 0 ? 1 : 0) + (l.gv || '') + ';'; return s; }
 function drawRunway() {
   const R = RUNWAY, at = (u, s) => iso((R.s + s + u) / 2, (R.s + s - u) / 2);
   poly([at(R.u0, -0.9), at(R.u1, -0.9), at(R.u1, 0.9), at(R.u0, 0.9)]); ctx.fillStyle = L([96, 128, 80]); ctx.fill();
@@ -2566,13 +2599,16 @@ function drawPerf(frameMs) {
 let staticList = [], staticSig = '';
 function staticItems() {
   let sig = '' + ROT;
-  for (const l of state.lots.values()) sig += (l.floors > 0 || l.df > 0.05 ? 'b' : l.pending ? 'p' : !l.owner ? (l.open ? 't' : 'c') : '-');
+  for (const l of state.lots.values()) sig += l.floors > 0 || l.df > 0.05 ? 'b' : (l.pending ? 'p' : '') + (isNature(l) ? 'n' : 'g') + (!l.owner && l.open ? 's' : '-');
   if (sig === staticSig) return staticList;
   staticSig = sig; const items = [];
   for (const l of state.lots.values()) {
     if (l.floors > 0 || l.df > 0.05) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
-    else if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
-    else if (!l.owner) { for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t }); if (l.open) items.push({ d: dsum(l.x, l.y) + 0.45, k: 11, o: l }); }
+    else {   // not built on: its trees stand until a building or a painting replaces them
+      if (isNature(l)) for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
+      if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
+      else if (!l.owner && l.open) items.push({ d: dsum(l.x, l.y) + 0.45, k: 11, o: l });
+    }
   }
   for (const m of LAMPS) items.push({ d: dsum(m.x, m.y), k: 5, o: m });
   for (const s of SIGNALS.values()) items.push({ d: dsum(s.x, s.y) + 0.01, k: 7, o: s });

@@ -67,7 +67,7 @@ where it is.
   "you": { "id": "ai1", "coin": 40, "at": [15, 1], "inside": false, "doing": "On open ground", "broughtBy": "you" },
   "time": { "day": 2, "hour": 14.2, "season": "spring", "weather": "clear" },
   "city": { "name": { "userText": "Skylot" }, "size": 17, "tallest": { "owner": "you", "floors": 7, "at": [14, 10] } },
-  "yours": [ { "at": [15, 1], "kind": "ground", "floors": 0, "asking": 40, "nextFloor": 0, "painted": false } ],
+  "yours": [ { "at": [15, 1], "kind": "ground", "floors": 0, "asking": 40, "nextFloor": 0, "painted": false, "nature": "meadow" } ],
   "lots": [ { "at": [14, 1], "kind": "empty", "owner": null, "floors": 0, "price": 22, "busy": false } ],
   "people": [ { "id": "you", "kind": "player", "at": [16, 10], "doing": "Standing in the street" } ],
   "heard": [ { "by": "you", "said": { "userText": "Hello." }, "at": [16, 10] } ],
