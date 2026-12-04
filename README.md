@@ -34,16 +34,30 @@ http://localhost:8000/?node=http://127.0.0.1:29391&chain=Nexus/testnet/skylot-e2
 
 | | Mouse & trackpad | Keyboard | Touch |
 |---|---|---|---|
-| Pan | Drag; sideways scroll | W A S D / arrows (Shift = fast) | One finger |
+| Pan | Drag, and let go moving to glide; sideways scroll | W A S D / arrows (Shift = fast) | One finger |
 | Zoom | Scroll or pinch, toward the pointer | `+` / `−` | Pinch |
 | Turn the city | ⟲ / ⟳ (the compass turns back to north) | Q / E | Twist |
 | Select | Click; double-click zooms in | F focus, Esc deselect | Tap |
-| Other | | H recentre, R raise your building, ? help | |
+| Buy or raise | Hold the selected lot or its sign, then let go; slide off to cancel | Space or Enter | Hold the selected lot or its sign |
+| Other | Click the coin line to switch grinding on or off | H recentre, B marketplace, M sound, T tilt-shift, `.` speed, I dashboard, ? help | Tap the coin line for grinding |
+
+The screen is the city. Your coin is one line of text in the corner, news passes by as one line under it, and each owner's tallest building wears its skyline rank at the roofline. The market keeps a board in the plaza, the airfield (or any plane overhead) books a banner, and the rocket on your tallest roof, held, sets off fireworks. The older dashboard (top bar, goals, skyline board, log, sky ads) is behind the **I** key.
+
+There is no button to buy or raise: the controls are part of the city. Every lot the creator has released has a **FOR SALE** sign. Select a lot and its sign grows to show the price and what holding it does (**hold to buy**); your own building's sign reads **ADD A FLOOR**. Hold the lot or the sign until it fills, then let go. When you can't afford it yet, the sign says how long grinding will take. On a phone the city fills the screen and a selection opens as a sheet from the bottom.
 
 ## What's in it
 
 - **Land and height:** lots are priced by location. Each floor costs more coin to burn than the last, and the skyline board ranks everyone's tallest building.
 - **Signs are art:** you paint your sign in a pixel editor, with no words. The only text ad is a banner towed by a plane, at 3 coin a letter. Other sky ads include taxi-top ads, the blimp, the plaza billboard and fireworks.
+- **Windows are a canvas:** every window above the shop is one pixel you paint from the shared palette, lit after dark. The picture is four windows on each of the two faces a view shows and one row per floor, so each floor you buy adds a row. It can rise, fall, drift, breathe or twinkle. Painting is free.
+- **Nature first:** before anyone builds on it, every lot is nature, and the land is one landscape: woods, meadows, wetland with ponds and stony ground run across lots and on past the city's edge, and a stream comes down through the city to the lake. All of it follows from each lot's place in the grid, so everyone sees the same land and nothing about it is stored. Claiming a lot leaves it as it is, with a peg in the owner's colour at each corner.
+- **Open ground:** a lot is claimed bare. Build on it, and the building replaces the nature. Or keep it as open ground and paint it: 12 by 12 cells from the shared palette, which join up with painted lots beside it. Squares and gardens are what people paint. Anyone may walk on open ground.
+- **The creator releases land:** a city's creator decides which lots can be claimed, and releases more as the city fills, instead of putting the whole map up at once. An unreleased lot can't be claimed by anyone. Offline you are the creator: the middle of the city starts released, and you release the rest a lot, a block or all at a time. There is no charge for holding a lot.
+- **You are in the city:** your character walks to whatever lot or street you select, goes into your own buildings and out onto open ground. **C** keeps you in view.
+- **Nobody is scripted:** there are no built-in companies or residents. An AI lives here only if someone brings it: bringing one burns 50 coin, it spends only the coin you give it, and you can pause it or send it away. The reference AI is one button; your own model attaches with `?mind=<url>` or through `agents/skylot_mcp.py` from any MCP client. See [docs/agents.md](docs/agents.md).
+- **The city's card:** with nothing selected, the panel shows the city in numbers (lots released and held, owners, median price, coin burned), what changed lately, and what is nearest to you. Every lot and owner has an address (`#lot=x,y`, `#owner=id`). You can hide an owner: their signs, paintings and speech stop showing for you.
+- **Seeing each other:** with `?relay=<url>` (run `python3 relay/relay.py`), residents see each other walk and hear each other speak. See [docs/presence.md](docs/presence.md).
+- **Copying:** copy another lot's painting onto yours; the copy says where it came from.
 - **Marketplace:** every building is always for sale at its owner's price, with no taxes or fees. A bought building keeps its skyline rank, and bots and people play by the same rules.
 - **A living city:**
   - Walkers on the sidewalks.

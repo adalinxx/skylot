@@ -75,6 +75,10 @@ class Tx {
   burn(amount) {
     return this.pay(BURN, amount);
   }
+  /** Names the lot's release record unchanged, as a claim does: the creator has released it. */
+  open(key) {
+    return this.write(`open/${key}`, "1", "1");
+  }
   ok(timestamp = NOW) {
     return run(context(body(this.actions, this.signers, this.coin), { timestamp }));
   }
@@ -85,6 +89,7 @@ const bld = (floors, style, at) => `${floors} ${style} ${at}`;
 const claim = (who, key, burn) =>
   by(who)
     .write(`lot/${key}`, undefined, lot(who, 500))
+    .open(key)
     .write(`bld/${key}`, undefined, bld(1, "glass", NOW))
     .burn(burn);
 const raise = (old, next, burn, signer = ALICE) =>
@@ -117,20 +122,21 @@ test("every lot in rules.json costs exactly its price, and streets can't be clai
 test("a claim burns its price and builds one floor, signed by the new holder", () => {
   assert.ok(claim(ALICE, "1,1", 20).ok());
   assert.ok(claim(ALICE, "1,1", 12).burn(8).ok());
-  assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).write("bld/1,1", undefined, bld(1, "glass", NOW)).ok());
-  assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).burn(20).ok());
+  assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").write("bld/1,1", undefined, bld(1, "glass", NOW)).ok());
+  assert.ok(by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").burn(20).ok(), "a claim may leave the lot bare");
+  assert.ok(!by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).burn(20).ok(), "a lot is claimed only once it is released");
   assert.ok(
-    !by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).write("bld/1,1", undefined, bld(2, "glass", NOW)).burn(34).ok(),
+    !by(ALICE).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").write("bld/1,1", undefined, bld(2, "glass", NOW)).burn(34).ok(),
   );
   assert.ok(
-    !by(BOB).write("lot/1,1", undefined, lot(ALICE, 9)).write("bld/1,1", undefined, bld(1, "glass", NOW)).burn(20).ok(),
+    !by(BOB).write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1").write("bld/1,1", undefined, bld(1, "glass", NOW)).burn(20).ok(),
   );
   // Two claims burn the sum.
   const two = (burn) =>
     by(ALICE)
-      .write("lot/1,1", undefined, lot(ALICE, 9))
+      .write("lot/1,1", undefined, lot(ALICE, 9)).open("1,1")
       .write("bld/1,1", undefined, bld(1, "glass", NOW))
-      .write("lot/7,7", undefined, lot(ALICE, 9))
+      .write("lot/7,7", undefined, lot(ALICE, 9)).open("7,7")
       .write("bld/7,7", undefined, bld(1, "stone", NOW))
       .burn(burn);
   assert.ok(!two(103).ok());
@@ -143,7 +149,7 @@ test("lot keys and values have one spelling", () => {
   }
   for (const value of [ALICE, `${ALICE}@0`, `${ALICE}@01`, `${ALICE}@`, `${ALICE}@5@6`, "@5", "alice@5", `${ALICE}@-1`, ""]) {
     assert.ok(
-      !by(ALICE).write("lot/1,1", undefined, value).write("bld/1,1", undefined, bld(1, "glass", NOW)).burn(20).ok(),
+      !by(ALICE).write("lot/1,1", undefined, value).open("1,1").write("bld/1,1", undefined, bld(1, "glass", NOW)).burn(20).ok(),
       JSON.stringify(value),
     );
   }
@@ -187,7 +193,7 @@ test("a lot held by the burn address is bought on top of every burn", () => {
   const tx = (burned) =>
     by(BOB)
       .write("lot/1,1", lot(BURN, 30), lot(BOB, 9))
-      .write("lot/2,1", undefined, lot(BOB, 9))
+      .write("lot/2,1", undefined, lot(BOB, 9)).open("2,1")
       .write("bld/2,1", undefined, bld(1, "glass", NOW))
       .burn(burned);
   assert.ok(tx(52).ok());
@@ -230,7 +236,8 @@ test("only the lot's signing holder builds", () => {
   assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(BOB, 20)).write("bld/1,1", ...up).burn(14).ok());
   assert.ok(by(ALICE, BOB).write("lot/1,1", lot(ALICE, 20), lot(BOB, 20)).write("bld/1,1", ...up).burn(14).ok());
   // A building is created only with its lot.
-  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", undefined, bld(1, "glass", NOW)).ok());
+  assert.ok(by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", undefined, bld(1, "glass", NOW)).ok(), "the first floor is free on a bare lot");
+  assert.ok(!by(ALICE).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("bld/1,1", undefined, bld(2, "glass", NOW)).burn(14).ok());
 });
 
 test("building values have one spelling", () => {
@@ -306,4 +313,31 @@ test("chain/spec.json names the committed module, which is this build", () => {
   assert.equal(spec.maxNumberOfTransactionsPerBlock, 1000);
   assert.equal(spec.maxStateGrowth, 1000000);
   assert.equal(spec.maxBlockSize, 1000000);
+});
+
+test("the creator founds the city and releases its lots", () => {
+  assert.ok(by(ALICE).write("city/creator", undefined, ALICE).ok());
+  assert.ok(!by(BOB).write("city/creator", undefined, ALICE).ok());
+  assert.ok(by(ALICE).write("city/creator", ALICE, BOB).ok());
+  assert.ok(!by(BOB).write("city/creator", ALICE, BOB).ok());
+  const as = (who) => by(who).write("city/creator", ALICE, ALICE);
+  assert.ok(as(ALICE).write("open/1,1", undefined, "1").write("open/2,1", undefined, "1").ok());
+  assert.ok(as(ALICE).write("open/1,1", "1").ok());
+  assert.ok(!as(BOB).write("open/1,1", undefined, "1").ok());
+  assert.ok(!by(ALICE).write("open/1,1", undefined, "1").ok());
+  // A claimant can't release the lot in the claim itself.
+  assert.ok(!by(BOB).write("lot/1,1", undefined, lot(BOB, 9)).write("open/1,1", undefined, "1").burn(20).ok());
+});
+
+test("paintings and resident slots", () => {
+  const paint = (who, value) => by(who).write("lot/1,1", lot(ALICE, 20), lot(ALICE, 20)).write("art/1,1", undefined, value);
+  assert.ok(paint(ALICE, "rise;0055aa00;;2,1").ok());
+  assert.ok(!paint(ALICE, "<svg>").ok());
+  assert.ok(!paint(ALICE, "a".repeat(rules.artMaxBytes + 1)).ok());
+  assert.ok(!paint(BOB, "still;00").pay(ALICE, 20).ok());
+  const slot = `res/${ALICE}/ada`;
+  assert.ok(by(ALICE).write(slot, undefined, "commitment").burn(rules.residentCost).ok());
+  assert.ok(!by(ALICE).write(slot, undefined, "commitment").burn(rules.residentCost - 1).ok());
+  assert.ok(by(ALICE).write(slot, "commitment", "next").ok());
+  assert.ok(!by(BOB).write(slot, "commitment", "mine").ok());
 });

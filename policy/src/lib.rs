@@ -2,14 +2,23 @@
 //!
 //! The contract is `docs/chain.md` ("Records" and "Rules the policy
 //! enforces"); every number is from `chain/rules.json`, embedded in
-//! `rules.rs`. Four key shapes are allowed, and any other key is refused:
+//! `rules.rs`. Seven key shapes are allowed, and any other key is refused:
 //!
-//! - `lot/<x>,<y>`: `<holder>@<price>`. Claimed by burning the lot's price,
-//!   with its building created in the same transaction. The holder may change
-//!   it in any way but delete it; anyone else may take it by paying the old
-//!   holder its listed price in the same transaction.
+//! - `city/creator`: the address of the city's creator. Whoever writes it
+//!   first is the creator; only they hand it on.
+//! - `open/<x>,<y>`: `1` once the creator has released the lot for claiming.
+//!   Only the creator writes it; anyone may name it unchanged.
+//! - `lot/<x>,<y>`: `<holder>@<price>`. A released lot is claimed by burning
+//!   its price. The holder may change it in any way but delete it; anyone
+//!   else may take it by paying the old holder its listed price in the same
+//!   transaction.
 //! - `bld/<x>,<y>`: `<floors> <style> <at>`, written only alongside an action
 //!   on `lot/<x>,<y>` whose new holder signs. Each new floor burns its cost.
+//! - `art/<x>,<y>`: the lot's painting (windows and ground), written by the
+//!   lot's holder: up to `ART_MAX_BYTES` of digits, lowercase letters, `;`
+//!   and `,`.
+//! - `res/<a>/<name>`: a resident slot, opened by `<a>` burning
+//!   `RESIDENT_COST`.
 //! - `user/<a>/brand`: `<a>` signs; at most 32 KB, never an SVG.
 //! - `user/<a>/<anything>`: `<a>` signs; at most 4 KB.
 //!
@@ -47,7 +56,11 @@ fn check(context: &[u8]) -> Option<()> {
         let action = action?;
         let owed = match Key::parse(action.key)? {
             Key::Lot(lot) => check_lot(&body, &action, &lot)?,
+            Key::Creator => check_creator(&body, &action).map(|()| 0)?,
+            Key::Open(lot) => check_open(&body, &action, &lot).map(|()| 0)?,
             Key::Building(lot) => check_building(&body, &action, &lot, now)?,
+            Key::Art(lot) => check_art(&body, &action, &lot).map(|()| 0)?,
+            Key::Resident { owner } => check_resident(&body, &action, owner)?,
             Key::User { owner, brand } => check_user(&body, &action, owner, brand).map(|()| 0)?,
         };
         burn = burn.checked_add(owed)?;
@@ -85,8 +98,12 @@ impl<'a> Lot<'a> {
 }
 
 enum Key<'a> {
+    Creator,
+    Open(Lot<'a>),
     Lot(Lot<'a>),
     Building(Lot<'a>),
+    Art(Lot<'a>),
+    Resident { owner: &'a [u8] },
     User { owner: &'a [u8], brand: bool },
 }
 
@@ -95,8 +112,26 @@ impl<'a> Key<'a> {
         if let Some(coordinates) = key.strip_prefix(b"lot/") {
             return Some(Key::Lot(Lot::parse(coordinates)?));
         }
+        if key == CREATOR_KEY {
+            return Some(Key::Creator);
+        }
+        if let Some(coordinates) = key.strip_prefix(b"open/") {
+            return Some(Key::Open(Lot::parse(coordinates)?));
+        }
         if let Some(coordinates) = key.strip_prefix(b"bld/") {
             return Some(Key::Building(Lot::parse(coordinates)?));
+        }
+        if let Some(coordinates) = key.strip_prefix(b"art/") {
+            return Some(Key::Art(Lot::parse(coordinates)?));
+        }
+        // `res/<a>/<name>`, with neither part empty and no further slash.
+        if let Some(rest) = key.strip_prefix(b"res/") {
+            let slash = rest.iter().position(|&byte| byte == b'/')?;
+            let (owner, name) = (&rest[..slash], &rest[slash + 1..]);
+            if owner.is_empty() || name.is_empty() || name.contains(&b'/') {
+                return None;
+            }
+            return Some(Key::Resident { owner });
         }
         // `user/<a>/<rest>`, with neither part empty.
         let rest = key.strip_prefix(b"user/")?;
@@ -116,6 +151,9 @@ pub fn lot_value(value: &[u8]) -> Option<(&[u8], u64)> {
     let price = price.filter(|&price| price >= 1)?;
     is_address(holder).then_some((holder, price))
 }
+
+/// The record naming the city's creator.
+pub const CREATOR_KEY: &[u8] = b"city/creator";
 
 /// A building value, `<floors> <style> <at>`: 1 ≤ floors ≤ `MAX_FLOORS`, a
 /// known style, and `at` a canonical decimal.
@@ -150,9 +188,10 @@ fn check_lot(body: &Body, action: &Action, lot: &Lot) -> Option<u128> {
     // The new value carries a holder and a price; deleting is refused.
     lot_value(action.new_value?)?;
     let Some(old) = action.old_value else {
-        // A claim: the same transaction creates the building at one floor.
-        let created = find(body, b"bld/", lot.coordinates)?;
-        if created.old_value.is_some() || building(created.new_value?)?.0 != 1 {
+        // A claim: the creator has released the lot, shown by naming its
+        // release record unchanged.
+        let release = find(body, b"open/", lot.coordinates)?;
+        if release.old_value.is_none() || release.new_value != release.old_value {
             return None;
         }
         return Some(lot.price as u128);
@@ -169,6 +208,59 @@ fn check_lot(body: &Body, action: &Action, lot: &Lot) -> Option<u128> {
     Some(if holder == BURN { price as u128 } else { 0 })
 }
 
+/// The creator record. Whoever first writes it, naming themselves, is the
+/// city's creator. Anyone may name it unchanged; only the creator hands it on,
+/// and it is never deleted.
+fn check_creator(body: &Body, action: &Action) -> Option<()> {
+    let new = action.new_value.filter(|new| is_address(new))?;
+    match action.old_value {
+        None => body.is_signer(new),
+        Some(old) if old == new => Some(()),
+        Some(old) => body.is_signer(old),
+    }
+}
+
+/// A release record. The creator releases a lot for claiming by writing `1`,
+/// and may withdraw it by deleting the record, shown by naming the creator
+/// record unchanged and signing as the address it holds. Anyone may name a
+/// release unchanged, which is how a claim shows its lot is released.
+fn check_open(body: &Body, action: &Action, _lot: &Lot) -> Option<()> {
+    if action.old_value.is_some() && action.new_value == action.old_value {
+        return Some(());
+    }
+    if action.new_value.is_some_and(|new| new != b"1") {
+        return None;
+    }
+    let creator = find(body, CREATOR_KEY, b"")?;
+    let holder = creator.old_value.filter(|&old| creator.new_value == Some(old))?;
+    body.is_signer(holder)
+}
+
+/// A painting write: only the lot's holder paints, shown by an action on the
+/// lot, and the value is short and plain.
+fn check_art(body: &Body, action: &Action, lot: &Lot) -> Option<()> {
+    let deed = find(body, b"lot/", lot.coordinates)?;
+    body.is_signer(lot_value(deed.new_value?)?.0)?;
+    let Some(value) = action.new_value else {
+        return Some(());
+    };
+    let plain = |&byte: &u8| byte.is_ascii_digit() || byte.is_ascii_lowercase() || byte == b';' || byte == b',';
+    (value.len() <= ART_MAX_BYTES && value.iter().all(plain)).then_some(())
+}
+
+/// A resident slot write; returns the burn it owes. Opening a slot burns
+/// `RESIDENT_COST`; its owner may rewrite or delete it freely.
+fn check_resident(body: &Body, action: &Action, owner: &[u8]) -> Option<u128> {
+    body.is_signer(owner)?;
+    let Some(value) = action.new_value else {
+        return Some(0);
+    };
+    if value.len() > RESIDENT_MAX_BYTES {
+        return None;
+    }
+    Some(if action.old_value.is_none() { RESIDENT_COST as u128 } else { 0 })
+}
+
 /// A building write; returns the burn it owes.
 fn check_building(body: &Body, action: &Action, lot: &Lot, now: i64) -> Option<u128> {
     let (floors, _style, at) = building(action.new_value?)?;
@@ -176,8 +268,8 @@ fn check_building(body: &Body, action: &Action, lot: &Lot, now: i64) -> Option<u
     let deed = find(body, b"lot/", lot.coordinates)?;
     body.is_signer(lot_value(deed.new_value?)?.0)?;
     let Some(old) = action.old_value else {
-        // Created with its lot, at one floor.
-        if floors != 1 || deed.old_value.is_some() {
+        // The first floor is free, on a lot its holder has kept bare till now.
+        if floors != 1 {
             return None;
         }
         recent(at, now)?;

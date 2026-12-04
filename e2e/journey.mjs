@@ -118,6 +118,11 @@ try {
   await lands("the faucet pays Bob 3000", faucet, pay(bob, 3000n), async () => (await balance(bob)) === 3000n);
 
   const [x, y] = [7, 7], price = S.lotPrice(x, y);
+  await refused("Alice claims a lot nobody has released", alice, S.claim(x, y, alice.address, 500n, "glass", Date.now()), async () => !!(await lotAt(x, y)));
+  const city = async () => S.city(await state());
+  await lands("the faucet founds the city", faucet, S.found(faucet.address), async () => (await city()).creator === faucet.address);
+  await refused("Alice releases a lot, though she is not the creator", alice, S.release(faucet.address, [[x, y]]), async () => (await city()).open.has(`${x},${y}`));
+  await lands(`the creator releases (${x},${y})`, faucet, S.release(faucet.address, [[x, y]]), async () => (await city()).open.has(`${x},${y}`));
   await refused("Alice underpays the lot's burn", alice,
     { ...S.claim(x, y, alice.address, 500n, "glass", Date.now()), payments: [{ to: S.BURN, amount: price - 1n }] },
     async () => !!(await lotAt(x, y)));

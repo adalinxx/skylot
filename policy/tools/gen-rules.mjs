@@ -31,6 +31,10 @@ pub const MAX_FLOORS: u64 = ${rules.maxFloors};
 pub const TIME_WINDOW_MS: u64 = ${rules.timeWindowMs};
 pub const BRAND_MAX_BYTES: usize = ${rules.brandMaxBytes};
 pub const USER_MAX_BYTES: usize = ${rules.userMaxBytes};
+pub const ART_MAX_BYTES: usize = ${rules.artMaxBytes};
+/// The burn to open a resident slot (\`res/<a>/<name>\`).
+pub const RESIDENT_COST: u64 = ${rules.residentCost};
+pub const RESIDENT_MAX_BYTES: usize = ${rules.residentMaxBytes};
 /// The burn address: coin credited to it never moves.
 pub const BURN: &[u8] = b"${rules.burn}";
 
