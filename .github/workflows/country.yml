@@ -36,7 +36,7 @@ jobs:
       - name: The page's client, judged by the built module
         env:
           RULES_WASM: ${{ runner.temp }}/out/skylot_country.wasm
-        run: node --test country/test/
+        run: node --test country/test/client.test.mjs
       - name: The committed module is the one this source builds
         run: cmp "$RUNNER_TEMP/out/skylot_country.wasm" country/chain/skylot_country.wasm
 

@@ -11,7 +11,7 @@ One Lattice chain holds a country of many cities, each with a map of its own.
 
 ```bash
 (cd policy && cargo test)          # the rules
-node --test test/                  # the client against the built rules
+node --test test/client.test.mjs                  # the client against the built rules
 LATTICE=<lattice> node ../e2e/country.mjs   # people in a country on two real nodes
 ```
 
