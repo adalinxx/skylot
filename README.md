@@ -1,17 +1,31 @@
 # Skylot
 
-A browser city tycoon about advertising and height. Buy a lot, burn coin to raise your tower above the skyline, and paint a pixel-art sign the whole city can see. Every building is always for sale at the price its owner sets.
+A city in the browser that you walk through and build. Claim ground, design your own building block by block, and give it a door that leads to your own site, game or app. Play it at **https://adalinxx.github.io/skylot/**.
 
-![Skylot by day](screenshots/day.png)
+![The city](screenshots/city.png)
 
-> **Prototype.** This is an offline, single-file prototype that tests whether the skyline race is fun. Rivals are simulated, and there is no chain or server yet.
+> **Preview.** Your city is kept in your own browser, so everyone has their own for now. Coin is play money, work is a timer, and the other buyers are simulated.
 
 ## Play
 
-Download or clone the repo, then open `index.html` in a browser. There's no build step and no server.
+There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on it.**
 
-- `index.html?demo` starts with a built-up lot.
-- Press `?` in the game for every control.
+- **Walk:** tap the ground, or use the arrows or W A S D.
+- **Claim:** tap free ground, then **Make it yours**.
+- **Build:** on your own lot, take a block, the hammer or the brush from the cloth and use it on the lot. The handle above adds a floor.
+- **Door:** tap your door to name it and say where it leads.
+- **Price:** tap the price tag. Nothing is for sale until its owner puts a price on it.
+- **Visit:** tap a door, then **Step in**.
+- **Grow the city:** whoever holds land beside wild land can open nine more lots there, in every direction.
+- **Talk:** tap yourself, or press T.
+
+The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it.
+
+`?fresh` is a blank city that is not kept. `?alone` leaves out the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
+
+# The older game
+
+The first version, with panels, a marketplace and a skyline race, is still here: `?offline` plays it (`?demo` starts with a built-up lot, `?` in the game lists the controls), and the rest of this page describes it.
 
 ## Chain mode
 
@@ -23,8 +37,8 @@ python3 -m http.server 8000          # from the repo root
 http://localhost:8000/?node=http://127.0.0.1:29391&chain=Nexus/testnet/skylot-e2e
 ```
 
-- `?node=<url>&chain=<path>` turns chain mode on. `DEFAULT_NODE` / `DEFAULT_CHAIN` near the top of the script default to the testnet chain. `?sponsor=<url>` names another fee sponsor (default `DEFAULT_SPONSOR`).
-- `?offline` forces the offline game. Without a node and chain, the page is the offline game, and it still opens from `file://`.
+- `?node=<url>&chain=<path>` turns chain mode on (either one is enough). `DEFAULT_NODE` / `DEFAULT_CHAIN` near the top of the script default to the testnet chain. `?sponsor=<url>` names another fee sponsor (default `DEFAULT_SPONSOR`).
+- `?offline` opens the older game without a chain; it also opens from `file://`.
 - **Wallet:** **Connect with Selfhold** uses Selfhold for Chrome where it's installed, else Selfhold's passkey window (wallet.selfhold.app). Nobody hands out coin, on testnet as on mainnet. Switch on **Grinding coin** (it starts off, and the page remembers your choice) and the page grinds coin while you're connected: your device (its GPU through WebGPU, else processor cores) mines shares for the fee sponsor beside the node, which pays your address in coin each time your earnings reach its payout threshold. The chip shows the rate and what you've earned; grinding pauses while Selfhold writes for you. Selfhold's window can also pay a single write's fee and up to 1000 coin of its burn with work. Selling a building earns coin too. Until you connect, the city is read-only.
 - **Handles:** owners show as their verified @handle from [Moniker](https://app.moniker.bio/), else their brand's name (cleaned so it can't pose as a handle), else their short account ID.
 - **Comments:** select a building to talk about it. Each building has its own [Riposte](https://github.com/adalinxx/riposte) thread, and the city has one when nothing is selected; comments are signed in Selfhold's window and need no coin. Riposte runs on its own chain, so offline play has comments too: one thread, **Talk about Skylot**, shared by everyone. No moderators are set yet.

@@ -5,13 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skylot</title>
-<!--
-  PROTOTYPE — throwaway build for design/game-brief.md, build order step 1:
-  "Offline prototype: map, buy a lot, burn to rise, signs seen from a distance,
-  Curios walking. Is the skyline race fun?"
-  No chain: Lattice writes are simulated with a short publish delay.
-  All tuning values live in CFG below.
--->
+<meta name="description" content="A city you walk through and build. Claim land, design your own building block by block, and put a door on it that leads to your own site.">
+<!-- A preview: the city is kept in your browser, coin is play money and other buyers are simulated. All tuning values live in CFG below. -->
 <style>
   :root {
     --bg: #0d0f14; --panel: #14171e; --panel-2: rgba(255,255,255,.07); --ink: #f5f6f8; --ink-soft: #99a1b0;
@@ -233,8 +228,12 @@ const CFG = {
 // A city is founded with a name and a size; everything in it is made by the
 // people who live there. Offline the two are saved in this browser and travel
 // as a link (#w=...). On chain they belong in the chain's rules.
+// The page is the hands-on city (play.js): no buttons, act on the thing itself. The older game with panels
+// is ?offline (or ?demo), and the city read from a chain is ?node=<url>&chain=<path>.
+const PLAYING = (q => q.has('play') || !['offline', 'demo', 'node', 'chain'].some(k => q.has(k)))(new URLSearchParams(location.search));
 const WORLD = (() => {
   const read = t => { try { const o = JSON.parse(t); return { name: String(o.name || 'Skylot').slice(0, 24), size: [9, 17, 25].includes(o.size) ? o.size : 17 }; } catch (_) { return null; } };
+  if (PLAYING) return { name: 'Skylot', size: 65 };   // room to grow: 256 blocks, of which four are the city at first
   if (!new URLSearchParams(location.search).has('offline')) return { name: 'Skylot', size: CFG.gridSize };   // on chain the city is the chain's
   const m = /[#&]w=([^&]+)/.exec(location.hash);
   if (m) { try { const w = read(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (w) return w; } catch (_) { /* not a world link */ } }
@@ -261,7 +260,7 @@ const DEFAULT_NODE = 'https://lattice-testnet-apps-iad.fly.dev', DEFAULT_CHAIN =
 const DEFAULT_SPONSOR = 'https://lattice-testnet-apps-iad.fly.dev:8650/sponsor', SPONSOR_MOST = 1000;
 const CHAIN = (() => {
   const q = new URLSearchParams(location.search), node = q.get('node') || DEFAULT_NODE, path = q.get('chain') || DEFAULT_CHAIN, sponsor = q.get('sponsor') || DEFAULT_SPONSOR;
-  return { on: !q.has('offline') && !!node && !!path, node, path, sponsor, bridge: null, lib: null, wallet: undefined, me: null,
+  return { on: !PLAYING && !q.has('offline') && !!node && !!path, node, path, sponsor, bridge: null, lib: null, wallet: undefined, me: null,
     balance: null, fee: null, synced: false, error: null, hasBrand: false, brandKey: '', handles: new Map(), youName: '' };
 })();
 // Tells the module what to load: the chain client in chain mode; offline over
@@ -271,7 +270,13 @@ else if (/^https?:$/.test(location.protocol)) window.SKYLOT_BRIDGE = {};
 
 // ---------------------------------------------------------------- WORLD
 const N = CFG.gridSize, MID = (N - 1) / 2;
-const isStreet = (x, y) => x % CFG.streetEvery === 0 || y % CFG.streetEvery === 0;
+const onRoad = (x, y) => x % CFG.streetEvery === 0 || y % CFG.streetEvery === 0;
+// The hands-on city starts as the four middle blocks and grows a block at a time (growCity). Beyond
+// it the land is wild and has no roads, but for the two that come in from the highway. null: every block is in.
+const CITY = PLAYING ? new Set([[-1, -1], [-1, 0], [0, -1], [0, 0]].map(b => b.map(v => v + MID / CFG.streetEvery).join())) : null;
+const besideBlock = v => v % CFG.streetEvery ? [Math.floor(v / CFG.streetEvery)] : [v / CFG.streetEvery - 1, v / CFG.streetEvery];
+const isStreet = (x, y) => onRoad(x, y) && (!CITY || (y === MID && x >= MID) || (x === MID && y <= MID) || besideBlock(x).some(a => besideBlock(y).some(b => CITY.has(a + ',' + b))));
+const isCross = (x, y) => x % CFG.streetEvery === 0 && y % CFG.streetEvery === 0;
 const isMain = (x, y) => x === MID || y === MID;
 const inGrid = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
 const key = (x, y) => x + ',' + y;
@@ -299,7 +304,7 @@ const state = {
 };
 
 for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
-  if (!isStreet(x, y)) state.lots.set(key(x, y), {
+  if (!onRoad(x, y)) state.lots.set(key(x, y), {
     x, y, owner: null, floors: 0, df: 0, style: 'glass', sign: null,
     open: false, rentedBy: null, rentDays: 0, rentPrice: 0, viewsToday: 0, viewsYesterday: 0, lastView: -99, reachedAt: 0, pending: null,
   });
@@ -320,7 +325,7 @@ function neighborFloors(l) {
 }
 function lotPrice(l) {
   if (CHAIN.lib) return Number(CHAIN.lib.lotPrice(l.x, l.y));   // on chain: rules.json, by location only
-  const d = Math.hypot(l.x - MID, l.y - MID) / Math.hypot(MID, MID);
+  const R = PLAYING ? 8 : MID, d = Math.min(1, Math.hypot(l.x - MID, l.y - MID) / Math.hypot(R, R));
   const center = 1 + CFG.centerWeight * (1 - d) ** 1.5;
   const main = facesMain(l) ? CFG.mainStreetBonus : 1;
   return Math.round(CFG.lotBasePrice * center * main * (1 + neighborFloors(l) * CFG.neighborFloorBonus));
@@ -372,7 +377,8 @@ function write(l, label, apply) {
 
 // ---------------------------------------------------------------- CURIOS
 const streets = []; for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (isStreet(x, y)) streets.push([x, y]);
-const edges = streets.filter(([x, y]) => x === 0 || y === 0 || x === N - 1 || y === N - 1);
+const isEdge = (x, y) => CITY ? isCross(x, y) && (n => n > 0 && n < 4)(besideBlock(x).flatMap(a => besideBlock(y).map(b => a + ',' + b)).filter(b => CITY.has(b)).length) : x === 0 || y === 0 || x === N - 1 || y === N - 1;
+const edges = streets.filter(([x, y]) => isEdge(x, y));
 // Walkers arrive from the edge of town or step out of a building door, fade in,
 // and at the end of their walk go into a building (fade out).
 function spawnCurio(c) {
@@ -423,7 +429,7 @@ const isHwyEnd = (x, y) => HWY_ENDS.some(e => e.x === x && e.y === y);
 const closedFor = (x, y) => state.closed && state.closed.has(key(x, y));
 const roadOK = (c, x, y) => inGrid(x, y) ? isStreet(x, y) && !closedFor(x, y) : !!c.hwy && isHighway(x, y);
 // Bus stops on the main streets; the shelter is on side (sx, sy) of the road.
-const BUS_STOPS = [{ x: MID, y: 2, sx: 1, sy: 0 }, { x: MID, y: N - 3, sx: -1, sy: 0 }, { x: 2, y: MID, sx: 0, sy: -1 }, { x: N - 3, y: MID, sx: 0, sy: 1 }].map(b => ({ ...b, waiting: 2 }));
+const BUS_STOPS = (b => [{ x: MID, y: MID - b, sx: 1, sy: 0 }, { x: MID, y: MID + b, sx: -1, sy: 0 }, { x: MID - b, y: MID, sx: 0, sy: -1 }, { x: MID + b, y: MID, sx: 0, sy: 1 }])(PLAYING ? 3 : MID - 2).filter(b => isStreet(b.x, b.y)).map(b => ({ ...b, waiting: 2 }));
 function spawnTaxi(i, kind = 'taxi') {
   const [x, y] = streets[Math.floor(Math.random() * streets.length)];
   const K = VK[kind];
@@ -599,12 +605,11 @@ function rebuildAttraction() {
 // Walkers follow the street grid but keep to the sidewalk on one side (WALK_OFF
 // from the centre line). At a corner they stay on their side; at intersections
 // they sometimes cross on the crosswalk. The side offset eases over each turn.
-const isCross = (x, y) => x % CFG.streetEvery === 0 && y % CFG.streetEvery === 0;
 // Traffic signals at every junction where three or four roads meet. Each runs a
 // fixed cycle (green x, amber, green y, amber) with its own offset.
 const SIGNALS = new Map();
 for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y < N; y += CFG.streetEvery)
-  if (DIRS.filter(([dx, dy]) => inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)).length >= 3) SIGNALS.set(key(x, y), { x, y, off: hash(x, y, 41) * CFG.signalCycleSec });
+  if (isStreet(x, y) && DIRS.filter(([dx, dy]) => inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)).length >= 3) SIGNALS.set(key(x, y), { x, y, off: hash(x, y, 41) * CFG.signalCycleSec });
 // State for traffic moving along axis ax (0 = x, 1 = y): 'g', 'y' or 'r'.
 function signalState(x, y, ax) {
   const s = SIGNALS.get(key(x, y)); if (!s) return 'g';
@@ -807,7 +812,7 @@ function releaseLots(lots, open = true) {
 }
 function claimLot(l, id) {
   const p = lotPrice(l); if (l.owner || l.pending || !l.open || coinOf(id) < p) return false;
-  payTo(id, -p); state.burned += p; l.owner = id; l.ask = Math.round(p * CFG.askDefault);
+  payTo(id, -p); state.burned += p; l.owner = id; l.ask = PLAYING ? 0 : Math.round(p * CFG.askDefault);
   write(l, 'Claiming', () => { logEvent('claim', l, id, { coin: p }); if (id === 'you') { SFX.build(); note(`The lot at (${l.x},${l.y}) is yours, listed at ${l.ask} coin. Build on it, or keep it as open ground and paint it.`); } renderPanel(); });
   return true;
 }
@@ -815,7 +820,7 @@ function raiseLot(l, id) {
   const c = l.floors ? floorCost(l) : 0; if (l.owner !== id || l.pending || !isFinite(c) || coinOf(id) < c) return false;
   payTo(id, -c); state.burned += c;
   write(l, l.floors ? 'Raising' : 'Building', () => { l.floors++; if (l.floors === 1) for (const c of state.curios) if (c.roam && Math.round(c.rx) === l.x && Math.round(c.ry) === l.y) c.roam = null;   // whoever stood on the open ground steps back to the street
-    l.reachedAt = state.time; if (c) l.ask = (l.ask || 0) + Math.round(c * CFG.askDefault); if (id === 'you' && !l.sign) l.sign = { ...state.you.brand };
+    l.reachedAt = state.time; if (c && (l.ask || !PLAYING)) l.ask = (l.ask || 0) + Math.round(c * CFG.askDefault); if (id === 'you' && !l.sign) l.sign = { ...state.you.brand };
     logEvent('raise', l, id, { floors: l.floors }); if (id === 'you') { SFX.build(); const u = UNLOCKS[l.floors]; if (u) note(`Unlocked ${u} on your tower.`); } renderPanel(); });
   return true;
 }
@@ -1904,16 +1909,23 @@ for (let x = -OUT; x < N + OUT; x++) for (let y = -OUT; y < N + OUT; y++) {
   for (const t of treesOn(x, y, n, 0.8, x * 131 + y * 7)) { t.fade = Math.max(0, 1 - outDist(x, y) / OUT); OUT_TREES.push(t); }
 }
 OUT_TREES.sort((a, b) => (a.x + a.y) - (b.x + b.y));
-const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y < N; y += CFG.streetEvery) LAMPS.push({ x: x + 0.32, y: y + 0.32 });
+const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y < N; y += CFG.streetEvery) if (isStreet(x, y)) LAMPS.push({ x: x + 0.32, y: y + 0.32 });
 // Benches on the sidewalk beside some empty lots, with someone
 // sitting on them by day now and then.
 const BENCHES = [];
+// Bring a block into the city: its roads, with their lamps and lights, and its lots within reach.
+function growCity(b) {
+  CITY.add(b); DIST.clear(); staticSig = ''; sigT = 0; streets.length = edges.length = LAMPS.length = 0; for (const l of state.lots.values()) delete l._door;
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { if (!isStreet(x, y)) continue; streets.push([x, y]); if (isEdge(x, y)) edges.push([x, y]);
+    if (!isCross(x, y)) continue; LAMPS.push({ x: x + 0.32, y: y + 0.32 });
+    if (!SIGNALS.has(key(x, y)) && DIRS.filter(([dx, dy]) => inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)).length >= 3) SIGNALS.set(key(x, y), { x, y, off: hash(x, y, 41) * CFG.signalCycleSec }); }
+}
 // Before anyone builds on it, every lot is nature: a wood, a meadow, a pond or
 // stony ground. Which one, and where its trees stand, follows from the lot's
 // place in the grid, so everyone sees the same land. It stays until the lot is
 // built on or its owner paints the ground.
 const natureOf = l => l.nat || (l.nat = streamDist(l.x, l.y) < 0.5 ? 'stream' : LAND.wet(l.x, l.y) > 0.72 ? 'pond' : LAND.wood(l.x, l.y) > 0.52 ? 'wood' : LAND.rock(l.x, l.y) > 0.66 ? 'rocks' : 'meadow');
-const painted = l => !!(l.owner && !l.floors && l.ground && !isHidden(l.owner) && l.ground.some(v => v));
+const painted = l => !!(l.owner && !l.floors && (l.vox || l.ground && !isHidden(l.owner) && l.ground.some(v => v)));   // vox: blocks its owner has laid (play.js)
 const isNature = l => !l.floors && !painted(l);
 const LOT_TREES = new Map();
 for (const l of state.lots.values()) {
@@ -1929,7 +1941,7 @@ function drawGroundTiles(m) {
   for (let s = -2 * OUT; s <= 2 * (N - 1 + OUT); s++) for (let x = -OUT; x < N + OUT; x++) {
     const y = s - x; if (y < -OUT || y >= N + OUT) continue;
     const p = iso(x, y); if (!onScreen(p, m)) continue;
-    if (inGrid(x, y)) { if (isStreet(x, y)) drawStreet(x, y, p, w, h); else drawLotGround(lot(x, y), p, w, h); continue; }
+    if (inGrid(x, y)) { const l = lot(x, y); if (isStreet(x, y)) { drawStreet(x, y, p, w, h); continue; } if (l) { drawLotGround(l, p, w, h); continue; } }
     if (isHighway(x, y)) { drawHighway(x, y, p, w, h); continue; }
     diamond(p, w + 0.6, h + 0.6);
     if (isLake(x, y)) {
@@ -2008,7 +2020,7 @@ function grass(v, park) {
 // Open ground its owner painted: GW x GW cells from the shared palette, edge to
 // edge, so painted lots side by side read as one piece of ground.
 function drawGroundArt(l, p) {
-  const g = l.ground, s = 1 / GW, e = s * 1.05;
+  const g = l.ground || [], s = 1 / GW, e = s * 1.05;
   for (let r = 0; r < GW; r++) for (let c = 0; c < GW; c++) { const i = g[r * GW + c], a = -0.5 + c * s, b = -0.5 + r * s;
     poly([step(p, a, b), step(p, a + e, b), step(p, a + e, b + e), step(p, a, b + e)]); ctx.fillStyle = L(i ? hex(ART_PAL[i]) : grass(hash(l.x * 13 + c, l.y * 7 + r) * 10, 1)); ctx.fill(); }
 }
@@ -2023,11 +2035,12 @@ function drawStream(x, y, p, w, h) {
 }
 // The ground of a lot nobody has built on: grass to its edges, and what grows or lies there.
 function drawNature(l, p, w, h) {
+  const wild = CITY && !CITY.has(besideBlock(l.x) + ',' + besideBlock(l.y));   // not city yet: the same grass as the country around it
   const k = natureOf(l), z = cam.z, S = SEASON(), v = hash(l.x, l.y) * 16, H = i => hash(l.x, l.y, i);
   const blob = (q, rx, ry, c) => { ctx.beginPath(); ctx.ellipse(q.x, q.y, rx * z, ry * z, 0, 0, 7); ctx.fillStyle = c; ctx.fill(); };
-  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(grass(v, 1)); ctx.fill();
+  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(grass(wild ? hash(l.x, l.y) * 10 : v, wild ? 0 : 1)); ctx.fill();
   for (let i = 0; i < 4; i++)   // rough patches of longer and shorter grass
-    blob(step(p, (H(60 + i) - 0.5) * 0.6, (H(64 + i) - 0.5) * 0.6), 5 + H(68 + i) * 5, 2.2 + H(72 + i) * 2, L(grass(v + (i % 2 ? 12 : -12), 1)));
+    blob(step(p, (H(60 + i) - 0.5) * 0.6, (H(64 + i) - 0.5) * 0.6), 5 + H(68 + i) * 5, 2.2 + H(72 + i) * 2, L(grass(v + (i % 2 ? 12 : -12), wild ? 0 : 1)));
   drawStream(l.x, l.y, p, w, h);
   if (k === 'stream') {
     for (let i = 0; i < 3; i++) { const a = (H(80 + i) - 0.5) * 0.7, b = (H(84 + i) - 0.5) * 0.7; if (streamDist(l.x + a, l.y + b) > 0.2) blob(step(p, a, b), 2.2, 1.3, L([150, 154, 160])); }
@@ -2058,7 +2071,7 @@ function drawLotGround(l, p, w, h) {
 // ---- the static ground layer
 const ground = { c: null, key: '', cam: null, M: 320, W: 0, H: 0 };
 let worldSig = '', sigT = 0;
-function computeWorldSig() { let s = ''; for (const l of state.lots.values()) s += (l.owner || '-') + (l.floors > 0 ? 1 : 0) + (l.gv || '') + ';'; return s; }
+function computeWorldSig() { let s = CITY ? CITY.size + ';' : ''; for (const l of state.lots.values()) s += (l.owner || '-') + (l.floors > 0 ? 1 : 0) + (l.gv || '') + ';'; return s; }
 function drawRunway() {
   const R = RUNWAY, at = (u, s) => iso((R.s + s + u) / 2, (R.s + s - u) / 2);
   poly([at(R.u0, -0.9), at(R.u1, -0.9), at(R.u1, 0.9), at(R.u0, 0.9)]); ctx.fillStyle = L([96, 128, 80]); ctx.fill();
@@ -2145,6 +2158,7 @@ function drawShadows() {
   ctx.fillStyle = `rgba(14,18,40,${0.28 * (1 - 0.75 * E.n) * (state.weather === 'clear' ? 1 : 0.55)})`;
   ctx.beginPath();
   for (const l of state.lots.values()) {
+    if (l.vox) { PLAY.blockShadow(l, sv); continue; }
     if (l.df <= 0.05) continue;
     const p = iso(l.x, l.y), w = TW() * 0.78, h = TH() * 0.78, len = l.df * CFG.floorPx * cam.z;
     if (!onScreen(p, len + 60)) continue;
@@ -2414,6 +2428,7 @@ function buildingBody(l, p) {
   roofProps(l, T, w, h);
 }
 function drawBuilding(l, beacons) {
+  if (l.vox) { PLAY.drawBlocks(l, beacons); return; }
   const p = iso(l.x, l.y), w0 = TW() * 0.78, h0 = TH() * 0.78, ts = topS(l), w = w0 * ts, h = h0 * ts, fp = CFG.floorPx * cam.z, H = l.df * fp;
   if (!onScreen({ x: p.x, y: p.y - H / 2 }, H + 60)) return;
   if (Math.abs(l.df - l.floors) > 0.001) buildingBody(l, p);      // growing: draw live
@@ -2634,11 +2649,11 @@ function drawPerf(frameMs) {
 let staticList = [], staticSig = '';
 function staticItems() {
   let sig = '' + ROT;
-  for (const l of state.lots.values()) sig += l.floors > 0 || l.df > 0.05 ? 'b' : (l.pending ? 'p' : '') + (isNature(l) ? 'n' : 'g') + (!l.owner && l.open ? 's' : '-');
+  for (const l of state.lots.values()) sig += l.floors > 0 || l.df > 0.05 || l.vox ? 'b' : (l.pending ? 'p' : '') + (isNature(l) ? 'n' : 'g') + (!l.owner && l.open ? 's' : '-');
   if (sig === staticSig) return staticList;
   staticSig = sig; const items = [];
   for (const l of state.lots.values()) {
-    if (l.floors > 0 || l.df > 0.05) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
+    if (l.floors > 0 || l.df > 0.05 || l.vox) items.push({ d: dsum(l.x, l.y), k: 0, o: l });
     else {   // not built on: its trees stand until a building or a painting replaces them
       if (isNature(l)) for (const t of LOT_TREES.get(l)) items.push({ d: dsum(t.x, t.y), k: 4, o: t });
       if (l.pending) items.push({ d: dsum(l.x, l.y), k: 3, o: l });
@@ -2694,6 +2709,7 @@ function draw() {
   drawBoards();
   drawActSign();
   drawFx();
+  if (window.PLAY) PLAY.draw();
   drawTooltip();
   if (perf.on) performance.measure('draw', 'draw-start');
   drawPerf(now() - t0);
@@ -2709,7 +2725,7 @@ function drawSigns(beacons) {
   ctx.strokeStyle = 'rgba(30,34,44,.9)'; ctx.lineWidth = 1.5;
   for (const l of order) {
     const s = signOf(l), mine = brandOf(l) === 'you';
-    const p = iso(l.x, l.y), top = p.y - l.df * CFG.floorPx * cam.z - TH() * 0.1;
+    const p = iso(l.x, l.y), top = p.y - (l.vox ? l.vtop / 2 : l.df) * CFG.floorPx * cam.z - TH() * 0.1;
     if (!onScreen({ x: p.x, y: top }, 120)) continue;
     const sp = artSprite(s, mine, 1.25), k = cam.z / sp.z;
     const tw = (sp.w - 20) * k, th = (sp.h - 20) * k;
@@ -2947,7 +2963,7 @@ function drawTooltip() {
 // buy or add a floor (its sign says which, and the cost). Releasing after the
 // hold fills acts; sliding off cancels. Space or Enter does the same (R still raises).
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const Z_MIN = Math.pow(2, -12 / ZOOM_RUNGS), Z_MAX = Math.pow(2, 9 / ZOOM_RUNGS);
+const Z_MIN = Math.pow(2, -12 / ZOOM_RUNGS), Z_MAX = Math.pow(2, (PLAYING ? 22 : 9) / ZOOM_RUNGS);
 const CTL = { keys: new Set(), ptrs: new Map(), gest: null, zoomT: null, panT: null, glide: null, hold: null, signBox: null, mktBox: null, flyBox: null, fwBox: null, hangar: null, wheelAcc: 0, wheelT: 0, snapAt: 0, focus: null, rot: null,
   did: { pan: false, zoom: false, turn: false } };   // what the player has already done, so the hint teaches only the rest
 let drag = null;
@@ -3703,6 +3719,7 @@ function renderPanel() {
 // http(s): modules don't load from file://.
 let talkKey = '';
 function renderTalk() {
+  if (PLAYING) return;
   const web = /^https?:$/.test(location.protocol);
   const l = CHAIN.on && CHAIN.bridge && state.selected && lot(...state.selected);
   const building = l && l.floors > 0;
@@ -4165,6 +4182,7 @@ function frame(now) {
   if (steps === 20) simAcc = 0;
   if (perf.on) performance.measure('sim', 'sim-start');
   updateCamera(dt);
+  if (window.PLAY) PLAY.frame(dt);
   draw();
   drawTurnFade();
   uiT -= dt; if (uiT <= 0) { uiT = 0.25; renderHud(); renderBoard(); renderGoals();
@@ -4229,6 +4247,7 @@ function benchDraw(n = 120) { const t = []; for (let i = 0; i < n; i++) { const 
   t.sort((x, y) => x - y); return { n, mean: +(t.reduce((s, v) => s + v, 0) / n).toFixed(2), p50: +t[n >> 1].toFixed(2), p95: +t[Math.floor(n * 0.95)].toFixed(2) }; }
 if (location.search.includes('bench')) { benchDraw(20); console.log('CURIO_BENCH ' + JSON.stringify({ ...benchDraw(), backing: cv.width + 'x' + cv.height })); }
 </script>
+<script src="play.js"></script>
 <script type="module">
 // Chain mode's bridge (see CHAIN MODE in the script above, which sets
 // window.SKYLOT_BRIDGE before this runs). Every read and write goes through
