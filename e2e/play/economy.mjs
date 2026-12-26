@@ -7,8 +7,8 @@ try {
   const paper = await js(`(()=>{const k=PLAY.lotsIn('2,2');Object.assign(k[0],{owner:'you',put:100,built:60});Object.assign(k[1],{owner:'you',built:75});Object.assign(k[2],{owner:'you',built:25});Object.assign(k[3],{owner:'you',built:0});const f=p=>{const s=PLAY.split(k[0],p);return [s.seller,...s.parts.map(q=>q[1])]};const r=[f(300),f(100),f(60)];let bad=0;for(let i=0;i<3000;i++){k[0].put=Math.random()*500|0;k[1].built=Math.random()*400|0;k[2].built=Math.random()*400|0;const p=1+Math.random()*2000|0,s=PLAY.split(k[0],p),sum=s.seller+s.parts.reduce((n,q)=>n+q[1],0);if(sum!==p||s.seller<Math.min(p,k[0].put)||s.parts.some(q=>q[1]<0))bad++}for(const l of k)Object.assign(l,{owner:null,put:0,built:0});return [r,bad]})()`);
   assert.deepEqual(paper, [[[251, 37, 12], [100], [60]], 0]);
   // rule 3: spend as much as the land cost and the next costs the same; twice as much, half
-  const land = await js(`(()=>{const l=lot(34,34),k=PLAY.blockId(l),nx=PLAY.blockId(lot(34,38)),o=l.owner;l.owner='you';const A=PLAY.landOf(k),C=PLAY.landOf(nx),r=[.5,1,2].map(m=>{l.built=A*m;return PLAY.landPrice(nx)/C});l.built=0;l.owner=o;return r})()`);
-  land.forEach((v, i) => assert.ok(Math.abs(v - [2, 1, .5][i]) < .02, "land " + land));
+  const land = await js(`(()=>{const l=lot(34,34),k=PLAY.blockId(l),nx=PLAY.blockId(lot(34,38)),o=l.owner;l.owner='you';const A=PLAY.landOf(k),C=PLAY.landOf(nx,PLAY.OF.get(k)),F=PLAY.foundPrice(nx),r=[.5,1,2].map(m=>{l.built=A*m;return PLAY.landPrice(nx)/Math.min(F,C/m)});l.built=0;l.owner=o;return r})()`);
+  land.forEach((v, i) => assert.ok(Math.abs(v - 1) < .02, "land " + land));
   // claim, build, and the price keeps up with what went in
   await js(`PLAY.P.did.claim=true;Object.assign(${L},{owner:'you',put:40,built:0,ask:80,open:true});staticSig='';sigT=0`); await b.sleep(300);
   await b.tap(...await xy("iso(31,34)")); await b.sleep(1600);
