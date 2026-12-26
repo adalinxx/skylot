@@ -14,7 +14,7 @@ import * as C from "../client/country.mjs";
 import { tip, view, volumeLoader } from "../client/state.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
-const SPEC = JSON.parse(readFileSync(here("../country/chain/spec.json"), "utf8"));
+const SPEC = { ...JSON.parse(readFileSync(here("../country/chain/spec.json"), "utf8")), premine: 10000 };   // the real chain has none: this one pays the test people
 const MODULE = here("../country/chain/skylot_country.wasm");
 const CHAIN = ["Nexus", "testnet", "country-e2e"];
 const FEE = 1n;
