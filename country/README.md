@@ -1,0 +1,19 @@
+# A shared country
+
+One Lattice chain holds a country of many cities, each with a map of its own.
+
+- `policy/`: the chain's rules, in Rust, with their tests. The table at the top
+  of `policy/src/lib.rs` lists every record and rule.
+- `chain/`: the built rules and the spec a chain is launched from. Rules can't
+  be changed once a chain starts.
+- `host-check/`: puts every case the tests judged to Lattice's own evaluator.
+- `test/`: the page's client (`../client/country.mjs`) judged by the built rules.
+
+```bash
+(cd policy && cargo test)          # the rules
+node --test test/                  # the client against the built rules
+LATTICE=<lattice> node ../e2e/country.mjs   # people in a country on two real nodes
+```
+
+The module is built by the pinned compiler in `.github/workflows/country.yml`,
+which fails if the committed one differs.

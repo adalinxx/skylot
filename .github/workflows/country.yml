@@ -3,9 +3,9 @@ name: Country rules
 on:
   push:
     branches: [main]
-    paths: ["country/**", ".github/workflows/country.yml"]
+    paths: ["country/**", "client/**", ".github/workflows/country.yml"]
   pull_request:
-    paths: ["country/**", ".github/workflows/country.yml"]
+    paths: ["country/**", "client/**", ".github/workflows/country.yml"]
 
 permissions:
   contents: read
@@ -33,6 +33,10 @@ jobs:
           name: rules
           path: ${{ runner.temp }}/out
           retention-days: 3
+      - name: The page's client, judged by the built module
+        env:
+          RULES_WASM: ${{ runner.temp }}/out/skylot_country.wasm
+        run: node --test country/test/
       - name: The committed module is the one this source builds
         run: cmp "$RUNNER_TEMP/out/skylot_country.wasm" country/chain/skylot_country.wasm
 
