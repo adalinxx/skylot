@@ -8,6 +8,7 @@ One Lattice chain holds a country of many cities, each with a map of its own.
   be changed once a chain starts.
 - `host-check/`: puts every case the tests judged to Lattice's own evaluator.
 - `test/`: the page's client (`../client/country.mjs`) judged by the built rules.
+- `../client/link.mjs` connects the page to a country; `../e2e/together.mjs` plays it with two people in two browsers, and `../e2e/country.mjs` checks the rules on two nodes.
 
 ```bash
 (cd policy && cargo test)          # the rules

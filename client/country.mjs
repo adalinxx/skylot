@@ -118,7 +118,7 @@ export function shares(city, lot) {
 
 const burn = (amount) => (amount > 0n ? [{ to: BURN, amount }] : []);
 const name = (city, lot) => ({ key: keyOf.lot(city, lot.x, lot.y), oldValue: lot.value, newValue: lot.value });
-const change = (city, lot, to) => ({ key: keyOf.lot(city, lot.x, lot.y), oldValue: lot.value, newValue: lotValue({ ...lot, ...to }) });
+const set = (city, lot, to) => ({ key: keyOf.lot(city, lot.x, lot.y), oldValue: lot.value, newValue: lotValue({ ...lot, ...to }) });
 const opened = (city, bx, by, from, who, cost) => [
   { key: keyOf.land(city, bx, by), newValue: from },
   ...lotsOf(bx, by).map(([x, y]) => ({ key: keyOf.lot(city, x, y), newValue: lotValue({ owner: who, put: cost / 9n, floors: 0, style: "brick" }) })),
@@ -136,20 +136,28 @@ export function open(city, bx, by, who) {
   return { actions: [...opened(city.name, bx, by, way.from, who, way.cost), ...way.names.map((lot) => name(city.name, lot))], payments: burn(way.cost) };
 }
 /** Build `n` more floors. */
-export function build(city, lot, n = 1) {
-  const cost = spent(lot.floors + n) - spent(lot.floors);
-  return { actions: [change(city.name, lot, { floors: lot.floors + n, put: lot.put + cost })], payments: burn(cost) };
+export const build = (city, lot, n = 1) => change(city, lot, { floors: lot.floors + n });
+/**
+ * Everything an owner may change about a lot, in one act: `to` is any of
+ * { floors, price, style, owner }, `art` a design and `door` { url, name }.
+ * A null clears; what is left out stays.
+ */
+export function change(city, lot, { art, door: hung, ...to }) {
+  const cost = to.floors === undefined ? 0n : spent(to.floors) - spent(lot.floors), key = (kind) => keyOf[kind](city.name, lot.x, lot.y), write = (kind, was, now) => (now === undefined || (now ?? undefined) === was ? [] : [{ key: key(kind), ...(was !== undefined && { oldValue: was }), ...(now !== null && { newValue: now }) }]);
+  return {
+    actions: [set(city.name, lot, { ...to, ...("price" in to && { price: to.price ?? undefined }), put: lot.put + cost }), ...write("art", lot.art, art), ...write("door", lot.doorValue, hung && doorValue(to.owner ?? lot.owner, hung))],
+    payments: burn(cost),
+  };
 }
 /** Set a price; undefined takes it off sale. */
-export const price = (city, lot, amount) => ({ actions: [change(city.name, lot, { price: amount })], payments: [] });
-export const restyle = (city, lot, style) => ({ actions: [change(city.name, lot, { style })], payments: [] });
-export const give = (city, lot, to) => ({ actions: [change(city.name, lot, { owner: to, price: undefined })], payments: [] });
+export const price = (city, lot, amount) => change(city, lot, { price: amount ?? null });
+export const give = (city, lot, to) => change(city, lot, { owner: to, price: null });
 /** Buy a lot at its price; it is then not for sale. */
 export function buy(city, lot, who) {
   if (lot.price === undefined) throw new Error("It isn't for sale");
   const rest = block(city, ...blockOf(lot.x, lot.y)).filter((other) => other !== lot);
   return {
-    actions: [change(city.name, lot, { owner: who, price: undefined, put: lot.price }), ...rest.map((other) => name(city.name, other))],
+    actions: [set(city.name, lot, { owner: who, price: undefined, put: lot.price }), ...rest.map((other) => name(city.name, other))],
     payments: [...shares(city, lot)].filter(([to]) => to !== who).map(([to, amount]) => ({ to, amount })),
   };
 }
@@ -160,11 +168,10 @@ export function layRoad(city, way, x, y, who) {
 }
 /** Say that the start (0) or end (1) of your road leads to another city. */
 export const lead = (city, road, end, to) => ({ actions: [{ key: keyOf.road(city.name, road.way, road.x, road.y), oldValue: road.value, newValue: roadValue(road.builder, end, to) }], payments: [] });
-const beside = (kind, was) => (city, lot, value) => ({ actions: [name(city.name, lot), { key: keyOf[kind](city.name, lot.x, lot.y), ...(lot[was] !== undefined && { oldValue: lot[was] }), ...(value !== undefined && { newValue: value }) }], payments: [] });
-/** Save a lot's design, or clear it. */
-export const design = beside("art", "art");
-const writeDoor = beside("door", "doorValue");
-export const door = (city, lot, url, label) => writeDoor(city, lot, url === undefined ? undefined : `${lot.owner} ${new URL(url).href} ${label}`);
+/** Save a lot's design, or clear it with null. */
+export const design = (city, lot, art) => change(city, lot, { art });
+export const door = (city, lot, url, name) => change(city, lot, { door: url === undefined ? null : { url, name } });
+const doorValue = (owner, { url, name }) => `${owner} ${new URL(url).href} ${name}`;
 
 /** Why an act didn't land, from a fresh read of what it named. Undefined if nothing it named has changed. */
 export async function explain(state, act) {
