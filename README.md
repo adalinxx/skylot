@@ -18,11 +18,12 @@ There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on
 - **Visit:** tap a door, then **Step in**.
 - **Grow the city:** whoever holds land beside wild land can open nine more lots there, in every direction.
 - **Lay a road:** the city is green, with two main streets, and you can walk over the grass anywhere. To bring a road to your land, tap the grass beside it, then **Lay a road**. It has to join another road, or be its city's first.
-- **Found a city:** out in open country, away from any city, tap the land, then **Found a city**, and name it. Tap its sign to rename it.
-- **Join cities:** roads can be laid across the country between them. A sign stands where a road leaves a city and says which city it leads to.
+- **Go to another city:** you see one city at a time. Where a road ends stands a sign. Tap it, write where the road
+  leads, and take it. A name nobody has used can be founded there, for the price of nine lots. Every city has land
+  and a climate of its own, which follow from its name.
 - **Talk:** tap yourself, or press T.
 
-![A road between two cities](screenshots/roads.png)
+![A new city, with the road back to Skylot](screenshots/roads.png)
 
 The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it, which never costs more than founding a city.
 
