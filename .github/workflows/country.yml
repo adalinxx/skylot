@@ -1,0 +1,55 @@
+name: Country rules
+
+on:
+  push:
+    branches: [main]
+    paths: ["country/**", ".github/workflows/country.yml"]
+  pull_request:
+    paths: ["country/**", ".github/workflows/country.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the rules, keeping every case and its verdict
+        working-directory: country/policy
+        run: |
+          mkdir "$RUNNER_TEMP/contexts"
+          CONTEXT_DIR="$RUNNER_TEMP/contexts" cargo test --locked
+      - name: Build the module
+        working-directory: country/policy
+        run: |
+          cargo build --locked --release --target wasm32-unknown-unknown
+          mkdir "$RUNNER_TEMP/out"
+          cp target/wasm32-unknown-unknown/release/skylot_country.wasm "$RUNNER_TEMP/out/"
+          tar -czf "$RUNNER_TEMP/out/contexts.tar.gz" -C "$RUNNER_TEMP" contexts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rules
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+      - name: The committed module is the one this source builds
+        run: cmp "$RUNNER_TEMP/out/skylot_country.wasm" country/chain/skylot_country.wasm
+
+  # The rules are fixed when the chain starts, so the node's own evaluator has
+  # to reach every verdict the tests did, and the spec has to name this module.
+  lattice:
+    needs: rules
+    runs-on: ubuntu-latest
+    container: swift:6.1-jammy
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rules
+      - run: apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev
+      - run: swift build -c release --package-path country/host-check
+      - run: |
+          tar -xzf contexts.tar.gz
+          country/host-check/.build/release/host-check country/chain/skylot_country.wasm contexts country/chain/spec.json

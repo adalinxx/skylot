@@ -1,0 +1,22 @@
+[package]
+name = "skylot-country"
+version = "1.0.0"
+edition = "2021"
+description = "Transaction-scope Lattice validity policy for a Skylot country: many cities on one chain"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+# no_std with no native panic handler: only the unit tests build natively.
+doctest = false
+
+[dependencies]
+lattice-policy-rules = { git = "https://github.com/adalinxx/moniker", tag = "v0.1.0" }
+
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
