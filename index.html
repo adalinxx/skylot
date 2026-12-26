@@ -275,7 +275,11 @@ const onRoad = (x, y) => x % CFG.streetEvery === 0 || y % CFG.streetEvery === 0;
 // it the land is wild and has no roads, but for the two that come in from the highway. null: every block is in.
 const CITY = PLAYING ? new Set([[-1, -1], [-1, 0], [0, -1], [0, 0]].map(b => b.map(v => v + MID / CFG.streetEvery).join())) : null;
 const besideBlock = v => v % CFG.streetEvery ? [Math.floor(v / CFG.streetEvery)] : [v / CFG.streetEvery - 1, v / CFG.streetEvery];
-const isStreet = (x, y) => onRoad(x, y) && (!CITY || (y === MID && x >= MID) || (x === MID && y <= MID) || besideBlock(x).some(a => besideBlock(y).some(b => CITY.has(a + ',' + b))));
+// In the hands-on city a street is where one has been laid: at first the two main streets, through the
+// first blocks and out to the highway. The rest is grass until somebody pays for a road (layRoad).
+const ROAD = CITY ? new Uint8Array(N * N) : null;
+if (CITY) for (let i = 0; i < N; i++) { if (i >= MID - CFG.streetEvery) ROAD[i * N + MID] = 1; if (i <= MID + CFG.streetEvery) ROAD[MID * N + i] = 1; }
+const isStreet = (x, y) => onRoad(x, y) && (!CITY || (x >= 0 && y >= 0 && x < N && y < N && ROAD[x * N + y] === 1));
 const isCross = (x, y) => x % CFG.streetEvery === 0 && y % CFG.streetEvery === 0;
 const isMain = (x, y) => x === MID || y === MID;
 const inGrid = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
@@ -377,7 +381,7 @@ function write(l, label, apply) {
 
 // ---------------------------------------------------------------- CURIOS
 const streets = []; for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (isStreet(x, y)) streets.push([x, y]);
-const isEdge = (x, y) => CITY ? isCross(x, y) && (n => n > 0 && n < 4)(besideBlock(x).flatMap(a => besideBlock(y).map(b => a + ',' + b)).filter(b => CITY.has(b)).length) : x === 0 || y === 0 || x === N - 1 || y === N - 1;
+const isEdge = (x, y) => CITY ? isCross(x, y) && besideBlock(x).some(a => besideBlock(y).some(b => CITY.has(a + ',' + b))) && DIRS.filter(([a, b]) => isStreet(x + a, y + b)).length < 4 : x === 0 || y === 0 || x === N - 1 || y === N - 1;
 const edges = streets.filter(([x, y]) => isEdge(x, y));
 // Walkers arrive from the edge of town or step out of a building door, fade in,
 // and at the end of their walk go into a building (fade out).
@@ -1914,8 +1918,12 @@ const LAMPS = []; for (let x = 0; x < N; x += CFG.streetEvery) for (let y = 0; y
 // sitting on them by day now and then.
 const BENCHES = [];
 // Bring a block into the city: its roads, with their lamps and lights, and its lots within reach.
-function growCity(b) {
-  CITY.add(b); DIST.clear(); staticSig = ''; sigT = 0; streets.length = edges.length = LAMPS.length = 0; for (const l of state.lots.values()) delete l._door;
+function growCity(b) { CITY.add(b); mapStreets(); }
+// One stretch of road, from crossing to crossing: e is its first crossing and the way it runs.
+const roadTiles = e => Array.from({ length: CFG.streetEvery + 1 }, (_, i) => [e.x + (e.v ? 0 : i), e.y + (e.v ? i : 0)]);
+function layRoad(e) { for (const [x, y] of roadTiles(e)) ROAD[x * N + y] = 1; mapStreets(); }
+function mapStreets() {
+  DIST.clear(); staticSig = ''; sigT = 0; streets.length = edges.length = LAMPS.length = 0; for (const l of state.lots.values()) delete l._door;
   for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { if (!isStreet(x, y)) continue; streets.push([x, y]); if (isEdge(x, y)) edges.push([x, y]);
     if (!isCross(x, y)) continue; LAMPS.push({ x: x + 0.32, y: y + 0.32 });
     if (!SIGNALS.has(key(x, y)) && DIRS.filter(([dx, dy]) => inGrid(x + dx, y + dy) && isStreet(x + dx, y + dy)).length >= 3) SIGNALS.set(key(x, y), { x, y, off: hash(x, y, 41) * CFG.signalCycleSec }); }
@@ -1986,6 +1994,7 @@ function drawStreet(x, y, p, w, h) {
     ctx.strokeStyle = L([244, 246, 250], 1, 0.7); ctx.beginPath();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (!inGrid(x + dx, y + dy) || !isStreet(x + dx, y + dy)) continue;
+      if (CITY && DIRS.filter(([a, b]) => isStreet(x + a, y + b)).length < 3) continue;   // nothing to cross where a road ends or only bends
       for (let k = -3; k <= 3; k++) {
         const ox = dx * 0.36 - dy * k * 0.11, oy = dy * 0.36 + dx * k * 0.11;
         const a = step(p, ox - dx * 0.08, oy - dy * 0.08), b = step(p, ox + dx * 0.08, oy + dy * 0.08);
@@ -2071,7 +2080,7 @@ function drawLotGround(l, p, w, h) {
 // ---- the static ground layer
 const ground = { c: null, key: '', cam: null, M: 320, W: 0, H: 0 };
 let worldSig = '', sigT = 0;
-function computeWorldSig() { let s = CITY ? CITY.size + ';' : ''; for (const l of state.lots.values()) s += (l.owner || '-') + (l.floors > 0 ? 1 : 0) + (l.gv || '') + ';'; return s; }
+function computeWorldSig() { let s = CITY ? CITY.size + ',' + streets.length + ';' : ''; for (const l of state.lots.values()) s += (l.owner || '-') + (l.floors > 0 ? 1 : 0) + (l.gv || '') + ';'; return s; }
 function drawRunway() {
   const R = RUNWAY, at = (u, s) => iso((R.s + s + u) / 2, (R.s + s - u) / 2);
   poly([at(R.u0, -0.9), at(R.u1, -0.9), at(R.u1, 0.9), at(R.u0, 0.9)]); ctx.fillStyle = L([96, 128, 80]); ctx.fill();

@@ -17,6 +17,7 @@ There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on
 - **Price:** tap the price tag. Nothing is for sale until its owner puts a price on it.
 - **Visit:** tap a door, then **Step in**.
 - **Grow the city:** whoever holds land beside wild land can open nine more lots there, in every direction.
+- **Lay a road:** the city is green, with two main streets, and you can walk over the grass anywhere. To bring a road to your land, tap the grass beside it, then **Lay a road**. It has to join another road.
 - **Talk:** tap yourself, or press T.
 
 The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it.
