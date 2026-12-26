@@ -1,0 +1,76 @@
+// The hands-on city's line to its country: reads a city from a node, checking
+// every record by its CID (state.mjs), and sends one act at a time through
+// Selfhold, which holds the player's key. The page never sees the key.
+import * as sdk from "../app/vendor/lattice-sdk.js";
+import { asSelfholdError, selfhold } from "../app/vendor/selfhold.mjs";
+import * as C from "./country.mjs";
+import { tip, view, volumeLoader } from "./state.mjs";
+
+const WALLET_MS = 5 * 60_000, CONFIRM_MS = 3 * 60_000, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What Selfhold's refusals mean, plainly. */
+function walletText(error) {
+  const e = asSelfholdError(error);
+  return {
+    PopupBlocked: "Allow pop-ups for this site, then try again.", Closed: "Selfhold's window was closed. Nothing was sent.", Reloaded: "Selfhold's window was reloaded. Try again.",
+    Declined: "Declined. Nothing was sent.", AccountChanged: "Selfhold now uses another account here. Try again.", NotConnected: "Signed out of Selfhold. Try again.", NoWallet: "Selfhold isn't in this browser.",
+    NeedsCoins: `You have ${e.balance ?? 0} coin, and this needs ${e.needed ?? "more"}.`,
+  }[e.code] ?? (String(e.message ?? "") || "Selfhold didn't answer.");
+}
+
+export async function link({ node, chain, sponsor }) {
+  const nodeURL = node.replace(/\/+$/, ""), chainPath = chain.split("/").filter(Boolean);
+  const volumes = new sdk.VolumeClient(new sdk.HTTPVolumeTransport(`${nodeURL}/volumes`, { chainPath })), load = volumeLoader(volumes, sdk.decodeDagCbor);   // trie nodes never change: kept for the visit
+  const now = async () => view(load, (await tip(sdk, nodeURL, chainPath, volumes)).generalStateCID);
+  // Selfhold for Chrome announces itself a moment after the page loads.
+  if (!window.lattice) await new Promise((resolve) => { addEventListener("lattice#initialized", resolve, { once: true }); setTimeout(resolve, 800); });
+  const wallet = selfhold({ use: "auto", hosts: () => [nodeURL], ...(sponsor && { sponsor: () => sponsor }) });
+  const L = {
+    C, me: (await wallet.address().catch(() => null)) ?? null, balance: 0n, earning: null,
+    /** Call it from a tap: Selfhold's window is a pop-up. */
+    async connect() { try { return (L.me = await wallet.connect()); } catch (e) { throw new Error(walletText(e)); } },
+    /** A city as it is now, by the name in its record; undefined if there is none. */
+    city: async (name) => C.city(await now(), name),
+    founder: async (name) => C.founder(await now(), name),
+    async refreshBalance() {
+      if (!L.me) return;
+      const url = new URL(`/api/state/account/${L.me}`, nodeURL); url.searchParams.set("chainPath", chainPath.join("/"));
+      const r = await fetch(url, { cache: "no-store" }); if (r.ok) L.balance = BigInt((await r.json()).balance ?? 0);
+    },
+    /**
+     * One act, from reading the city to the chain having it: `make(city, me)`
+     * builds it. Resolves to { ok: true } or { ok: false, text }; never
+     * throws, and never sends twice.
+     */
+    async act(name, make) {
+      let act;
+      try { act = make(await L.city(name), L.me); } catch (e) { return { ok: false, text: e.message }; }
+      const why = async () => (await now().then((state) => C.explain(state, act)).catch(() => undefined)) ?? "The chain refused it. Nothing was taken from you.";
+      const { fee: _, ...request } = C.writeRequest(chainPath, act);   // Selfhold sets the fee
+      try {
+        const answer = await Promise.race([wallet.writeRecords(request, { account: L.me }), sleep(WALLET_MS).then(() => sleep)]);
+        if (answer === sleep) return { ok: false, text: "Selfhold didn't answer. Look again in a minute." };
+        if (answer === null) return { ok: false, text: "Nothing was sent." };
+      } catch (e) {
+        const { code } = asSelfholdError(e);
+        if (["AccountChanged", "NotConnected"].includes(code)) L.me = (await wallet.address().catch(() => null)) ?? null;
+        return { ok: false, text: code === "Failed" ? await why() : walletText(e) };
+      }
+      for (const end = Date.now() + CONFIRM_MS; Date.now() < end; await sleep(1500)) {
+        let values, state;
+        try { state = await now(); values = await Promise.all(act.actions.map(({ key }) => state.get(key))); } catch { continue; }
+        if (values.every((value, i) => value === act.actions[i].newValue)) return { ok: true };
+        if (values.some((value, i) => value !== act.actions[i].oldValue && value !== act.actions[i].newValue)) return { ok: false, text: await why() };
+      }
+      return { ok: false, text: "The chain is slow. It may still happen; look again in a minute." };
+    },
+    /** Earn coin with this device, or stop. The sponsor pays what it earns to the player. */
+    async earn(on) {
+      if (!on) { L.earning?.stop(); L.earning = null; return; }
+      const { grind } = await import("./grinder.mjs");
+      L.earning = grind({ sponsor, chain: chainPath.join("/"), address: L.me, onStatus: (status) => { L.earned = status; } });
+    },
+    canEarn: !!sponsor,
+  };
+  return L;
+}

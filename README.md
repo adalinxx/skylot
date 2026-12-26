@@ -29,6 +29,16 @@ The economy is three rules: owners choose whether to sell; when a lot sells at a
 
 `?fresh` is a blank city that is not kept. `?alone` leaves out the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
 
+## A shared country
+
+The same page can play a city that everyone shares. One chain is a country, with many cities on it, and you see one city at a time. Lots, prices, floors, designs, doors, land and roads are records there, under the rules in [country/](country/README.md).
+
+```
+http://localhost:8000/?country=<chain>&host=<node>&sponsor=<lattice-sponsor>
+```
+
+What you do waits a moment for the chain, and shows once the chain has it. A design, door or price is a draft only you see until you tap Save. If someone got there first, the page says so and nothing is taken. Selfhold holds your key and asks before each act; your device can earn the coin by tapping your balance. The public page doesn't use this yet: each visitor there still has cities of their own, in play coin. `e2e/together.mjs` runs two people in two browsers on a private chain.
+
 # The older game
 
 The first version, with panels, a marketplace and a skyline race, is still here: `?offline` plays it (`?demo` starts with a built-up lot, `?` in the game lists the controls), and the rest of this page describes it.

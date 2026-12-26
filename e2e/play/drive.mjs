@@ -4,7 +4,7 @@ import { createServer } from "node:net"; import { spawn } from "node:child_proce
 // BASE is the page, CHROME the browser, SHOTS where screenshots go.
 export const BASE = process.env.BASE ?? "http://127.0.0.1:8000/";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1 }) {
+export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1, before }) {
   const dir = mkdtempSync(tmpdir() + "/sky-"), port = await new Promise(r => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });   // a free one: two runs must never share a browser
   const ch = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + dir, "--no-first-run", "--mute-audio", "about:blank"], { stdio: "ignore" });
   let t; for (let i = 0; i < 60 && !t; i++) { await sleep(200); t = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json()).then(a => a.find(x => x.type === "page")).catch(() => 0); }
@@ -13,6 +13,7 @@ export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1 }) {
   const cdp = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   await cdp("Runtime.enable"); await cdp("Page.enable"); await cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dpr, mobile: touch }); if (touch) await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  if (before) await cdp("Page.addScriptToEvaluateOnNewDocument", { source: before });
   await cdp("Page.navigate", { url }); await sleep(2500);
   const js = async e => { const r = await cdp("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
   const P = async (k, x, y, button = "left") => touch ? cdp("Input.dispatchTouchEvent", { type: { down: "touchStart", move: "touchMove", up: "touchEnd" }[k], touchPoints: k === "up" ? [] : [{ x, y }] })
