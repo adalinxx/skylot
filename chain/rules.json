@@ -7,6 +7,9 @@
  "timeWindowMs": 600000,
  "brandMaxBytes": 32768,
  "userMaxBytes": 4096,
+ "artMaxBytes": 512,
+ "residentCost": 50,
+ "residentMaxBytes": 256,
  "burn": "bafyreidpifgzf5xtcgjeeruxls2cjah74as3q72wni7yyigzjjc5272d54",
  "burnPreimage": "sha256(\"skylot:burn\") as a dag-cbor CIDv1",
  "lotPrices": {

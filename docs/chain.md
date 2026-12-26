@@ -19,6 +19,10 @@ without a JSON parser.
 | Key | Value | Who may write |
 |---|---|---|
 | `lot/<x>,<y>` | `<owner>@<price>` | Claim: anyone, burning the lot's price. Owner: change the price or give it away. Anyone else: take it at the listed price, paying the owner in the same transaction. Never deleted. |
+| `city/creator` | an address | Whoever writes it first, naming themselves; after that only the creator, to hand it on. Never deleted. |
+| `open/<x>,<y>` | `1` | Only the creator: written to release the lot for claiming, deleted to withdraw it. |
+| `art/<x>,<y>` | `<motion>;<windows>;<ground>;<based on>` | Only the lot's owner. |
+| `res/<a>/<name>` | up to 256 bytes | `<a>`. Opening one burns 50 coin. |
 | `bld/<x>,<y>` | `<floors> <style> <at>` | Only the lot's owner (shown by naming `lot/<x>,<y>` in the same transaction). Each new floor burns its cost. |
 | `user/<a>/brand` | JSON `{name, art, image?, link?}` | `<a>` |
 | `user/<a>/<anything>` | anything up to 4 KB | `<a>` |
@@ -48,7 +52,21 @@ least the sum of every burn it owes.
 - the new value is `<holder>@<price>`;
 - it owes the lot's price from `rules.json` `lotPrices` (20 to 84 coin, by
   distance from the centre, ×1.5 facing a main street);
-- the same transaction creates `bld/<x>,<y>` at 1 floor.
+- the same transaction names `open/<x>,<y>` unchanged, which shows the
+  creator has released the lot;
+- the lot may stay bare. Its owner may put up the first floor in the claim
+  or at any time later, at no cost.
+
+**The creator and released lots.** A city's creator decides which lots can be
+claimed, and when.
+
+- `city/creator`: the first write names its own signer, who is the creator
+  from then on. Only the creator changes it (to hand the city on).
+- `open/<x>,<y>`: written as `1` or deleted only in a transaction that names
+  `city/creator` unchanged and is signed by the address it holds. Anyone may
+  name a release unchanged.
+- Founding the city and releasing its first lots are two transactions.
+- Withdrawing a release does not touch a lot that is already held.
 
 **Changing a lot** (old value present):
 - the new value is `<holder>@<price>`; deleting is refused;
@@ -63,7 +81,7 @@ least the sum of every burn it owes.
 - the same transaction has an action on `lot/<x>,<y>` whose new value's holder
   signs (claiming it, buying it, or naming it unchanged to prove ownership);
 - the value is `<floors> <style> <at>` with 1 ≤ floors ≤ 30;
-- created: floors is 1, and `lot/<x>,<y>` is created in the same transaction;
+- created: floors is 1 and nothing is burned;
 - floors + 1: owes `14 × 2^(floors − 1)` (the 2nd floor burns 14, the 3rd 28,
   the 12th 14,336); `at` changes;
 - same floors: a restyle, at no cost; `at` must not change;
@@ -103,5 +121,17 @@ for the new owner. Rules say nothing about bots: an account is an account.
 
 - Sign rentals, banner planes, the blimp, taxi-top ads, the plaza billboard and
   fireworks. In chain mode the page hides them; offline mode keeps them.
+- **The rules above are not live.** `chain/spec.json` names the policy module
+  built from this repository
+  (`bafyreihnq5u33uulke2gmyvfm4yikxesslj7sqq6tetiqtza772lrhnggm`), but the
+  testnet chain the page points at was launched with the earlier module: no
+  creator or released lots, no paintings, no resident slots. A city with these
+  rules is a new chain.
+- There is no charge for holding a lot. The creator controls how much land is
+  out by releasing it; nothing recycles a lot whose owner has gone.
+- Presence, speech and AI residents' minds are off chain by design
+  (docs/presence.md, docs/agents.md).
+- A city's name and size are the page's settings offline; on chain they
+  belong in the rules, which fix the grid at 17.
 - Neighbour floors in the lot price: the policy can't cheaply prove a
   neighbouring lot is empty, so on-chain prices depend on location only.

@@ -165,6 +165,10 @@ try {
 
   const burned = async () => balance(S.BURN);
   const [x, y] = [7, 7], price = S.lotPrice(x, y);
+  // Carol founds the city and releases every lot this script claims, with work.
+  const city = async () => S.city(await state());
+  await lands("Carol founds the city with work", carol, S.found(carol.address), async () => (await city()).creator === carol.address);
+  await lands("Carol releases three lots with work", carol, S.release(carol.address, [[7, 7], [6, 7], [5, 7]]), async () => (await city()).open.has("7,7"));
   await lands(`Carol claims (${x},${y}) with work, burning ${price}`, carol, S.claim(x, y, carol.address, 300n, "glass", Date.now()),
     async () => (await lotAt(x, y))?.owner === carol.address);
   assert.equal(await burned(), price);

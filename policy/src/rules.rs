@@ -13,6 +13,10 @@ pub const MAX_FLOORS: u64 = 30;
 pub const TIME_WINDOW_MS: u64 = 600000;
 pub const BRAND_MAX_BYTES: usize = 32768;
 pub const USER_MAX_BYTES: usize = 4096;
+pub const ART_MAX_BYTES: usize = 512;
+/// The burn to open a resident slot (`res/<a>/<name>`).
+pub const RESIDENT_COST: u64 = 50;
+pub const RESIDENT_MAX_BYTES: usize = 256;
 /// The burn address: coin credited to it never moves.
 pub const BURN: &[u8] = b"bafyreidpifgzf5xtcgjeeruxls2cjah74as3q72wni7yyigzjjc5272d54";
 

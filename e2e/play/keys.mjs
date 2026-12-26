@@ -1,0 +1,12 @@
+// Nothing but the keyboard: walk, claim, design, add a floor, price, leave, talk.
+import { open, BASE } from "./drive.mjs"; import assert from "node:assert/strict";
+const b = await open({ url: BASE + "?alone" }), js = b.js, k = async (q, x) => { await b.key(q, x); await b.sleep(120); }, said = () => js("$('tell').textContent");
+try {
+  await js("window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20)");
+  const at0 = await js("[state.me.x,state.me.y].join()"); await k("s", { code: "KeyS" }); await b.sleep(1300); assert.equal(await js("PLAY.P.line"), null, "S walks, it does not open a chat"); assert.notEqual(await js("[state.me.x,state.me.y].join()"), at0);
+  await k("Enter"); await b.until("[...state.lots.values()].some(l=>l.owner==='you')&&!PLAY.P.jobs.length", 6); await b.sleep(600);
+  await k("Enter"); assert.match(await said(), /Designing/); await k("Enter"); await k("Enter"); await k("ArrowRight"); await k("]"); await k(" "); const L = "[...state.lots.values()].find(l=>l.owner==='you')"; assert.equal(await js(L + ".vox.filter(v=>v).length"), 3); await b.shot("k1-design");
+  await k("2"); await k("Enter"); assert.equal(await js(L + ".vox.filter(v=>v).length"), 2); await k("+"); await b.until(L + ".floors===1&&!" + L + ".job", 6);
+  await k("ArrowUp", { modifiers: 8 }); assert.ok(await js(L + ".ask") > 0); await k("Escape"); assert.equal(await js("PLAY.P.cur"), null); await k("t"); await b.type("hi"); await k("Enter"); assert.equal(await js("state.me.say.text"), "hi");
+  assert.deepEqual(b.errors, []); console.log("k ALL PASS");
+} catch (e) { console.log("k FAIL", e.message, e.stack.split("\n").find(l => l.includes("keys")), await said()); await b.shot("k-fail"); console.log(b.errors.slice(0, 2)); } finally { b.close(); }
