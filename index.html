@@ -273,12 +273,18 @@ const N = CFG.gridSize, MID = (N - 1) / 2;
 const onRoad = (x, y) => x % CFG.streetEvery === 0 || y % CFG.streetEvery === 0;
 // The hands-on city starts as the four middle blocks and grows a block at a time (growCity). Beyond
 // it the land is wild and has no roads, but for the two that come in from the highway. null: every block is in.
-const CITY = PLAYING ? new Set([[-1, -1], [-1, 0], [0, -1], [0, 0]].map(b => b.map(v => v + MID / CFG.streetEvery).join())) : null;
+// The city this browser was last in (play.js keeps it). Read here, before anything is placed, so that
+// people, trees and lamps stand where its roads and land really are.
+const SAVED = PLAYING ? (() => { try { const d = JSON.parse(new URLSearchParams(location.search).has('fresh') ? sessionStorage.getItem('skylot.play.trip') : localStorage.getItem('skylot.play')); return d && d.v === 1 && d.here && d.roads ? d : null; } catch (_) { return null; } })() : null;
+// Every city has land and a climate of its own, which follow from its name, so everyone sees the same.
+const PLACE = SAVED ? SAVED.here : 'Skylot', placeHash = t => [...t.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99991, 7);
+const LAY = PLACE === 'Skylot' ? 0 : placeHash(PLACE) * 8, climate = t => t === 'Skylot' ? 'spring' : ['autumn', 'winter', 'summer', 'spring'][Math.imul(placeHash(t), 2654435761) >>> 30];
+const CITY = SAVED ? new Set(SAVED.city) : PLAYING ? new Set([[-1, -1], [-1, 0], [0, -1], [0, 0]].map(b => b.map(v => v + MID / CFG.streetEvery).join())) : null;
 const besideBlock = v => v % CFG.streetEvery ? [Math.floor(v / CFG.streetEvery)] : [v / CFG.streetEvery - 1, v / CFG.streetEvery];
 // In the hands-on city a street is where one has been laid: at first the two main streets, through the
 // first blocks and out to the highway. The rest is grass until somebody pays for a road (layRoad).
 const ROAD = CITY ? new Uint8Array(N * N) : null;
-if (CITY) for (let i = 0; i < N; i++) { if (i >= MID - CFG.streetEvery) ROAD[i * N + MID] = 1; if (i <= MID + CFG.streetEvery) ROAD[MID * N + i] = 1; }
+if (SAVED) for (const i of SAVED.roads) ROAD[i] = 1; else if (CITY) for (let i = 0; i < N; i++) { if (i >= MID - CFG.streetEvery) ROAD[i * N + MID] = 1; if (i <= MID + CFG.streetEvery) ROAD[MID * N + i] = 1; }
 const isStreet = (x, y) => onRoad(x, y) && (!CITY || (x >= 0 && y >= 0 && x < N && y < N && ROAD[x * N + y] === 1));
 const isCross = (x, y) => x % CFG.streetEvery === 0 && y % CFG.streetEvery === 0;
 const isMain = (x, y) => x === MID || y === MID;
@@ -1624,7 +1630,7 @@ function drawEventPart(o) {
 function startCrowd(l) { state.crowd = { l, until: state.time + 45 }; state.attrT = 0; }
 const crowdPull = () => state.crowd && state.time < state.crowd.until ? state.crowd.l : null;
 const cheering = c => { const l = crowdPull(); return l && Math.hypot(c.x - l.x, c.y - l.y) < 2.6; };
-const SEASON_PIN = new URLSearchParams(location.search).get('season');
+const SEASON_PIN = new URLSearchParams(location.search).get('season') || (PLAYING ? climate(PLACE) : null);
 function stepWorld(dt) {
   const s = SEASON_PIN || SEASONS[Math.floor((state.day - 1) / CFG.daysPerSeason) % 4];
   if (state.season && s !== state.season) note(`${SEASON_ICON[s]} ${s[0].toUpperCase() + s.slice(1)} has come to the city.`);
@@ -1880,7 +1886,7 @@ const nearRunway = (x, y) => Math.abs((x + y) - RUNWAY.s) < 2.2 && x - y > RUNWA
 // wooded, wet and stony each place is, so woods, wetland and outcrops run across
 // lots and past the city's edge as they would on real ground, and a stream comes
 // down from the hills, through the city, to the lake.
-const vnoise = (x, y, sc, k) => { const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy), e = t => t * t * (3 - 2 * t), u = e(fx - ix), v = e(fy - iy),
+const vnoise = (x, y, sc, k) => { k += LAY; const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy), e = t => t * t * (3 - 2 * t), u = e(fx - ix), v = e(fy - iy),
   a = hash(ix, iy, k), b = hash(ix + 1, iy, k), c = hash(ix, iy + 1, k), d = hash(ix + 1, iy + 1, k); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const LAND = {
   wood: (x, y) => vnoise(x, y, 4.5, 201) * 0.7 + vnoise(x, y, 2, 202) * 0.3,
@@ -1889,7 +1895,7 @@ const LAND = {
   conifer: (x, y) => vnoise(x, y, 5, 205) * 0.75 + vnoise(x, y, 3.5, 204) * 0.25,   // conifers keep to the stonier ground
 };
 const STREAM = [];
-{ const A = [N + OUT + 1, N * 0.2], B = [LAKE.x, LAKE.y], len = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
+{ const A = [N + OUT + 1, N * (0.2 + (LAY % 7) * 0.1)], B = [LAKE.x, LAKE.y], len = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
   for (let t = 0; t <= len; t += 0.1) { const m = (Math.sin(t * 0.8) * 0.9 + Math.sin(t * 0.33 + 1) * 1.5) * Math.min(1, t / 3, (len - t) / 3); STREAM.push([A[0] + d[0] * t - d[1] * m, A[1] + d[1] * t + d[0] * m]); } }
 const streamDist = (x, y) => { let b = 99; for (const q of STREAM) { const r = Math.hypot(q[0] - x, q[1] - y); if (r < b) b = r; } return b; };
 const STREAM_BY_TILE = new Map();   // the stretch of stream that crosses each tile, as indexes into STREAM
@@ -1956,7 +1962,7 @@ function drawGroundTiles(m) {
       ctx.fillStyle = SEASON() === 'winter' ? L([208, 222, 236]) : rgb(mix(lit([70, 140, 204]), E.top, 0.3)); ctx.fill();
       if (hash(x, y, 31) < 0.35) { ctx.strokeStyle = E.n > 0.5 ? 'rgba(255,220,160,.3)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = 1;
         line({ x: p.x - w * 0.3, y: Math.round(p.y) + 0.5 }, { x: p.x + w * 0.1, y: Math.round(p.y) + 0.5 }); }
-    } else { ctx.fillStyle = L(grass(hash(x, y) * 10, 0)); ctx.fill(); drawStream(x, y, p, w, h); }
+    } else { ctx.fillStyle = L(grass(hash(x, y) * 10 + swell(x, y), 0)); ctx.fill(); drawStream(x, y, p, w, h); }
   }
 }
 function drawStreet(x, y, p, w, h) {
@@ -2021,9 +2027,11 @@ function drawHighway(x, y, p, w, h) {
   ctx.strokeStyle = L([244, 246, 250], 1, 0.6); line(q(-0.5, -0.36), q(0.5, -0.36)); line(q(-0.5, 0.36), q(0.5, 0.36));
   ctx.strokeStyle = L([255, 200, 96], 1, 0.85); line(q(-0.3, 0), q(0.3, 0));
 }
+// Broad light and dark over the fields, so open country is not one flat colour.
+const swell = (x, y) => PLAYING ? (vnoise(x, y, 8, 210) - 0.5) * 52 : 0;
 // Grass by season (v: per-tile variation; park: slightly brighter for city lots).
 function grass(v, park) {
-  const b = { spring: [104, 164, 122], summer: [96, 156, 114], autumn: [158, 150, 100], winter: [224, 230, 238] }[SEASON()];
+  const b = { spring: [112, 174, 112], summer: [140, 174, 92], autumn: [176, 150, 88], winter: [224, 230, 238] }[SEASON()];
   return SEASON() === 'winter' ? [b[0] + v * 0.3, b[1] + v * 0.3, b[2] + v * 0.2] : [b[0] + v * 0.45 + park * 8, b[1] + v * 0.45 + park * 12, b[2] + v * 0.3 + park * 8];
 }
 // Open ground its owner painted: GW x GW cells from the shared palette, edge to
@@ -2045,9 +2053,9 @@ function drawStream(x, y, p, w, h) {
 // The ground of a lot nobody has built on: grass to its edges, and what grows or lies there.
 function drawNature(l, p, w, h) {
   const wild = CITY && !CITY.has(besideBlock(l.x) + ',' + besideBlock(l.y));   // not city yet: the same grass as the country around it
-  const k = natureOf(l), z = cam.z, S = SEASON(), v = hash(l.x, l.y) * 16, H = i => hash(l.x, l.y, i);
+  const k = natureOf(l), z = cam.z, S = SEASON(), v = hash(l.x, l.y) * 16 + swell(l.x, l.y), H = i => hash(l.x, l.y, i);
   const blob = (q, rx, ry, c) => { ctx.beginPath(); ctx.ellipse(q.x, q.y, rx * z, ry * z, 0, 0, 7); ctx.fillStyle = c; ctx.fill(); };
-  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(grass(wild ? hash(l.x, l.y) * 10 : v, wild ? 0 : 1)); ctx.fill();
+  diamond(p, w + 0.4, h + 0.4); ctx.fillStyle = L(grass(wild ? hash(l.x, l.y) * 10 + swell(l.x, l.y) : v, wild ? 0 : 1)); ctx.fill();
   for (let i = 0; i < 4; i++)   // rough patches of longer and shorter grass
     blob(step(p, (H(60 + i) - 0.5) * 0.6, (H(64 + i) - 0.5) * 0.6), 5 + H(68 + i) * 5, 2.2 + H(72 + i) * 2, L(grass(v + (i % 2 ? 12 : -12), wild ? 0 : 1)));
   drawStream(l.x, l.y, p, w, h);
@@ -2551,7 +2559,7 @@ function roofProps(l, T, w, h) {
 }
 const BEAM = {};
 function beam(T) {
-  const z = cam.z, a = 0.14 + 0.3 * E.n;
+  const z = cam.z, a = PLAYING ? 0.05 + 0.34 * E.n : 0.14 + 0.3 * E.n;
   const s = sprite(BEAM, Math.round(a * 20) + '|' + cam.z.toFixed(3), 30 * z, 192 * z, 15 * z, 190 * z, q => {
     const top = q.y - 190 * z, g = ctx.createLinearGradient(0, q.y, 0, top);
     g.addColorStop(0, `rgba(255,222,150,${a})`); g.addColorStop(1, 'rgba(255,222,150,0)'); ctx.fillStyle = g;
