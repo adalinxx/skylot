@@ -17,10 +17,14 @@ There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on
 - **Price:** tap the price tag. Nothing is for sale until its owner puts a price on it.
 - **Visit:** tap a door, then **Step in**.
 - **Grow the city:** whoever holds land beside wild land can open nine more lots there, in every direction.
-- **Lay a road:** the city is green, with two main streets, and you can walk over the grass anywhere. To bring a road to your land, tap the grass beside it, then **Lay a road**. It has to join another road.
+- **Lay a road:** the city is green, with two main streets, and you can walk over the grass anywhere. To bring a road to your land, tap the grass beside it, then **Lay a road**. It has to join another road, or be its city's first.
+- **Found a city:** out in open country, away from any city, tap the land, then **Found a city**, and name it. Tap its sign to rename it.
+- **Join cities:** roads can be laid across the country between them. A sign stands where a road leaves a city and says which city it leads to.
 - **Talk:** tap yourself, or press T.
 
-The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it.
+![A road between two cities](screenshots/roads.png)
+
+The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it, which never costs more than founding a city.
 
 `?fresh` is a blank city that is not kept. `?alone` leaves out the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
 
