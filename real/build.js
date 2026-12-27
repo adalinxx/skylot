@@ -29,12 +29,12 @@ class Quads { constructor() { this.p = []; this.n = []; this.u = []; this.i = []
 export { Quads };
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-// Returns { material key: Quads }: 'c<colour>', 'glass', 'lamp', 'frame', 'trim', 'roof'.
-export function construct(v, { seed = 1, drawn = false, brick = false } = {}) {
+// Returns { material key: Quads }: 'c<colour>', 'glass', 't<colour>' (stained glass), 'lamp', 'frame', 'trim', 'roof'.
+export function construct(v, { base = null, brick = false, stain = null } = {}) {
   const top = Math.floor(v.length / VA), at = (a, b, k) => a < 0 || b < 0 || a >= VG || b >= VG || k < 0 || k >= top ? 0 : v[k * VA + b * VG + a], out = {}, q = m => out[m] ??= new Quads(), O = -VG / 2 * C;
   for (let k = 0; k < top; k++) for (let a = 0; a < VG; a++) for (let b = 0; b < VG; b++) {
     const m = at(a, b, k); if (!m) continue;
-    const x0 = O + a * C, x1 = x0 + C, z0 = O + b * C, z1 = z0 + C, y0 = k * H, y1 = y0 + H, pane = m === GLASS, body = q(pane ? 'glass' : m === LAMP ? 'lamp' : 'c' + m);
+    const x0 = O + a * C, x1 = x0 + C, z0 = O + b * C, z1 = z0 + C, y0 = k * H, y1 = y0 + H, pane = m === GLASS, body = q(pane ? stain && stain[k * VA + b * VG + a] ? 't' + stain[k * VA + b * VG + a] : 'glass' : m === LAMP ? 'lamp' : 'c' + m);
     for (const [da, db] of SIDES) { const nb = at(a + da, b + db, k); if (nb && (nb !== GLASS || pane)) continue;
       const px = da > 0 ? x1 : x0, pz = db > 0 ? z1 : z0, IN = pane ? 0.24 : 0, X = px - da * IN, Z = pz - db * IN, n = [da, 0, db];
       // left to right as seen from outside
@@ -51,7 +51,7 @@ export function construct(v, { seed = 1, drawn = false, brick = false } = {}) {
       if (above !== GLASS) { strip(0, C, y1 - 0.08, y1, 0, 0.1, 'frame'); if (above && brick) strip(-0.04, C + 0.04, y1, y1 + 0.24, IN - 0.02, IN + 0.045, 'trim'); }
     }
     if (!at(a, b, k + 1) || at(a, b, k + 1) === GLASS) if (!at(a, b, k + 1)) {
-      const wide = [-1, 0, 1].reduce((s, i) => s + [-1, 0, 1].filter(j => at(a + i, b + j, k)).length, 0), roof = !drawn && wide > 3;
+      const wide = [-1, 0, 1].reduce((s, i) => s + [-1, 0, 1].filter(j => at(a + i, b + j, k)).length, 0), roof = base && base[k * VA + b * VG + a] === m && wide > 3;
       (roof ? q('roof') : body).quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [x0, -z1, x1, -z1, x1, -z0, x0, -z0]);
       if (roof) for (const [da, db] of SIDES) if (!at(a + da, b + db, k)) { const px = da > 0 ? x1 : x0, pz = db > 0 ? z1 : z0;   // a parapet with a coping, all round
         const T = 0.24, h = 0.62, bx0 = da > 0 ? x1 - T : x0, bx1 = da < 0 ? x0 + T : x1, bz0 = db > 0 ? z1 - T : z0, bz1 = db < 0 ? z0 + T : z1;
@@ -60,9 +60,9 @@ export function construct(v, { seed = 1, drawn = false, brick = false } = {}) {
     }
     if (k && !at(a, b, k - 1)) body.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], [x0, z0, x1, z0, x1, z1, x0, z1]);
   }
-  // plant on a flat roof: only where nobody has drawn
+  // plant on a flat roof: only where nobody has drawn. base is the building as it was put up; what still matches it keeps its roof
   let hi = 0; for (let i = v.length; i--;) if (v[i]) { hi = Math.floor(i / VA) + 1; break; }
-  if (!drawn && hi > 3) { const y = hi * H;
+  if (base && hi > 3 && v.subarray((hi - 1) * VA).every((m, i) => m === (base[(hi - 1) * VA + i] || 0))) { const y = hi * H;
     q('c' + (brick ? 2 : 1)).box(-1.5, y, -1.5, 0.9, y + 2.5, 0.8); q('trim').box(-1.6, y + 2.5, -1.6, 1, y + 2.62, 0.9); }
   return out;
 }

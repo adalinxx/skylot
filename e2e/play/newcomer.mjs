@@ -1,6 +1,6 @@
 // Somebody who has read nothing: taps only what the screen says to tap. How far do they get, and how big is what they must hit?
-import { open, BASE } from "./drive.mjs"; import assert from "node:assert/strict";
-const touch = process.argv[2] === "phone", n = touch ? "np" : "nd", b = await open({ url: BASE + "?alone", touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, log = [], small = [];
+import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+const touch = process.argv[2] === "phone", n = touch ? "np" : "nd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, log = [], small = [];
 const seen = () => js("JSON.stringify(PLAY.P.tags.map(q=>[q.text,q.x+q.w/2,q.y+q.h/2,q.h,q.w,!!q.quiet]))").then(JSON.parse);
 try {
   await js(`window.__said=[];(()=>{const f=ctx.fillText;CanvasRenderingContext2D.prototype.fillText=function(t){window.__now&&__now.add(String(t));return f.apply(this,arguments)}})();window.__opened=[];window.open=u=>{__opened.push(u);return null};window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job&&now()-l.job.t>900)l.job.done=Math.max(l.job.done,l.job.need)},20)`);

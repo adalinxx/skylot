@@ -1,12 +1,13 @@
 // People: they keep to the sidewalks, wait for the light, walk round what is in the way, sit, talk, and go in at the doors.
 import * as THREE from 'three/webgpu';
 import * as T from 'three/tsl';
-const open_ = n => fetch(`./people/${n}.bin`).then(r => r.arrayBuffer()).then(b => { const h = new Uint32Array(b, 0, 1)[0], d = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, h))); d.get = (k, A) => new A(b, 4 + h + d.at[k][0], d.at[k][1]); return d; });
+const open_ = n => fetch(new URL(`./people/${n}.bin`, import.meta.url)).then(r => r.arrayBuffer()).then(b => { const h = new Uint32Array(b, 0, 1)[0], d = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, h))); d.get = (k, A) => new A(b, 4 + h + d.at[k][0], d.at[k][1]); return d; });
 const WHO = { ada: 'f', mei: 'f', ruth: 'f', theo: 'm', sam: 'm', omar: 'm' }, WAIST = { ada: 1, mei: 0.985, ruth: 0.905, theo: 0.93, sam: 0.93, omar: 0.8 }, SHOE = { mei: 0.05, ruth: 0.13, theo: 0.09, sam: 0.08, omar: 0.06 }, SIDE = 7.6, LONG = 58, tmpV = new THREE.Vector3();
 
-export async function crowd({ scene, world, RAPIER, loader, AX, road, doors, seats, chats, solid, drops, cars, light, many, rnd }) {
+// The people themselves: make one, say what it is doing, and pose moves everybody's bones.
+export async function cast({ scene, loader, rnd, bodyOf = () => null }) {
   const C = await open_('clips'), NB = C.names.length, clip = {}; for (const k in C.clips) clip[k] = { ...C.clips[k], q: C.get(k, Int16Array), y: C.get(k + '_y', Float32Array), s: C.get(k + '_s', Float32Array) };
-  const pic = (n, srgb) => { const t = loader.load(`./people/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const pic = (n, srgb) => { const t = loader.load(new URL(`./people/${n}.webp`, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const own = k => T.uniform(new THREE.Color()).onObjectUpdate(({ object }) => object.userData[k]), topC = own('top'), legC = own('leg'), dyed = T.uniform(0).onObjectUpdate(({ object }) => object.userData.dyed);
   const kinds = Object.fromEntries(await Promise.all(Object.entries(WHO).map(async ([id, sex]) => {
     const d = await open_(id), g = new THREE.BufferGeometry(); for (const [n, k, A, s, u] of [['position', 'P', Float32Array, 3], ['normal', 'N', Int8Array, 3, 1], ['uv', 'U', Float32Array, 2]]) { let a = d.get(k, A); if (u) a = Float32Array.from(a, v => v / 127); g.setAttribute(n, new THREE.BufferAttribute(a, s)); }
@@ -21,8 +22,19 @@ export async function crowd({ scene, world, RAPIER, loader, AX, road, doors, sea
   function make(i) {
     const K = kinds[ids[i % 6]], bones = C.names.map((n, j) => { const b = new THREE.Bone(), o = j * 8, p = K.B[o]; b.position.set(K.B[o + 1], K.B[o + 2], K.B[o + 3]); b.quaternion.set(K.B[o + 4], K.B[o + 5], K.B[o + 6], K.B[o + 7]); b.matrixAutoUpdate = true; return b; }); bones.forEach((b, j) => { const p = K.B[j * 8]; if (p >= 0) bones[p].add(b); });
     const o = new THREE.SkinnedMesh(K.g, K.mats), size = 0.965 + rnd(i, 7) * 0.07; o.add(bones[0]); o.bind(new THREE.Skeleton(bones, K.inv), new THREE.Matrix4()); o.scale.setScalar(size); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; const copy = Math.floor(i / 6); Object.assign(o.userData, { dyed: copy ? 0.92 : 0, top: new THREE.Color(TOPS[(i * 4 + copy) % 9]), leg: new THREE.Color(K.id === 'omar' ? TOPS[(i * 4 + copy) % 9] : LEGS[(i + copy * 2) % 5]) }); scene.add(o);
-    const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -20, 0)); world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.26).setFriction(0.3), body);
+    const body = bodyOf();
     const p = { o, K, bones, size, body, x: 0, z: 0, y: 0.15, yaw: 0, at: rnd(i, 1), now: 'stand', was: 'stand', wasAt: 0, mix: 1, go: [], pace: rnd(i, 5) < 0.6 ? 'walk' : 'stroll', wait: 0, i, seed: i * 17 + 3, speed: 0, stuck: 0 }; all.push(p); return p; }
+  const become = (p, k) => { if (p.now === k) return; p.was = p.now; p.wasAt = p.at; p.mix = 0; if (k === 'stand' || p.now === 'stand') p.at = k === 'stand' ? rnd(p.seed++, 8) : 0; p.now = k; };
+  const sample = (c, at, out) => { const f = ((at % 1) + 1) % 1 * c.n, i = Math.floor(f) % c.n, j = (i + 1) % c.n, w = f - Math.floor(f), a = i * NB * 4, b = j * NB * 4, q = c.q; for (let k = 0; k < NB * 4; k += 4) { const s = q[a + k] * q[b + k] + q[a + k + 1] * q[b + k + 1] + q[a + k + 2] * q[b + k + 2] + q[a + k + 3] * q[b + k + 3] < 0 ? -w : w; for (let e = 0; e < 4; e++) out[k + e] = (q[a + k + e] * (1 - w) + q[b + k + e] * s) / 32767; } return [c.y[i] * (1 - w) + c.y[j] * w, c.s[i * 2] * (1 - w) + c.s[j * 2] * w, c.s[i * 2 + 1] * (1 - w) + c.s[j * 2 + 1] * w]; };
+  function pose(dt) {
+    for (const p of all) { if (!p.o.visible) continue; const c = clip[p.K.sex + p.now]; if (p.now === 'stand' || p.now === 'sit') p.at += dt / c.secs; const r = sample(c, p.at, Qa);
+      if (p.mix < 1) { p.mix = Math.min(1, p.mix + dt / 0.35); const e = clip[p.K.sex + p.was], w = 1 - p.mix * p.mix * (3 - 2 * p.mix); if (p.was !== 'stand') p.wasAt += p.speed * dt / (e.step || 1); const z = sample(e, p.wasAt, Qb); for (let k = 0; k < NB * 4; k += 4) { const s = Qa[k] * Qb[k] + Qa[k + 1] * Qb[k + 1] + Qa[k + 2] * Qb[k + 2] + Qa[k + 3] * Qb[k + 3] < 0 ? -w : w; for (let j = 0; j < 4; j++) Qa[k + j] = Qa[k + j] * (1 - w) + Qb[k + j] * s; } for (let j = 0; j < 3; j++) r[j] = r[j] * (1 - w) + z[j] * w; }
+      p.bones.forEach((b, j) => b.quaternion.set(Qa[j * 4], Qa[j * 4 + 1], Qa[j * 4 + 2], Qa[j * 4 + 3]).normalize()); p.bones[0].position.set(p.K.B[1] + r[1] * p.K.k, r[0] * p.K.k, p.K.B[3] + r[2] * p.K.k); p.o.position.set(p.x, p.y, p.z); p.o.rotation.y = p.yaw; } }
+  return { all, make, become, pose, clip, kinds };
+}
+
+export async function crowd({ scene, world, RAPIER, loader, AX, road, doors, seats, chats, solid, drops, cars, light, many, rnd }) {
+  const { all, make, become, pose, clip, kinds } = await cast({ scene, loader, rnd, bodyOf: () => { const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -20, 0)); world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.26).setFriction(0.3), body); return body; } });
   const pick = (p, n) => Math.floor(rnd(p.seed++, p.i, 5) * n);
 
   // ---- where to: from corner to corner, up a street and back, or to a door
@@ -33,7 +45,6 @@ export async function crowd({ scene, world, RAPIER, loader, AX, road, doors, sea
     const near = ok.filter(() => c[0] < 0 && c[1] < 0); if (near.length && r < 0.68) { const d = near[pick(p, near.length)], ns = d.x > AX - 11, line = AX - SIDE, on = ns ? [line, d.z] : [d.x, line], into = ns ? [d.x - 2.75, d.z] : [d.x, d.z - 2.75]; p.go.push({ p: nook(...c) }, { p: on }, { p: into, door: 1 }, { p: into, inside: 6 + rnd(p.seed++, 4) * 14 }, { p: on, out: 1 }, { p: nook(...c) }); return; }
     const a = pick(p, 2), far = 14 + rnd(p.seed++, p.i, 9) * LONG, e = nook(...c); e[a] = AX + c[a] * far; p.go.push({ p: nook(...c) }, { p: e }, { p: nook(...c) }); }
   const free = (p, x, z) => all.every(q => q === p || !q.o.visible || Math.hypot(q.x - x, q.z - z) > 0.7) && solid.every(([a, b, r]) => Math.hypot(a - x, b - z) > r + 0.3);
-  const become = (p, k) => { if (p.now === k) return; p.was = p.now; p.wasAt = p.at; p.mix = 0; if (k === 'stand' || p.now === 'stand') p.at = k === 'stand' ? rnd(p.seed++, 8) : 0; p.now = k; };
 
   for (const [x, z, yaw] of seats) { if (all.length >= many * 0.3) break; const p = make(all.length); Object.assign(p, { x, z, yaw, fixed: 1, now: 'sit', was: 'sit', y: 0.15 }); }
   for (const [x, z, yaw] of chats) { if (all.length >= many * 0.46) break; const p = make(all.length); Object.assign(p, { x, z, yaw, fixed: 1 }); solid.push([x, z, 0.25]); }
@@ -60,11 +71,6 @@ export async function crowd({ scene, world, RAPIER, loader, AX, road, doors, sea
       p.stuck = want && went < v * dt * 0.2 ? p.stuck + dt : 0; if (p.stuck > 4) { p.stuck = 0; if (s.cross == null && !s.door && !s.out) { p.go = [{ p: nook(...p.corner) }]; p.yaw += 2; } }
       if (d < (s.door ? 0.25 : 0.55)) p.go.shift(); p.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.83, z: p.z });
     } }
-  const sample = (c, at, out) => { const f = ((at % 1) + 1) % 1 * c.n, i = Math.floor(f) % c.n, j = (i + 1) % c.n, w = f - Math.floor(f), a = i * NB * 4, b = j * NB * 4, q = c.q; for (let k = 0; k < NB * 4; k += 4) { const s = q[a + k] * q[b + k] + q[a + k + 1] * q[b + k + 1] + q[a + k + 2] * q[b + k + 2] + q[a + k + 3] * q[b + k + 3] < 0 ? -w : w; for (let e = 0; e < 4; e++) out[k + e] = (q[a + k + e] * (1 - w) + q[b + k + e] * s) / 32767; } return [c.y[i] * (1 - w) + c.y[j] * w, c.s[i * 2] * (1 - w) + c.s[j * 2] * w, c.s[i * 2 + 1] * (1 - w) + c.s[j * 2 + 1] * w]; };
-  function pose(dt) {
-    for (const p of all) { if (!p.o.visible) continue; const c = clip[p.K.sex + p.now]; if (p.now === 'stand' || p.now === 'sit') p.at += dt / c.secs; const r = sample(c, p.at, Qa);
-      if (p.mix < 1) { p.mix = Math.min(1, p.mix + dt / 0.35); const e = clip[p.K.sex + p.was], w = 1 - p.mix * p.mix * (3 - 2 * p.mix); if (p.was !== 'stand') p.wasAt += p.speed * dt / (e.step || 1); const z = sample(e, p.wasAt, Qb); for (let k = 0; k < NB * 4; k += 4) { const s = Qa[k] * Qb[k] + Qa[k + 1] * Qb[k + 1] + Qa[k + 2] * Qb[k + 2] + Qa[k + 3] * Qb[k + 3] < 0 ? -w : w; for (let j = 0; j < 4; j++) Qa[k + j] = Qa[k + j] * (1 - w) + Qb[k + j] * s; } for (let j = 0; j < 3; j++) r[j] = r[j] * (1 - w) + z[j] * w; }
-      p.bones.forEach((b, j) => b.quaternion.set(Qa[j * 4], Qa[j * 4 + 1], Qa[j * 4 + 2], Qa[j * 4 + 3]).normalize()); p.bones[0].position.set(p.K.B[1] + r[1] * p.K.k, r[0] * p.K.k, p.K.B[3] + r[2] * p.K.k); p.o.position.set(p.x, p.y, p.z); p.o.rotation.y = p.yaw; } }
   for (const p of all) p.body.setTranslation({ x: p.x, y: p.y + 0.83, z: p.z }, true); pose(0);
   return { all, busy, step, pose, clip, kinds };
 }
