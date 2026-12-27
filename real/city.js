@@ -58,6 +58,9 @@ function hides(l, q, floors) {
   return a > 0.2 && b < (lot_ ? 0.95 : 0.6) && floors * FLOOR > (a - 0.95) * TILE * Math.tan(V.pitch);
 }
 
+// Can you see a sign standing here, or is there a building in front?
+const clear = (x, y) => { const p = at(x, y, 0.5), l = meets(p.x, p.y, state.lots.values()); return !l || (l.x - x) * Math.cos(V.yaw) + (l.y - y) * Math.sin(V.yaw) < 0.3; };
+
 // ---- the land: one green plain, with roads laid in it, water, stones and woods
 const box = (q, x0, z0, x1, z1, y0, y1, skip = 'b') => q.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), skip);
 { const g = new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i), -p.getZ(i)); const m = mats.grass = surface('leafy_grass', 3.4, { color: 0x7f9a58, vary: 0.6 }), w = T.positionWorld, b = m.colorNode, n = T.mx_noise_float(w.mul(0.021)).add(T.mx_noise_float(w.mul(0.083)).mul(0.6)), q = T.mx_noise_float(w.mul(0.9)); m.colorNode = T.vec4(b.rgb.mul(T.mix(T.vec3(0.7, 0.86, 0.62), T.vec3(1.28, 1.14, 0.78), T.smoothstep(-0.5, 0.6, n))).mul(q.mul(0.28).add(1)), 1); mesh(g, m, { cast: false }).position.y = -0.12; }
@@ -125,6 +128,12 @@ function standing() {
   for (const [k, e] of built) if (!seen.has(k)) { drop(e.g); built.delete(k); dirty = true; landFor = ''; }
 }
 const mark = (() => { const q = new Quads(), w = VG / 2 * C, e = 0.07; for (const s of [-1, 1]) { box(q, -w - e, s * w - e, w + e, s * w + e, 0, 0.05); box(q, s * w - e, -w, s * w + e, w, 0, 0.05); } const m = mesh(q.geometry(), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5 }), { cast: false }); m.position.y = LIFT - 0.03; return m; })();   // where your blocks can go
+const amber = new THREE.MeshStandardNodeMaterial({ color: 0xffb84a, emissive: 0xffa52e, emissiveIntensity: 0.55 }); let dashes = null, dashFor = '';
+function pegged() {   // a dashed line round land you could open next
+  const list = PLAY.forSale().filter(PLAY.canOpen), sig = list.join('|'); if (sig === dashFor) return; dashFor = sig; if (dashes) drop(dashes); dashes = null; if (!list.length) return;
+  const q = new Quads(), w = 1.45 * TILE, n = 22, s = w * 2 / n; for (const b of list) { const ls = PLAY.lotsIn(b), cx = X(ls.reduce((s, l) => s + l.x, 0) / ls.length), cz = X(ls.reduce((s, l) => s + l.y, 0) / ls.length); for (let i = 0; i < n; i++) for (const e of [-w, w]) { const u = -w + i * s; box(q, cx + u, cz + e - 0.1, cx + u + s * 0.55, cz + e + 0.1, -0.1, 0.02); box(q, cx + e - 0.1, cz + u, cx + e + 0.1, cz + u + s * 0.55, -0.1, 0.02); } }
+  dashes = mesh(q.geometry(), amber, { cast: false });
+}
 function moving() {   // floors going up, buildings sinking out of your way, doors opening
   const own = PLAY.P.close; mark.visible = !!own && own.owner === 'you' && !own.floors; if (mark.visible) { mark.position.x = X(own.x); mark.position.z = X(own.y); }
   for (const { l, cut, leaves, glow, sign } of built.values()) { const top = Math.max(l.floors, (l.vtop || 0) / 2) * FLOOR + 3.4, up = l.df < l.floors - 0.01 ? LIFT + top * l.df / l.floors : 1e3, veil = (l.veil || 0) / 0.86, y = veil > 0.01 ? Math.min(up, LIFT + 0.9 + (top - 0.9) * (1 - veil) ** 2) : up; for (const o of cut) o.userData.cut = y;
@@ -160,7 +169,7 @@ function land() {
     if (k === 'pond') { const a = q(1) * 6.283; L.pond.push([wx, -0.06, wz, a]); L.bank.push([wx, -0.06, wz, a]); } else if (k === 'rocks') for (let i = 0; i < 5; i++) L['r' + (i & 1)].push([wx + (q(i) - 0.5) * 10, -0.15, wz + (q(i + 9) - 0.5) * 10, q(i + 20) * 6, 0.5 + q(i + 30) * 1.1]);
     if (close && !low) for (let i = 0, n = k === 'meadow' ? 26 : k === 'pond' ? 0 : 12; i < n; i++) L[i % 4 ? i % 3 ? 'g0' : 'g1' : i % 8 ? 'd0' : 'd1'].push([wx + (q(i + 40) - 0.5) * 15, -0.1, wz + (q(i + 80) - 0.5) * 15, q(i) * 6, 0.9 + q(i + 60) * 0.7]);
   }
-  for (const b of BENCHES) { const l = lot(Math.round(b.x - b.dx * 0.58), Math.round(b.y - b.dy * 0.58)); if (l && isStreet(l.x + b.dx, l.y + b.dy) && inCity(l.x + b.dx, l.y + b.dy) && near2(b.x - cx, b.y - cy, r)) { const a = Math.atan2(b.dx, b.dy); L.bench.push([X(b.x) - Math.cos(a) * -1.16, LIFT, X(b.y) - Math.sin(a) * 1.16, a]); } }
+  for (const b of BENCHES) { const l = lot(Math.round(b.x - b.dx * 0.58), Math.round(b.y - b.dy * 0.58)); if (l && isStreet(l.x + b.dx, l.y + b.dy) && inCity(l.x + b.dx, l.y + b.dy) && near2(b.x - cx, b.y - cy, r)) { const a = Math.atan2(b.dx, b.dy); L.bench.push([X(l.x + b.dx * 0.53) + Math.cos(a) * 1.16, LIFT, X(l.y + b.dy * 0.53) - Math.sin(a) * 1.16, a]); } }
   for (const k of ['bench', 'air', 'pond', 'bank', 'peg', 'g0', 'g1', 'd0', 'd1']) lay[k](L[k]); lay.rock[0](L.r0); lay.rock[1](L.r1); lay.lamp(lamps); eye.set(1e9, 0, 0);
 }
 const eye = new THREE.Vector3(1e9, 0, 0); let restless = false, lookFor = '';
@@ -234,7 +243,7 @@ const S = { frames: 0, ms: [], cpu: 0, steps: {} }; let was = performance.now();
 const part = (k, f) => { const a = performance.now(); f(); S.steps[k] = (S.steps[k] || 0) * 0.95 + (performance.now() - a) * 0.05; };
 function draw() {
   const n = performance.now(), dt = Math.min(0.1, (n - was) / 1000); was = n; S.ms.push(dt * 1000); if (S.ms.length > 240) S.ms.shift();
-  aim(dt); part('roads', layRoads); part('lots', standing); part('land', land); part('trees', () => dress(dt)); part('move', () => { moving(); signals(); traffic(dt); }); part('people', () => people(dt)); daylight(clockH()); part('sky', reflect); bounce(); if (S.frames % 2 === 0) sun.shadow.needsUpdate = true; part('render', () => pipe.render()); S.cpu = S.cpu * 0.95 + (performance.now() - n) * 0.05; S.frames++;
+  aim(dt); part('roads', layRoads); part('lots', standing); part('land', land); part('trees', () => dress(dt)); part('move', () => { moving(); pegged(); signals(); traffic(dt); }); part('people', () => people(dt)); daylight(clockH()); part('sky', reflect); bounce(); if (S.frames % 2 === 0) sun.shadow.needsUpdate = true; part('render', () => pipe.render()); S.cpu = S.cpu * 0.95 + (performance.now() - n) * 0.05; S.frames++;
   if (S.frames > 150 && S.frames % 90 === 0) { const m = S.ms.slice(-80).sort((x, y) => x - y)[40], r = renderer.getPixelRatio(); if (m > 21 && r > 0.75) { renderer.setPixelRatio(Math.max(0.75, r * 0.88)); renderer.setSize(innerWidth, innerHeight); } }   // behind: draw fewer pixels
 }
 
@@ -245,6 +254,6 @@ CFG.floorPx = FLOOR * Math.cos(0.52) * CFG.tileW / 2 * Math.SQRT2 / TILE;   // a
 for (const k in VK) { VK[k].vmax *= 0.38; VK[k].lane = 0.17; VK[k].len = 2.4 / TILE; } CFG.taxiAccel = 0.24; CFG.taxiBrake = 0.6; CFG.taxiTurnSpeed = 0.26; { const k = 0.085 / CFG.curioSpeed; CFG.curioSpeed = 0.085; CFG.curioLifeSec = CFG.curioLifeSec.map(v => v * 5); for (const c of state.curios) if (c !== state.me) { c.sp *= k; c.life *= 5; } } state.me.sp = 0.1;   // true sizes and paces
 const P = PLAY.P; P.walkZ = innerWidth <= 760 ? 5.2 : 6.7; cam.z = P.view === 'close' ? cam.z : P.walkZ; { const m = curioPos(state.me), p = flat(m.x, m.y); cam.x += innerWidth / 2 - p.x; cam.y += innerHeight * 0.52 - p.y; }
 renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; cv.before(renderer.domElement); for (const i of ['vignette', 'tilt']) { const e = document.getElementById(i); if (e) e.style.display = 'none'; }
-staticSig = ''; worldSig = computeWorldSig(); VIEW = { pipe, final, pass, T, lampLights, mats, asphalt, at, ray, meets, hides, blocks, draw, S, V, LEVEL, GPU, renderer, scene, camera, built, folk, fleet, gi, sun, forest, get spots() { return spots; }, THREE };
+staticSig = ''; worldSig = computeWorldSig(); VIEW = { pipe, final, pass, T, lampLights, mats, asphalt, at, ray, meets, clear, hides, blocks, draw, S, V, LEVEL, GPU, renderer, scene, camera, built, folk, fleet, gi, sun, forest, get spots() { return spots; }, THREE };
 if (Q.has('perf')) { const e = document.createElement('pre'); e.style.cssText = 'position:fixed;left:10px;bottom:10px;margin:0;font:11px ui-monospace,monospace;color:#fff;z-index:20;pointer-events:none'; document.body.append(e); setInterval(() => { const m = S.ms.slice().sort((x, y) => x - y)[S.ms.length >> 1]; e.textContent = `${LEVEL} ${(1000 / m).toFixed(0)} fps, work ${S.cpu.toFixed(1)} ms, ${renderer.info.render.triangles.toLocaleString()} triangles\n` + Object.entries(S.steps).map(([k, v]) => k + ' ' + v.toFixed(1)).join('  '); }, 500); }
 await new Promise(r => { const f = () => S.frames > 12 ? r() : setTimeout(f, 50); f(); });   // seen once it is all on the graphics card

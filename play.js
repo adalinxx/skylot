@@ -164,7 +164,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   function drawEnds() {
     P.signs = []; if (cam.z < 0.5) return; const k = Math.max(0.8, Math.min(1.35, cam.z * 0.52));
-    for (const e of roadEnds()) { const p = iso(e.x + e.dx * 0.35 - e.dy * 0.85, e.y + e.dy * 0.35 + e.dx * 0.85); if (!onScreen(p, 120)) continue; const to = EXITS.get(e.k), s = iso(e.x + e.dx, e.y + e.dy), o = iso(e.x, e.y);
+    for (const e of roadEnds()) { const x = e.x + e.dx * 0.35 - e.dy * 0.85, y = e.y + e.dy * 0.35 + e.dx * 0.85, p = iso(x, y); if (!onScreen(p, 120) || VIEW && !VIEW.clear(x, y)) continue; const to = EXITS.get(e.k), s = iso(e.x + e.dx, e.y + e.dy), o = iso(e.x, e.y);
       P.signs.push({ e, ...board(p.x, p.y, to ? k : k * 0.8, to ? (s.x < o.x ? '← ' + to : to + ' →') : '?', !to) }); }
   }
   // Between cities: the name of the next one, and nothing else of it until you are there.
@@ -196,8 +196,8 @@ if (PLAYING) window.PLAY = (() => {
     if (cam.z < 0.5) return;
     const m0 = myPos(), h = P.hot && !P.grip && pick(P.hot.x, P.hot.y), over = h && lot(...h) ? blockId(lot(...h)) : '';
     const next = forSale().filter(canOpen).map(b => ({ b, d: Math.hypot(midOf(b).x - m0.x, midOf(b).y - m0.y) })).sort((a, b) => a.d - b.d)[0];
-    for (const b of forSale()) { const m = midOf(b), p = iso(m.x, m.y); if (!onScreen(p, 200)) continue; const can = canOpen(b); if (!can && b !== over) continue; const near = b === over || !over && next && next.b === b && next.d < 5.5 && !P.exit && !P.jobs.length;   // up close the sign says what it is; from afar it is a tag
-      ctx.setLineDash([7, 6]); ctx.strokeStyle = can ? 'rgba(255,184,74,.9)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = can ? 2 : 1.5; poly(plot(m.x, m.y, 2.9)); ctx.stroke(); ctx.setLineDash([]);
+    for (const b of forSale()) { const m = midOf(b), p = iso(m.x, m.y); if (!onScreen(p, 200)) continue; const can = canOpen(b); if (!can && b !== over || VIEW && !VIEW.clear(m.x, m.y)) continue; const near = b === over || !over && next && next.b === b && next.d < 5.5 && !P.exit && !P.jobs.length;   // up close the sign says what it is; from afar it is a tag
+      if (!VIEW || !can) { ctx.setLineDash([7, 6]); ctx.strokeStyle = can ? 'rgba(255,184,74,.9)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = can ? 2 : 1.5; poly(plot(m.x, m.y, 2.9)); ctx.stroke(); ctx.setLineDash([]); }
       if (near) signBoard(p, Math.max(1.25, Math.min(1.7, cam.z * 0.75)), address(b), can ? String(landPrice(b)) : '9 lots', can ? 'coin · 9 lots' : 'own beside it', can ? '#2fc98b' : '#8c93a3', 0); else signBoard(p, 0.9, '', '', '', can ? '#2fc98b' : '#8c93a3', 0); }
   }
 
