@@ -177,6 +177,23 @@ if (PLAYING) window.PLAY = (() => {
     trip.querySelector('text').textContent = to;
   }
   document.body.append(trip);
+  // A country starts with no city. Its first is founded where its name stands: tap the sign, and it is yours.
+  function firstCity(to) {
+    if (trip.querySelector('.b')) return; drawTrip(to); trip.style.pointerEvents = 'auto'; trip.removeAttribute('aria-hidden');
+    const s = trip.querySelector('.s'), offer = `Tap to found it · ${FOUND + 18} coin`; let busy = false; s.style.cursor = 'pointer'; s.setAttribute('role', 'button'); s.setAttribute('tabindex', '0');
+    s.insertAdjacentHTML('beforeend', '<g class="b" font-family="ui-sans-serif,system-ui,sans-serif" text-anchor="middle"><rect x="410" y="316" width="380" height="96" rx="10" fill="#f5f6f8"/><text x="600" y="356" fill="#14171e" font-size="25" font-weight="800"></text><text x="600" y="390" fill="#14171e" font-size="21" font-weight="600"></text></g>');
+    const put = (a, b) => { [...s.querySelectorAll('.b text')].forEach((t, i) => { t.textContent = [a, b][i]; }); s.setAttribute('aria-label', `${to}. ${a}. ${b}`); tell(`${a}. ${b}`); };
+    const go = async () => {
+      if (busy) return; busy = true;
+      try {
+        if (!LINK.me) { put('Signing in', 'In Selfhold’s window'); await LINK.connect(); put('You are signed in', offer); busy = false; return; }
+        put(`Founding ${to}`, 'Say yes in Selfhold’s window'); const r = await LINK.act(slugOf(to), c => { if (c) throw new Error('Someone has just founded it'); return LINK.C.found(slugOf(to), LINK.me, [{ way: 'h', x: 8, y: 8 }]); });
+        if (r.ok) { put('It is yours', 'On the way in'); return; } put(...sayTwo(r.text));   // the next look finds it, and goes in
+      } catch (e) { put(...sayTwo(e.message)); } busy = false;
+    };
+    const sayTwo = t => { const i = t.length > 30 ? t.lastIndexOf(' ', 30) : -1, [a, b] = i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, 'Tap to try again']; return [a, b.length > 36 ? b.slice(0, 35) + '…' : b]; };   // the board holds two short lines
+    put('Nobody lives here yet', offer); s.addEventListener('click', go); s.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  }
   const builtIn = b => lotsIn(b).reduce((n, l) => n + (l.built || 0), 0);
   const growsFrom = b => { const k = n => landOf(n) / (builtIn(n) || 1e-9); return linksTo(b).filter(holds).sort((m, n) => k(m) - k(n))[0]; };   // whichever block of yours makes it cheapest
   function landPrice(b) {   // never more than founding a city, or people would leave rather than build
@@ -814,7 +831,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   async function visit(to) {
     try { const c = await LINK.city(slugOf(to)); if (!c) throw new Error(`Nobody has founded ${to} yet`); await new Promise(r => setTimeout(r, REDUCED ? 60 : 900)); const t = JSON.stringify(kept(c, SAVED ? HERE : '')); if (KEPT) localStorage.setItem(KEY, t); sessionStorage.setItem(TRIP, KEPT ? '1' : t); location.reload(); }
-    catch (e) { if (!SAVED) { trip.querySelector('text').textContent = 'Road closed'; tell(e.message); setTimeout(() => visit(to), 5000); return; } P.away = false; trip.style.opacity = 0; say2(e.message.startsWith('Nobody') ? e.message : 'The road is closed. The country isn’t answering'); }
+    catch (e) { if (!SAVED) { if (e.message.startsWith('Nobody')) firstCity(to); else if (!trip.querySelector('.b')) { trip.querySelector('text').textContent = 'Road closed'; tell(e.message); } setTimeout(() => visit(to), 5000); return; } P.away = false; trip.style.opacity = 0; say2(e.message.startsWith('Nobody') ? e.message : 'The road is closed. The country isn’t answering'); }
   }
   // What has changed since: land opened, roads laid, lots built on, priced and sold, each where it happened.
   function apply(c) {
