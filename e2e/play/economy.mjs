@@ -32,7 +32,7 @@ try {
   await js(`${L}.ask=PLAY.P.coin`); await b.sleep(300); await b.act("Buy"); await b.until(`${L}.owner==='you'&&!${L}.job`, 5); assert.equal(await js(L + '.ask'), 0, 'yours now, and not for sale'); assert.ok(await js("PLAY.P.coin") < c2);
   assert.deepEqual(b.errors, []);
   // with test buyers about: ten minutes of city, no coin from nowhere, nothing sold under what its owner asked
-  live = await open({ url: BASE, ...o });
+  live = await open({ url: BASE + "?play", ...o });
   // an hour of city time, called step by step so it does not hang on the clock; minutes until your first sale
   await live.js(`(()=>{PLAY.P.did.claim=true;for(const [x,y,f] of [[33,34,3],[34,33,0],[34,34,0]]){const l=lot(x,y),bu=f*18;Object.assign(l,{owner:'you',floors:f,df:f,built:bu,put:40+bu,ask:(40+bu)*1.3|0})}Object.assign(lot(33,35),{owner:'you',floors:0,built:0,put:40,ask:0});staticSig='';sigT=0;window.__first=0;for(let s=0;s<3600;s++){PLAY.stepBuyers(1);if(!__first&&PLAY.P.coin)__first=s/60}})()`);
   const r = await live.js(`({you:[...state.lots.values()].filter(l=>l.owner==='you').length,coin:PLAY.P.coin,firstSaleMin:+__first.toFixed(1),open:[...state.lots.values()].filter(l=>l.open&&!l.owner).length,buyers:[...state.lots.values()].filter(l=>/^buyer/.test(l.owner)).length,under:[...state.lots.values()].filter(l=>/^buyer/.test(l.owner)&&l.ask&&l.ask<l.put).length,keep:[...state.lots.values()].filter(l=>/^buyer/.test(l.owner)&&!l.ask).length,kept:lot(33,35).owner==='you',doors:[...state.lots.values()].filter(l=>l.owner&&l.door).length})`);

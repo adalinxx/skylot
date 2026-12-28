@@ -276,8 +276,10 @@ const onRoad = (x, y) => x % CFG.streetEvery === 0 || y % CFG.streetEvery === 0;
 // The city this browser was last in (play.js keeps it). Read here, before anything is placed, so that
 // people, trees and lamps stand where its roads and land really are.
 // ?country=<chain>&host=<node>&sponsor=<url>: the city is one of a country that everyone shares, kept on
-// that chain, and what this browser keeps is only the last it saw. Without it, the city is this browser's own.
-const COUNTRY = PLAYING ? (q => q.get('country') && q.get('host') ? { chain: q.get('country'), node: q.get('host'), sponsor: q.get('sponsor') } : null)(new URLSearchParams(location.search)) : null;
+// that chain, and what this browser keeps is only the last it saw. Without it, the public country on the
+// test network. With ?alone, ?play or ?fresh, or from a file, the city is this browser's own.
+const COUNTRY = PLAYING ? (q => q.get('country') && q.get('host') ? { chain: q.get('country'), node: q.get('host'), sponsor: q.get('sponsor') }
+  : ['alone', 'fresh', 'play'].some(k => q.has(k)) || !/^https?:$/.test(location.protocol) ? null : { chain: 'Nexus/testnet/skylot', node: DEFAULT_NODE, sponsor: DEFAULT_SPONSOR })(new URLSearchParams(location.search)) : null;
 const PLAY_KEY = COUNTRY ? 'skylot.country.' + COUNTRY.chain : 'skylot.play';
 const SAVED = PLAYING ? (() => { try { const d = JSON.parse(new URLSearchParams(location.search).has('fresh') ? sessionStorage.getItem(PLAY_KEY + '.trip') : localStorage.getItem(PLAY_KEY)); return d && d.v === 1 && d.here && d.roads ? d : null; } catch (_) { return null; } })() : null;
 // Every city has land and a climate of its own, which follow from its name, so everyone sees the same.
