@@ -43,7 +43,7 @@ const web = createServer((q, r) => { const p = normalize(decodeURIComponent(new 
 let A, B, failed, helper;
 try {
   lattice("init"); configure((t) => { Object.assign(t, { listen: ports.listen, rpc: ports.rpc, publicRead: ports.publicRead, webSocket: 0, publicSubmit: true, minRelayFee: 1 }); t.publicReadExpensiveRate = 1000; t.peers = []; t.mine = { worker: "cpu", workers: 1, batchSize: 100000 }; });
-  lattice("child", "create", "Nexus/testnet"); writeFileSync(`${root}/s.json`, readFileSync(join(ROOT, "country/chain/spec.json")));
+  lattice("child", "create", "Nexus/testnet"); writeFileSync(`${root}/s.json`, JSON.stringify({ ...JSON.parse(readFileSync(join(ROOT, "country/chain/spec.json"), "utf8")), premine: 10000 }));   // the real chain has none: this one pays the test people
   lattice("child", "create", path, "--spec", `${root}/s.json`, "--policy-module", join(ROOT, "country/chain/skylot_country.wasm"), "--premine-to", faucet.address);
   configure((t) => { t.mine.recipients = { Nexus: miner.address, "Nexus/testnet": miner.address, [path]: miner.address }; }); up(); await until("the node", () => api("/api/chain/info", "Nexus")); lattice("mine", "start");
   await until("the faucet", async () => (await balance(faucet)) > 0n, 120);

@@ -2,7 +2,7 @@
   "maxNumberOfTransactionsPerBlock": 1000,
   "maxStateGrowth": 1000000,
   "maxBlockSize": 1000000,
-  "premine": 10000,
+  "premine": 0,
   "targetBlockTime": 10000,
   "initialReward": 1000,
   "halvingInterval": 210000,
