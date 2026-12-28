@@ -43,15 +43,15 @@ export async function link({ node, chain, sponsor }) {
      * throws, and never sends twice.
      */
     async act(name, make) {
-      let act;
-      try { act = make(await L.city(name), L.me); } catch (e) { return { ok: false, text: e.message }; }
+      let act, wrong;   // Selfhold's window opens on the tap itself, or a phone would block it; it waits there for the act
+      const request = L.city(name).then((city) => { act = make(city, L.me); const { fee: _, ...r } = C.writeRequest(chainPath, act); return r; }).catch((e) => { wrong = e; throw e; });   // Selfhold sets the fee
       const why = async () => (await now().then((state) => C.explain(state, act)).catch(() => undefined)) ?? "The chain refused it. Nothing was taken from you.";
-      const { fee: _, ...request } = C.writeRequest(chainPath, act);   // Selfhold sets the fee
       try {
         const answer = await Promise.race([wallet.writeRecords(request, { account: L.me }), sleep(WALLET_MS).then(() => sleep)]);
         if (answer === sleep) return { ok: false, text: "Selfhold didn't answer. Look again in a minute." };
         if (answer === null) return { ok: false, text: "Nothing was sent." };
       } catch (e) {
+        if (wrong) return { ok: false, text: wrong.message };
         const { code } = asSelfholdError(e);
         if (["AccountChanged", "NotConnected"].includes(code)) L.me = (await wallet.address().catch(() => null)) ?? null;
         return { ok: false, text: code === "Failed" ? await why() : walletText(e) };
