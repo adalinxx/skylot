@@ -18,7 +18,8 @@ try {
     else if (has("Tap your door")) { await tap("Tap your door"); await b.sleep(200); await b.type("My shop example.com"); await b.key("Enter"); }
     else if (has("Tap to set a price")) { await tap("Tap to set a price"); await b.sleep(200); await b.type("200"); await b.key("Enter"); }
     else if (has("Tap the street")) await b.tap(...await js("(()=>{const l=PLAY.P.close,o=[[0,1],[0,-1],[1,0],[-1,0],[0,2],[0,-2],[2,0],[-2,0]].map(d=>[l.x+d[0],l.y+d[1]]).filter(q=>isStreet(...q)).map(q=>iso(...q)).filter(p=>p.x>10&&p.x<innerWidth-10&&p.y>50&&p.y<innerHeight-10&&!PLAY.P.pots.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<60))[0];return o?[o.x,o.y]:[12,innerHeight-20]})()"));
-    else if (has("Tap yourself")) { await b.sleep(900); await b.act("Tap yourself"); await b.sleep(200); await b.type("hello"); await b.key("Enter"); break; } else if (has("Step in")) await tap("Step in"); else if (has("Tap a door")) await tap("Tap a door");
+    else if (has("Tap yourself")) { await b.sleep(900); await b.act("Tap yourself"); await b.sleep(200); await b.type("hello"); await b.key("Enter"); break; } else if (has("Step in")) { if (!await js("PLAY.P.did.visit")) await tap("Step in"); }   // once is enough: going in again and again would never let the walk end
+    else if (has("Tap a door")) await tap("Tap a door");
     else if (has("Tap yourself")) { await b.sleep(900); await b.act("Tap yourself"); await b.sleep(200); await b.type("hello"); await b.key("Enter"); break; }
   }
   await js("PLAY.P.did.talk&&0"); await b.sleep(400); const d = await js("PLAY.P.did"); console.log(n, log.filter((q, i) => q && q !== log[i - 1]).join(" > ")); console.log(n, JSON.stringify(d), "too small:", [...new Set(small)].join(", ") || "none");

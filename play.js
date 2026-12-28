@@ -555,6 +555,7 @@ if (PLAYING) window.PLAY = (() => {
     const [gx, gy] = unproject(x, y); walkGround(gx, gy); follow(); P.did.walk = true; P.mark = { x: gx, y: gy, t: now() };
   };
   const head = () => { const m = myPos(); return VIEW ? up(iso(m.x, m.y, 0.56), 8) : up(iso(m.x, m.y), 22 * cam.z); };
+  const still = () => !me.goal && !(me.roam && !(me.roam.wait > 0));   // standing, at a door or on the street, not on the way
   const toDo = l => !!l && !!(jobAt(l) || free(l) || landAt(l) && canOpen(landAt(l)));   // ground you can act on comes before talking, even when you stand on it
   function tapDoor(l) {
     if (mine(l) && (!l.door || P.close === l)) { getClose(l); openLine('door', l); return; }
@@ -649,7 +650,7 @@ if (PLAYING) window.PLAY = (() => {
     P.near = null;
     for (const l of state.lots.values()) { if (!l.floors) continue; const q = at && l !== P.close && iso(l.x, l.y), hides = VIEW ? l !== P.close && P.look && VIEW.hides(l, P.look, high(l)) : q && q.y > at.y + 1 && Math.abs(q.x - at.x) < wide && q.y - high(l) * CFG.floorPx * cam.z - TH() < at.y + TH() * 0.4, v = l.veil || 0; l.veil = REDUCED ? hides ? 0.86 : 0 : v + ((hides ? 0.86 : 0) - v) * Math.min(1, dt * 6); if (l.veil < 0.004) l.veil = 0; const open = doorLink(l) && nearDoor(l); if (open) P.near = l; const k = l.swing || 0; l.swing = REDUCED ? +!!open : k + ((open ? 1 : 0) - k) * Math.min(1, dt * 7); }
     state.litShow = P.close && mine(P.close) && P.close.floors ? now() + 200 : 0;   // your windows show their true colour while you paint
-    if (P.keys && !me.goal) { const t = besideText(beside()); if (t !== lastTell) { lastTell = t; tell(t); } }
+    if (P.keys && !P.cur && !me.goal) { const t = besideText(beside()); if (t !== lastTell) { lastTell = t; tell(t); } }
   }
 
   // ---- drawn over the city: only what you can act on, where you act on it
@@ -733,7 +734,7 @@ if (PLAYING) window.PLAY = (() => {
       return tag(iso(l.x, l.y).x, below, 'Tap the street to walk on');
     }
     if (!d.visit && !P.near) { const o = [...state.lots.values()].find(q => doorLink(q) && !mine(q)); if (o && P.view === 'me') { const b = doorBox(o); tag(b.x + b.w / 2, b.y + b.h + 24, 'Tap a door to visit', () => tapDoor(o), true); } return; }
-    if (d.visit && !d.talk && P.view === 'me' && !me.off && !toDo(beside())) return tag(m.x, m.y, 'Tap yourself to talk', () => openLine('say'), true);
+    if (d.visit && !d.talk && P.view === 'me' && !me.off && still() && !toDo(beside())) return tag(m.x, m.y, 'Tap yourself to talk', () => openLine('say'), true);
     if (d.talk && !d.road && P.view === 'me' && !P.road && !P.pick && !P.land) for (const q of own) for (const [a, b] of DIRS) { const r = roadAt(q.x + a, q.y + b); if (r && r.joins) { const s = iso(q.x + a, q.y + b); return tag(s.x, s.y - 8, 'Want a road? Tap here', () => { P.road = r; }, true); } }
     if (d.talk && !d.found && P.view === 'me' && !me.goal && !P.road && !P.pick && !P.land && !P.exit) { const s = (P.signs || []).find(s => s.x > 60 && s.x + s.w < innerWidth - 60 && s.y > 90 && s.y < innerHeight - 90); if (s) return tag(s.x + s.w / 2, s.y - 22, EXITS.get(s.e.k) ? 'This road leads out of town' : 'Where should this road lead?', () => tapEnd(s.e), true); }
   }
@@ -741,7 +742,7 @@ if (PLAYING) window.PLAY = (() => {
   const tagUnder = (x, y) => { for (const o of [{ tags: P.tags }, ...P.trail.toReversed()]) { const q = o.tags.findLast(q => inRect(q, x, y)), t = q && P.tags.find(t => t.text === q.text); if (t) return t; } };
   function draw() {
     P.trail = P.trail.filter(o => now() - o.t < 350); P.trail.push({ t: now(), tags: P.tags }); P.tags = [];
-    if (VIEW) { if (!me.off && P.view === 'me') { const m = myPos(), c = []; for (let i = 0; i < 20; i++) c.push(iso(m.x + Math.cos(i * 0.314) * 0.045, m.y + Math.sin(i * 0.314) * 0.045)); poly(c); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2; ctx.stroke(); } }   // a ring at your feet: this one is you
+    if (VIEW) { if (!me.off && P.view === 'me') { const m = myPos(), c = []; for (let i = 0; i < 20; i++) c.push(iso(m.x + Math.cos(i * 0.314) * 0.045, m.y + Math.sin(i * 0.314) * 0.045)); poly(c); for (const [s, w] of [['rgba(20,24,34,.45)', 5], ['rgba(255,255,255,.85)', 2]]) { ctx.strokeStyle = s; ctx.lineWidth = w; ctx.stroke(); } } }   // a ring at your feet: this one is you
     else if (!me.off) { ctx.globalAlpha = 0.35; const f = me.fade; me.fade = 1; drawCurio(me); me.fade = f; ctx.globalAlpha = 1; }   // seen faintly through whatever stands in front
     if (P.mark) { const k = (now() - P.mark.t) / 500; if (k > 1) P.mark = null; else { const p = iso(P.mark.x, P.mark.y); ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y, 16 * k, 8 * k, 0, 0, 7); ctx.stroke(); } }
     for (const l of P.jobs) if (l.job) drawWork(l);

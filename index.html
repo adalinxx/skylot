@@ -2708,7 +2708,7 @@ function draw() {
   if ((sigT -= 1) <= 0) { worldSig = computeWorldSig(); sigT = 10; }
   ctx.setTransform(DPR(), 0, 0, DPR(), 0, 0);
   ctx.imageSmoothingQuality = 'low';   // 'high' made every scaled glow a costly resample (perf pass 3)
-  if (VIEW) { VIEW.draw(); ctx.clearRect(0, 0, innerWidth, innerHeight); drawSigns(); drawBubbles(); drawFx(); PLAY.draw(); return; }
+  if (VIEW) { VIEW.draw(); ctx.clearRect(0, 0, innerWidth, innerHeight); drawWeather(); drawSigns(); drawBubbles(); drawFx(); PLAY.draw(); return; }
   drawGroundLayer(); drawShadows(); drawCloudShadows(); drawReflections(); drawBoats();
   for (const t of [state.hover, state.selected]) if (t) {
     const p = iso(...t); diamond(p, TW() * 0.92, TH() * 0.92);

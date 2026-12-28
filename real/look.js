@@ -3,12 +3,19 @@ import * as THREE from 'three/webgpu';
 import * as T from 'three/tsl';
 import { C, FLOOR, TILE } from './build.js';
 export const loader = new THREE.TextureLoader(), tex = {}, load = (n, k) => tex[n + k] ??= (() => { const t = loader.load(new URL(`./tex/${n}_${k}.webp`, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (k === 'diff') t.colorSpace = THREE.SRGBColorSpace; return t; })();
-export const uni = { night: T.uniform(0), occ: T.uniform(0.3), wind: T.uniform(1), sun: T.uniform(new THREE.Vector3(0, 1, 0)), sunC: T.uniform(new THREE.Color(1, 1, 1)), inside: T.uniform(1) };
-export function surface(name, metres, { color = 0xffffff, normal = 1, rough = 1, vary = 0.22, damp = 0 } = {}) {
+// The season a city has, set before anything is made: spring blossom, dry summer grass, autumn leaves, or snow. Empty is plain green.
+export const year = { is: '' };
+export const uni = { wet: T.uniform(0), night: T.uniform(0), occ: T.uniform(0.3), wind: T.uniform(1), sun: T.uniform(new THREE.Vector3(0, 1, 0)), sunC: T.uniform(new THREE.Color(1, 1, 1)), inside: T.uniform(1) };
+export const SNOW = T.vec3(0.36, 0.4, 0.47), snowy = p => T.smoothstep(-0.75, -0.3, T.mx_noise_float(p.mul(0.45)).add(T.mx_noise_float(p.mul(2.7)).mul(0.45)));
+// The colour of open grass here: patches of lush and dry, the same for the ground and for the blades that stand in it.
+export const meadow = p => { const n = T.smoothstep(-0.5, 0.6, T.mx_noise_float(p.mul(0.021)).add(T.mx_noise_float(p.mul(0.083)).mul(0.6))), [a, b] = { '': [[0.7, 0.86, 0.62], [1.28, 1.14, 0.78]], spring: [[0.68, 0.9, 0.62], [1.12, 1.14, 0.74]], summer: [[0.86, 0.92, 0.6], [1.62, 1.28, 0.8]], autumn: [[0.95, 0.8, 0.52], [1.72, 1.12, 0.62]], winter: [[1, 1, 1], [1, 1, 1]] }[year.is]; return T.mix(T.vec3(...a), T.vec3(...b), n); };
+export function surface(name, metres, { color = 0xffffff, normal = 1, rough = 1, vary = 0.22, damp = 0, bare = 0 } = {}) {
   const m = new THREE.MeshStandardNodeMaterial({ color, roughness: rough, metalness: 0 }), at = k => { const t = load(name, k).clone(); t.repeat.set(1 / metres, 1 / metres); return t; };
   m.map = at('diff'); m.normalMap = at('nor'); m.normalScale.set(normal, normal); m.roughnessMap = m.aoMap = at('arm');
   const p = T.positionWorld, big = T.mx_noise_float(p.mul(0.09)).add(T.mx_noise_float(p.mul(0.55)).mul(0.5)), foot = T.smoothstep(0, 1.6, p.y).mul(0.24).add(0.76), rain = T.smoothstep(0.05, 0.75, T.mx_noise_float(T.vec3(p.x.mul(2.6), p.y.mul(0.13), p.z.mul(2.6)))).mul(0.2), grime = foot.mul(T.float(1).sub(rain));
-  m.colorNode = T.vec4(T.texture(m.map).rgb.mul(T.uniform(m.color)).mul(big.mul(vary).add(1)).mul(damp ? grime : 1), 1); return m;
+  const col = T.texture(m.map).rgb.mul(T.uniform(m.color)).mul(big.mul(vary).add(1)).mul(damp ? grime : 1), flat = T.smoothstep(0.55, 0.85, T.normalWorldGeometry.y);
+  m.colorNode = T.vec4(year.is === 'winter' && !bare ? T.mix(col, SNOW, flat.mul(snowy(p))) : col.mul(T.float(1).sub(flat.mul(uni.wet).mul(0.42))), 1);
+  if (year.is !== 'winter' && year.is) m.roughnessNode = T.texture(m.roughnessMap).g.mul(rough).mul(T.float(1).sub(flat.mul(uni.wet).mul(0.72))); return m;   // rain darkens the ground and makes it shine
 }
 export const PAL = ['', '#f6f3ea', '#22252e', '#e5484d', '#f2924a', '#f5d25a', '#9fd85b', '#3fa66b', '#3cc0b4', '#7cc4f2', '#4a6ee0', '#9b6ae0', '#ef7fb4', '#8a5a3c', '#e8c3a0', '#8c93a3'], mats = {};
 // A building can sink to its first course, so you see past it: cut is how high it stands now.
@@ -39,9 +46,14 @@ export let glassMat; export function glass() {
 }
 export const plain = {}, wood = new Set(['trunk', 'twig', 'firbark']), LEAF = { leaf: [0, 1.5], sprig: [1, 1.7] };
 const sway = () => { const p = T.positionLocal, w = T.sin(T.time.mul(1.3).add(p.x.mul(0.5)).add(p.z.mul(0.4))).mul(0.018).add(T.sin(T.time.mul(4.3).add(p.x.mul(5)).add(p.y.mul(3.7))).mul(0.008)); return p.add(T.vec3(w, w.mul(0.4), w.mul(0.7)).mul(uni.wind)); };
-export function foliage(m, rgb, tint, leafy, fir) {   // light on a leaf, and light coming through it
-  const c = rgb.mul(fir ? 1.35 : 1.3).mul(T.mix(T.vec3(0.62, 0.9, 0.72), T.vec3(0.98, 0.98, 0.7), tint.mul(tint))), v = T.positionWorld.sub(T.cameraPosition).normalize(); m.colorNode = T.vec4(c, 1); m.emissiveNode = c.mul(T.vec3(1.25, 1.35, 0.4)).mul(T.pow(T.saturate(T.dot(v, uni.sun)), 3).mul(0.75).add(0.05)).mul(uni.sunC).mul(leafy); return m; }
-export const matOf = m => plain[m] ??= LEAF[m] || m === 'grass' || m === 'dandelion_01' || m === 'potted_plant_02_leaves' ? (() => { const fir = m === 'sprig', x = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 1, specularIntensity: 0 }); x.normalNode = T.transformNormalToView(T.normalLocal).normalize(); if (fir) { x.opacityNode = T.texture(load(m, 'alpha')).r; x.alphaTest = 0.35; } if (LEAF[m]) x.positionNode = sway(); return foliage(x, T.texture(load(m, 'diff')).rgb, LEAF[m] ? T.hash(T.float(T.instanceIndex).add(fir ? 50 : 0)) : T.float(m === 'grass' ? 0.55 : 0.3), 1, fir); })()
+export function foliage(m, rgb, tint, leafy, fir, blooms) {   // light on a leaf, and light coming through it
+  let c = rgb.mul(fir ? 1.35 : 1.3).mul(T.mix(T.vec3(0.62, 0.9, 0.72), T.vec3(0.98, 0.98, 0.7), tint.mul(tint))); const l = T.luminance(rgb).mul(1.9).add(0.03);
+  if (fir) { if (year.is === 'winter') c = T.mix(c, SNOW, T.smoothstep(0.02, 0.3, T.mx_noise_float(T.positionWorld.mul(1.6)).add(T.normalWorldGeometry.y.mul(0.35)))); }
+  else if (year.is === 'autumn') c = T.mix(T.mix(T.vec3(1.05, 0.62, 0.09), T.vec3(1.0, 0.27, 0.05), T.smoothstep(0.35, 0.6, tint)), T.vec3(0.55, 0.52, 0.12), T.smoothstep(0.78, 0.88, tint)).mul(l);
+  else if (year.is === 'spring' && blooms) c = T.mix(c, T.mix(T.vec3(0.86, 0.34, 0.47), T.vec3(0.92, 0.6, 0.66), T.smoothstep(0.75, 1, tint)).mul(l.mul(1.3).add(0.08)), T.smoothstep(0.7, 0.72, tint));
+  const v = T.positionWorld.sub(T.cameraPosition).normalize(); m.colorNode = T.vec4(c, 1); m.emissiveNode = c.mul(T.vec3(1.25, 1.35, 0.4)).mul(T.pow(T.saturate(T.dot(v, uni.sun)), 3).mul(0.75).add(0.05)).mul(uni.sunC).mul(leafy); return m; }
+export function leaves(m, tint, blooms) { const fir = m === 'sprig', x = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 1, specularIntensity: 0 }); x.normalNode = T.transformNormalToView(T.normalLocal).normalize(); if (fir) { x.opacityNode = T.texture(load(m, 'alpha')).r; x.alphaTest = 0.35; } if (LEAF[m]) x.positionNode = sway(); return foliage(x, T.texture(load(m, 'diff')).rgb, tint, 1, fir, blooms); }
+export const matOf = m => plain[m] ??= LEAF[m] || m === 'grass' || m === 'dandelion_01' || m === 'potted_plant_02_leaves' ? leaves(m, LEAF[m] ? T.hash(T.float(T.instanceIndex).add(m === 'sprig' ? 50 : 0)) : T.float(m === 'grass' ? 0.55 : 0.3), 0)
   : m.endsWith('_glass') || m === 'exterior_aircon_unit_02' ? new THREE.MeshPhysicalNodeMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.18 }) : m.endsWith('_bulb') ? bulb : (() => { const x = new THREE.MeshStandardNodeMaterial({ map: load(m, 'diff'), normalMap: load(m, 'nor'), roughnessMap: load(m, 'arm'), aoMap: load(m, 'arm'), metalnessMap: load(m, 'arm'), metalness: 1, roughness: 1 }); return x; })();
 export const bulb = new THREE.MeshStandardNodeMaterial({ color: 0xfff1d6, emissive: 0xffc98a, emissiveIntensity: 0 });
 export const carM = { rubber: new THREE.MeshStandardNodeMaterial({ color: 0x131415, roughness: 0.88, side: THREE.DoubleSide }), black: new THREE.MeshStandardNodeMaterial({ color: 0x08090a, roughness: 0.8 }), disc: new THREE.MeshStandardNodeMaterial({ color: 0x55585b, roughness: 0.45, metalness: 0.9 }), rim: new THREE.MeshStandardNodeMaterial({ color: 0x6d7174, roughness: 0.42, metalness: 0.9 }) };
