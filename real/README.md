@@ -1,12 +1,12 @@
-# One block in real light
+# Skylot in real light
 
-A trial of a realistic Skylot, beside the game and not linked from it. It reads the city this browser keeps (or `?sample`).
+A second picture of the same game, behind `?real`. The rules and controls are those of `index.html` and `play.js`; only the drawing is here.
 
-- `build.js` turns a lot's blocks into walls, windows, sills and parapets; also trees and cars.
-- `scan.js` loads scanned trees, benches, lamps and so on from `scan/`, and draws far trees as pictures of themselves.
-- `people.js` is everyone on the street: sidewalks, lights, crosswalks, doors, benches and talk. `?people=0` empties the street.
-- `tools/` holds the scripts that packed the scans and tested the page (they expect the original downloads beside them).
-- `main.js` is the scene: scanned materials, sun and sky, bounced light, street, cars and falling blocks.
-- `?q=high|mid|low` quality, `?t=16.5` the hour, `?still` stops the clock, `?perf` shows speed, `?webgl` for older browsers.
+- `city.js` is the scene: sun and sky, bounced light, streets, water, cars, falling blocks and the seasons.
+- `build.js` turns a lot's blocks into walls, windows, sills and parapets; also cars.
+- `look.js` holds the materials. `scan.js` loads scanned trees, benches, lamps and so on from `scan/`, and draws far trees as pictures of themselves. `people.js` makes and moves the people.
+- `tools/` holds the scripts that packed the scans, textures and people (they expect the original downloads beside them).
+- `?q=high|mid|low` sets the quality, `?perf` shows the speed, `?webgl` uses the older graphics. A phone starts at `mid`, a browser without WebGPU at `low`.
+- `REAL=1` before any page test plays it in this picture.
 
-three.js r188 (MIT) and Rapier 0.21 (Apache-2.0) are in `vendor/`. Textures and scanned models are from Poly Haven (CC0). The people and their movements are from Microsoft Rocketbox (MIT, `people/LICENSE`).
+three.js r188 (MIT) is in `vendor/`. Textures and scanned models are from Poly Haven (CC0). The people and their movements are from Microsoft Rocketbox (MIT, `people/LICENSE`).

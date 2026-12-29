@@ -19,7 +19,7 @@ export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1, bef
   const js = async e => { const r = await cdp("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
   const P = async (k, x, y, button = "left") => touch ? cdp("Input.dispatchTouchEvent", { type: { down: "touchStart", move: "touchMove", up: "touchEnd" }[k], touchPoints: k === "up" ? [] : [{ x, y }] })
     : cdp("Input.dispatchMouseEvent", { type: { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[k], x, y, button: k === "move" ? (P.dn ? button : "none") : button, clickCount: 1 }).then(r => (P.dn = k === "down" ? true : k === "up" ? false : P.dn, r));
-  const o = { cdp, js, sleep, errors, P, ready: () => /[?&]real\b/.test(url) ? o.until("typeof VIEW!=='undefined'&&!!VIEW&&VIEW.S.frames>20&&document.getElementById('trip').style.opacity==='0'", 40) : null,
+  const o = { cdp, js, sleep, errors, P, ready: () => /[?&]real\b/.test(url) ? o.until("typeof VIEW!=='undefined'&&!!VIEW&&VIEW.S.frames>20&&(document.getElementById('trip').style.opacity==='0'||!!document.querySelector('#trip .b'))", 40) : null,
     tap: async (x, y) => { if (!touch) await P("move", x, y); await P("down", x, y); await sleep(40); await P("up", x, y); },
     hold: async (x, y, ms = 800) => { await P("down", x, y); await sleep(ms); await P("up", x, y); },
     drag: async (a, b, n = 12) => { await P("down", ...a); for (let i = 1; i <= n; i++) { await P("move", a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); await sleep(16); } return () => P("up", ...b); },
@@ -27,8 +27,8 @@ export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1, bef
     act: async t => { await o.until(`PLAY.P.tags.some(q=>q.text.startsWith(${JSON.stringify(t)}))`, 8); let p = await o.tagAt(t); for (let i = 0; i < 20; i++) { await sleep(80); const q = await o.tagAt(t); if (p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5) break; p = q; } await o.tap(...await o.tagAt(t)); await sleep(60); },
     type: t => cdp("Input.insertText", { text: t }),
     key: async (key, extra = {}) => { const v = { key, code: extra.code ?? key, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[key] ?? key.toUpperCase().charCodeAt(0), ...(key.length === 1 && { text: key }), ...extra }; await cdp("Input.dispatchKeyEvent", { type: key.length === 1 ? "keyDown" : "rawKeyDown", ...v }); await cdp("Input.dispatchKeyEvent", { type: "keyUp", ...v, text: undefined }); },
-    shot: async n => { const r = await cdp("Page.captureScreenshot", { format: "jpeg", quality: 85 }); writeFileSync(`${process.env.SHOTS ?? tmpdir()}/${n}.jpg`, Buffer.from(r.data, "base64")); },
-    until: async (e, s = 30) => { for (let i = 0; i < s * 5; i++) { if (await js(e)) return true; await sleep(200); } throw new Error("never: " + e); },
+    shot: async n => { const r = await Promise.race([cdp("Page.captureScreenshot", { format: "jpeg", quality: 85 }), sleep(8000)]); if (r?.data) writeFileSync(`${process.env.SHOTS ?? tmpdir()}/${n}.jpg`, Buffer.from(r.data, "base64")); },
+    until: async (e, s = 30) => { for (let i = 0; i < s * 5; i++) { if (await Promise.race([js(e), sleep(5000)])) return true; await sleep(200); } throw new Error("never: " + e); },
     close: () => { ws.close(); ch.kill(); } };
   try { await o.ready(); } catch (e) { o.close(); throw e; } return o;
 }
