@@ -1,6 +1,6 @@
-import { open, BASE } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "ep" : "ed", o = { touch, ...(touch && { w: 390, h: 760 }) };
-const b = await open({ url: BASE + "?alone", ...o }), js = b.js, xy = e => js(`(()=>{const p=${e};return [p.x,p.y]})()`);
+const b = await open({ url: CITY, ...o }), js = b.js, xy = e => js(`(()=>{const p=${e};return [p.x,p.y]})()`);
 const L = "lot(31,34)", M = "lot(30,33)", total = "PLAY.P.coin+state.rivals.reduce((n,r)=>n+r.coin,0)"; let live;
 try {
   // rule 2, on paper: 40 + 60 put in, sold at 300, neighbours built 75 and 25

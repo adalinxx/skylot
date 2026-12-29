@@ -1,13 +1,13 @@
 // Cities, one at a time: sign a road's end, found a city there, travel, build, come back, and find it all kept.
-import { open, BASE } from "./drive.mjs"; import assert from "node:assert/strict";
-const touch = process.argv[2] === "phone", n = touch ? "cp" : "cd", b = await open({ url: BASE + "?alone", touch, ...(touch && { w: 390, h: 760 }) }), js = b.js;
+import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+const touch = process.argv[2] === "phone", n = touch ? "cp" : "cd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js;
 const at = (x, y) => js(`(()=>{const p=iso(${x},${y});return [p.x,p.y]})()`), here = () => js("PLAY.city().here"), fast = () => js("state.speed=8;window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20);0");
 const sign = async k => { const s = await js(`(()=>{const s=PLAY.P.signs.find(s=>s.e.k==='${k}');return s&&[s.x+s.w/2,s.y+s.h/3]})()`); assert.ok(s, "a sign at " + k); await b.tap(...s); await b.sleep(500); };
-const arrive = async name => { await b.until(`typeof PLAY!=='undefined'&&PLAY.city().here==='${name}'&&!PLAY.P.away`, 20); await b.sleep(1700); assert.equal(await js("getComputedStyle(document.getElementById('trip')).opacity"), "0"); };
+const arrive = async name => { await b.until(`typeof PLAY!=='undefined'&&PLAY.city().here==='${name}'&&!PLAY.P.away`, 20); await b.ready(); await b.sleep(1700); assert.equal(await js("getComputedStyle(document.getElementById('trip')).opacity"), "0"); };
 try {
   await fast(); assert.equal(await here(), "Skylot"); const home = await js("JSON.stringify([[...CITY],streets.length,[...state.lots.values()].filter(l=>l.owner).length])");
   // a road's end asks where it leads; a new name can be founded, and costs nine lots
-  await js("(()=>{const p=iso(30,32);cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y;PLAY.P.view=null})()"); await b.sleep(400); await b.shot(n + "1-end"); await sign("28,32"); await b.act("Write where"); await b.type("skylot"); await b.key("Enter"); assert.match(await js("document.activeElement.placeholder"), /You are in Skylot/); await b.type("Harbor"); await b.key("Enter"); await b.sleep(300); await b.shot(n + "2-found");
+  await js("(()=>{const p=flat(30,32);cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y;PLAY.P.view=null})()"); await b.sleep(400); await b.shot(n + "1-end"); await sign("28,32"); await b.act("Write where"); await b.type("skylot"); await b.key("Enter"); assert.match(await js("document.activeElement.placeholder"), /You are in Skylot/); await b.type("Harbor"); await b.key("Enter"); await b.sleep(300); await b.shot(n + "2-found");
   assert.ok(await b.tagAt("Found Harbor · 525")); await b.act("Found Harbor"); await b.until("PLAY.EXITS.get('28,32')==='Harbor'", 8); assert.equal(await js("JSON.stringify([[...CITY],streets.length,[...state.lots.values()].filter(l=>l.owner).length])"), home, "none of it is on this map"); await b.sleep(300); await b.shot(n + "3-signed");
   await b.act("Go to Harbor"); await b.sleep(200); await b.until("document.getElementById('trip').style.opacity==='1'", 12); await b.sleep(450); await b.shot(n + "4-road"); await arrive("Harbor"); await b.shot(n + "5-harbor");
   // only this city is here
