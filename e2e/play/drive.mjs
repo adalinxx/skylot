@@ -2,8 +2,8 @@ import { createServer } from "node:net"; import { spawn } from "node:child_proce
 // The hands-on city in a headless Chrome of its own. Serve the repo (python3 -m http.server 8000), then
 //   node e2e/play/newcomer.mjs phone      (or desk; each test says what it checks)
 // BASE is the page, CHROME the browser, SHOTS where screenshots go.
-// REAL=1 plays the same test in the real-light picture (REAL=high for its best quality).
-export const BASE = process.env.BASE ?? "http://127.0.0.1:8000/", REAL = process.env.REAL, CITY = BASE + "?alone" + (REAL ? "&real&q=" + (REAL === "1" ? "low" : REAL) : "");
+// Tests play in the plain drawing (?flat); REAL=1 plays the same test in real light (REAL=high for its best quality).
+export const BASE = process.env.BASE ?? "http://127.0.0.1:8000/", REAL = process.env.REAL, CITY = BASE + "?alone" + (REAL ? "&real&q=" + (REAL === "1" ? "low" : REAL) : "&flat");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1, before }) {
   const dir = mkdtempSync(tmpdir() + "/sky-"), port = await new Promise(r => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });   // a free one: two runs must never share a browser
@@ -19,7 +19,7 @@ export async function open({ w = 1280, h = 800, touch = false, url, dpr = 1, bef
   const js = async e => { const r = await cdp("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
   const P = async (k, x, y, button = "left") => touch ? cdp("Input.dispatchTouchEvent", { type: { down: "touchStart", move: "touchMove", up: "touchEnd" }[k], touchPoints: k === "up" ? [] : [{ x, y }] })
     : cdp("Input.dispatchMouseEvent", { type: { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[k], x, y, button: k === "move" ? (P.dn ? button : "none") : button, clickCount: 1 }).then(r => (P.dn = k === "down" ? true : k === "up" ? false : P.dn, r));
-  const o = { cdp, js, sleep, errors, P, ready: () => /[?&]real\b/.test(url) ? o.until("typeof VIEW!=='undefined'&&!!VIEW&&VIEW.S.frames>20&&(document.getElementById('trip').style.opacity==='0'||!!document.querySelector('#trip .b'))", 40) : null,
+  const o = { cdp, js, sleep, errors, P, ready: () => !/[?&]flat\b/.test(url) && /[?&]real\b/.test(url) ? o.until("!!document.querySelector('#trip .b')||typeof VIEW!=='undefined'&&!!VIEW&&VIEW.S.frames>20&&document.getElementById('trip').style.opacity==='0'", 40) : null,
     tap: async (x, y) => { if (!touch) await P("move", x, y); await P("down", x, y); await sleep(40); await P("up", x, y); },
     hold: async (x, y, ms = 800) => { await P("down", x, y); await sleep(ms); await P("up", x, y); },
     drag: async (a, b, n = 12) => { await P("down", ...a); for (let i = 1; i <= n; i++) { await P("move", a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); await sleep(16); } return () => P("up", ...b); },

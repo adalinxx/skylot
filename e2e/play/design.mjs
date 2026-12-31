@@ -5,6 +5,7 @@ const xy = e => js(`(()=>{const p=${e};return [p.x,p.y]})()`), tool = async t =>
 const at = (l, a, bb, k, f = "top") => xy(`PLAY.spot(${l},${a}+${f === "right" ? 1 : .5},${bb}+${f === "left" ? 1 : .5},${k}+${f === "top" ? 1 : .5})`), count = (l = M) => js(`${l}.vox?${l}.vox.filter(v=>v).length:0`);
 const fast = () => js("window.__q=window.__q||setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20)");
 try {
+  await js("PLAY.P.size=1;0");
   await js(`PLAY.P.did.claim=PLAY.P.did.walk=true;for(const l of [${M},lot(34,31)])Object.assign(l,{owner:'you',put:40,built:0});staticSig='';sigT=0`); await b.sleep(200);
   await b.tap(...await xy("iso(31,34)")); await b.sleep(1800); await b.shot(n + "1-empty");
   // land: a block, a row, on top, no higher than four

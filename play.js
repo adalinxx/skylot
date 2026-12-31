@@ -19,7 +19,7 @@ if (PLAYING) window.PLAY = (() => {
   const NEAR = 0.4;              // tiles from a door at which it opens
   // The one rule of the controls: tap a thing to go to it; tap its amber tag to act on it.
   const SHARE = 0.25;            // of a lot's gain, what goes to the rest of its block when it sells
-  const P = { trail: [], page: 0, tags: [], pick: null, land: null, cur: null, tool: 'block', coin: 0, news: null, view: null, walkZ: narrow() ? 1.83 : 2.18, close: null, press: null, grip: null, jobs: [], line: null, inside: null, near: null, pen: 5, pots: [], hot: null,
+  const P = { trail: [], page: 0, tags: [], pick: null, land: null, cur: null, tool: 'block', size: 2, scratch: null, coin: 0, news: null, view: null, walkZ: narrow() ? 1.83 : 2.18, close: null, press: null, grip: null, jobs: [], line: null, inside: null, near: null, pen: 5, pots: [], hot: null,
     did: { walk: false, claim: false, paint: false, raise: false, door: false, price: false, visit: false } };
   const me = state.me, FONT = 'ui-sans-serif, system-ui, -apple-system, sans-serif', AMBER = '#ffb84a';
   const blockId = l => Math.floor(l.x / CFG.streetEvery) + ',' + Math.floor(l.y / CFG.streetEvery);
@@ -312,7 +312,10 @@ if (PLAYING) window.PLAY = (() => {
   function work(l, kind, n) { P.last = kind === 'raise' ? null : l; l.job = { kind, n, t: now(), done: 0, need: kind === 'claim' ? lotPrice(l) : kind === 'buy' ? l.ask : floorsCost(l, 1), all: kind === 'claim' ? lotPrice(l) : kind === 'buy' ? l.ask : floorsCost(l, n), spent: 0 }; P.jobs.push(l); }
   function buyLot(l) { if (mine(l) || l.job || l.pending || waiting()) return; if (!l.ask) { tell('Not for sale.'); return; } work(l, 'buy', 1); SFX.coin(); tell(`Buying this for ${secsText(l.ask)}.`); }
   function claim(l) { work(l, 'claim', 1); P.did.claim = true; tell(`Your device is working for this ground: about ${secsText(lotPrice(l))}.`); SFX.coin(); try { navigator.vibrate && navigator.vibrate(20); } catch (_) { /* not allowed */ } }
-  function build(l, n) { n = Math.min(n, LMAX - l.floors); if (n < 1 || l.job || l.pending || waiting()) return; work(l, 'raise', n); P.did.raise = true; tell(`Building ${n} more. About ${secsText(floorsCost(l, n))}.`); }
+  // In a shared country floors are drawn like the rest and cost nothing until you save, all in one act.
+  function plan(l, floors, style = l.style) { l.floors = floors; l.style = style; l.sign = l.sign || { text: '', icon: '', color: state.you.brand.color, art: '' }; staticSig = ''; sigT = 0; }
+  function build(l, n) { n = Math.min(n, LMAX - l.floors); if (n < 1 || l.job || l.pending || waiting()) return;
+    if (COUNTRY) { keep(l); const h = l.hist; for (let i = 0; i < n; i++) { if (l.vox) liftBlocks(l); plan(l, l.floors + 1); } l.hist = h; P.did.raise = true; SFX.build(); tell(`${l.floors} floors. Save to keep them.`); return; } work(l, 'raise', n); P.did.raise = true; tell(`Building ${n} more. About ${secsText(floorsCost(l, n))}.`); }
   function stepWork(dt) {
     const l = P.jobs[0], j = l && l.job; if (!l || l.pending) return;
     if (COUNTRY) { if (!j.sent && LINK) { j.sent = true; act(l, j); } return; }
@@ -437,8 +440,11 @@ if (PLAYING) window.PLAY = (() => {
     const h = blockAt(l, x, y, v); if (!h || n && h.n !== n) return null; if (tool !== 'block') return h.k < 0 ? null : h;
     const e = SIDE[h.n] || [0, 0], q = { a: h.a + e[0], b: h.b + e[1], k: h.k + (h.n === 'top' ? 1 : 0), n: h.n }; return q.a >= 0 && q.b >= 0 && q.a < VG && q.b < VG ? q : null;
   }
-  function keep(l) { (l.hist = l.hist || []).push({ v: l.vox && l.vox.slice(), a: l.lights && { ...l.lights, a: l.lights.a.slice() }, g: l.ground && l.ground.slice() }); if (l.hist.length > 40) l.hist.shift(); }
-  function undo(l) { const o = l.hist && l.hist.pop(); if (!o) { tell('Nothing to undo.'); return; } l.vox = o.v; l.lights = o.a; l.ground = o.g; if (l.vox) changed(l); else { l.gv = (l.gv || 0) + 1; sigT = 0; staticSig = ''; } tell('Undone.'); }
+  function keep(l) { (l.hist = l.hist || []).push({ v: l.vox && l.vox.slice(), a: l.lights && { ...l.lights, a: l.lights.a.slice() }, g: l.ground && l.ground.slice(), f: l.floors, s: l.style }); if (l.hist.length > 40) l.hist.shift(); }
+  function undo(l) { const o = l.hist && l.hist.pop(); if (!o) { const q = SEEN && l.draft && SEEN.lots.get(key(l.x, l.y)); if (q) { const b = l.base; place(lotFrom(q)); l.base = b; l.draft = false; l.gv = (l.gv || 0) + 1; staticSig = ''; sigT = 0; tell('As it was saved.'); return; } tell('Nothing to undo.'); return; }
+    l.vox = o.v; l.lights = o.a; l.ground = o.g; if (COUNTRY) { l.floors = l.df = o.f; l.style = o.s; staticSig = ''; sigT = 0; } if (l.vox) changed(l); else { l.gv = (l.gv || 0) + 1; sigT = 0; staticSig = ''; } tell('Undone.'); }
+  // The cells a tool works on at once: two by two by two, or a single one for detail.
+  const piece = ({ a, b, k }, n = P.size) => { const t = [], f = v => v - v % n; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) t.push([f(a) + x, f(b) + y, f(k) + z]); return t; };
   // One stroke works from the lot as it was when you pressed, on the side you started on: it lays or takes a single layer.
   function strike(l, g, x, y) {
     if (P.tool === 'brush' && !l.vox) { dab(l, x, y); return; }
@@ -446,8 +452,9 @@ if (PLAYING) window.PLAY = (() => {
     if (!q && P.tool === 'hammer' && !l.floors && !g.n) { const i = cellAt(l, x, y); if (i >= 0 && !(l.ground && l.ground[i])) { why(x, y, 'Nothing here to take away'); return; } }
     if (!q) { if (!l.floors && P.tool !== 'block' && !g.n) dab(l, x, y, P.tool === 'hammer' ? 0 : P.pen); return; }
     if (P.tool === 'block' && q.k >= limit(l)) { why(x, y, l.floors < LMAX ? 'As high as your floors allow. Add a floor' : 'As high as it goes'); return; }
-    g.n = q.n; if (!l.vox) l.vox = new Uint8Array(VH * VA); const i = q.k * VA + cellOf(q.a, q.b), c = P.tool === 'hammer' ? 0 : P.pen; if (l.vox[i] === c) return;
-    l.vox[i] = c; changed(l); P.did.paint = true; sound(P.tool === 'hammer' ? 'take' : P.tool === 'brush' ? 'paint' : 'lay');
+    g.n = q.n; if (!l.vox) l.vox = new Uint8Array(VH * VA); const c = P.tool === 'hammer' ? 0 : P.pen; let did = false;
+    for (const [a, b, k] of piece(q)) { const i = k * VA + cellOf(a, b), had = l.vox[i]; if (P.tool === 'block' ? had || k >= limit(l) : !had || had === c) continue; l.vox[i] = c; did = true; }
+    if (!did) return; changed(l); P.did.paint = true; sound(P.tool === 'hammer' ? 'take' : P.tool === 'brush' ? 'paint' : 'lay');
   }
   function blockBody(l, p, grid) {
     const { w, h, bh } = frameOf(l, p), v = l.vox, occ = E.n > 0.04 ? occupancy(l) : 0, X = (A, B) => p.x + (A - B) / VG * w, Y = (A, B, k) => p.y + ((A + B) / VG - 1) * h - k * bh;
@@ -456,12 +463,13 @@ if (PLAYING) window.PLAY = (() => {
     for (let s = 0; s <= 2 * VG - 2; s++) for (let a = Math.max(0, s - VG + 1); a <= Math.min(VG - 1, s); a++) { const b = s - a, c = cellOf(a, b), cl = b < VG - 1 ? cellOf(a, b + 1) : -1, cr = a < VG - 1 ? cellOf(a + 1, b) : -1;
       for (let k = 0; k < l.vtop; k++) { const m = v[k * VA + c]; if (!m) continue;
         const top = k + 1 >= VH || !v[(k + 1) * VA + c], left = cl < 0 || !v[k * VA + cl], right = cr < 0 || !v[k * VA + cr]; if (!top && !left && !right) continue;
-        const r = hash(c, k, 7), glows = m === LAMP && E.n > 0.3 || m === GLASS && r < occ, tone = 0.96 + r * 0.08, col = f => glows ? (m === LAMP ? 'rgb(255,232,150)' : f > 0.8 ? 'rgb(255,214,140)' : 'rgb(240,192,116)') : L(PAL[m], f * tone), edge = grid ? 'rgba(20,24,34,.22)' : '';
+        const r = hash(c, k, 7), glows = m === LAMP && E.n > 0.3 || m === GLASS && r < occ, tone = 0.96 + r * 0.08, col = f => glows ? (m === LAMP ? 'rgb(255,232,150)' : f > 0.8 ? 'rgb(255,214,140)' : 'rgb(240,192,116)') : L(m === 2 && l.style === 'brick' ? BRICK : PAL[m], f * tone), edge = grid ? 'rgba(20,24,34,.22)' : '';
         const x0 = X(a, b + 1), x1 = X(a + 1, b + 1), x2 = X(a + 1, b), y0 = Y(a, b + 1, k), y1 = Y(a + 1, b + 1, k), y2 = Y(a + 1, b, k);
         if (left) { quad(x0, y0, x1, y1, x1, y1 - bh, x0, y0 - bh, col(0.88), edge); if (m === GLASS && !glows) quad(x0, y0 - bh * 0.55, lerp1(x0, x1, 0.6), lerp1(y0, y1, 0.6) - bh * 0.95, lerp1(x0, x1, 0.3), lerp1(y0, y1, 0.3) - bh, x0, y0 - bh, 'rgba(255,255,255,.22)', 'transparent'); }
         if (right) quad(x1, y1, x2, y2, x2, y2 - bh, x1, y1 - bh, col(0.7), edge);
         if (top) quad(x0, y0 - bh, x1, y1 - bh, x2, y2 - bh, X(a, b), Y(a, b, k + 1), col(1.08), edge); } }
   }
+  const BRICK = [176, 94, 72];   // black is brick in a brick building, as it is in real light
   const lerp1 = (a, b, k) => a + (b - a) * k;
   function drawBlocks(l, beacons) {
     const p = iso(l.x, l.y), { w, h, bh } = frameOf(l), H = l.vtop * bh; if (!onScreen({ x: p.x, y: p.y - H / 2 }, H + 60)) return;
@@ -486,8 +494,8 @@ if (PLAYING) window.PLAY = (() => {
   function drawTarget(l) {
     let q; if (P.cur) { const h = top1(l, cellOf(P.cur.a, P.cur.b)); q = { ...P.cur, k: P.tool === 'block' ? h : Math.max(0, h - 1) }; }
     else { if (!P.hot || P.grip || P.tool === 'brush' && !l.vox && !(VIEW && l.floors)) return; const g = gripAt(P.hot.x, P.hot.y); if (!g || g.kind !== 'paint') return; q = target(l, P.hot.x, P.hot.y, solid(l), P.tool); if (!q) return; }
-    const at = (A, B, k) => spot(l, A, B, k), { a, b, k } = q;
-    poly([at(a, b + 1, k), at(a + 1, b + 1, k), at(a + 1, b, k), at(a + 1, b, k + 1), at(a, b, k + 1), at(a, b + 1, k + 1)]); if (P.tool !== 'hammer') { ctx.globalAlpha = 0.6; ctx.fillStyle = ART_PAL[P.pen]; ctx.fill(); ctx.globalAlpha = 1; } ctx.strokeStyle = P.tool === 'hammer' ? '#ff5a4a' : '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    const at = (A, B, k) => spot(l, A, B, k), n = P.cur ? 1 : P.size, [a, b, k] = piece(q, n)[0];
+    poly([at(a, b + n, k), at(a + n, b + n, k), at(a + n, b, k), at(a + n, b, k + n), at(a, b, k + n), at(a, b + n, k + n)]); if (P.tool !== 'hammer') { ctx.globalAlpha = 0.6; ctx.fillStyle = ART_PAL[P.pen]; ctx.fill(); ctx.globalAlpha = 1; } ctx.strokeStyle = P.tool === 'hammer' ? '#ff5a4a' : '#fff'; ctx.lineWidth = 2; ctx.stroke();
   }
 
   // ---- paint: straight onto the windows, or the bare ground
@@ -510,9 +518,9 @@ if (PLAYING) window.PLAY = (() => {
   function gripAt(x, y) {
     const l = P.close; if (!canPaint(l)) return null;
     { const t = tagAt(l); if (Math.abs(x - t.x) < tagW(l) / 2 + 7 && Math.abs(y - t.y) < 22) return { kind: 'price', l, p0: l.ask || askStart(l), y0: y, y }; }
-    const pot = P.pots.find(o => Math.hypot(x - o.x, y - o.y) < o.r + 3); if (pot) return pot.more ? { kind: 'more', l } : pot.tool ? { kind: 'tool', tool: pot.tool, l } : { kind: 'pot', i: pot.i };
+    const pot = P.pots.find(o => Math.hypot(x - o.x, y - o.y) < o.r + 3); if (pot) return pot.model ? { kind: 'model', model: pot.model, l } : pot.more ? { kind: 'more', l } : pot.tool ? { kind: 'tool', tool: pot.tool, l } : { kind: 'pot', i: pot.i };
     if (P.pots.length && inRect(P.pots.cloth, x, y)) return { kind: 'cloth', l };   // a near miss between two things does nothing
-    const g = grab(l); if (l.floors < LMAX && Math.hypot(x - g.x, y - g.y) < 23) return { kind: 'pull', l, y0: y, y };
+    const g = grab(l); if (!bare(l) && l.floors < LMAX && Math.hypot(x - g.x, y - g.y) < 23) return { kind: 'pull', l, y0: y, y };
     if (l.floors && inRect(doorBox(l), x, y)) return null;
     return !(VIEW && l.floors) && cellAt(l, x, y) >= 0 || blockAt(l, x, y, solid(l)) ? { kind: 'paint', l, x, y } : null;
   }
@@ -531,8 +539,9 @@ if (PLAYING) window.PLAY = (() => {
     P.oops = null; const g = gripAt(e.clientX, e.clientY);
     if (g) { P.grip = { ...g, id: e.pointerId }; if (g.x === undefined) P.grip.x = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
       if (g.kind === 'pot') { P.pen = g.i; if (P.tool === 'hammer') P.tool = 'block'; P.named = now() + 2500; tell(`${COLOUR[g.i]}.`); sound('tap'); }
+      if (g.kind === 'model') { if (g.model.floors) stand(g.l, g.model); else { P.scratch = g.l; sound('tap'); tell('Lay blocks on your ground.'); } }
       if (g.kind === 'more') { P.page = 1 - P.page; tell('More colours: ' + POTS[P.page].map(c => COLOUR[c]).join(', ') + '.'); sound('tap'); }
-      if (g.kind === 'tool') { sound('tap'); if (g.tool === 'undo') undo(g.l); else if (g.tool === 'turn') turnWithFade(1); else { P.tool = g.tool; tell({ block: 'Lay blocks.', hammer: 'Take blocks away.', brush: 'Colour blocks, windows and ground.' }[g.tool]); } }
+      if (g.kind === 'tool') { sound('tap'); if (g.tool === 'undo') undo(g.l); else if (g.tool === 'turn') turnWithFade(1); else if (P.tool === g.tool) { P.size = 3 - P.size; P.sized = now() + 3000; tell(P.size > 1 ? 'Big pieces.' : 'Small pieces.'); } else { P.tool = g.tool; tell({ block: 'Lay blocks.', hammer: 'Take blocks away.', brush: 'Colour blocks, windows and ground.' }[g.tool]); } }
       if (g.kind === 'paint') { keep(g.l); if (g.l.floors && !g.l.vox && (P.tool !== 'brush' || VIEW || cellAt(g.l, e.clientX, e.clientY) < 0)) toBlocks(g.l); P.grip.base = g.l.vox && g.l.vox.slice(); strike(g.l, P.grip, e.clientX, e.clientY); } take(e); return; }
 
   }, true);
@@ -545,7 +554,7 @@ if (PLAYING) window.PLAY = (() => {
       else if (g.kind === 'turn' && Math.abs(e.clientX - g.x) > 90) { turnWithFade(e.clientX > g.x ? 1 : -1); g.x = e.clientX; }
       return;
     }
-    if (e.pointerType === 'mouse' && e.target === cv) { P.hot = { x: e.clientX, y: e.clientY }; const h = P.tags.some(t => inRect(t, e.clientX, e.clientY)) ? { kind: 'pot' } : gripAt(e.clientX, e.clientY); cv.style.cursor = h ? { pot: 'pointer', more: 'pointer', tool: 'pointer', pull: 'ns-resize', price: 'ns-resize', paint: 'crosshair' }[h.kind] : ''; }
+    if (e.pointerType === 'mouse' && e.target === cv) { P.hot = { x: e.clientX, y: e.clientY }; const h = P.tags.some(t => inRect(t, e.clientX, e.clientY)) ? { kind: 'pot' } : gripAt(e.clientX, e.clientY); cv.style.cursor = h ? { pot: 'pointer', model: 'pointer', more: 'pointer', tool: 'pointer', pull: 'ns-resize', price: 'ns-resize', paint: 'crosshair' }[h.kind] : ''; }
   }, true);
   const drop = cancel => e => {
     const g = P.grip; if (!g || e.pointerId !== g.id) return; take(e); P.grip = null; if (cancel) return;
@@ -691,7 +700,7 @@ if (PLAYING) window.PLAY = (() => {
     const y = g ? Math.max(94, Math.min(h0.y, g.y)) : h0.y + Math.sin(state.time * 3) * 2;
     ctx.beginPath(); ctx.arc(h0.x, y, 15, 0, 7); ctx.fillStyle = AMBER; ctx.fill(); ctx.strokeStyle = '#14171e'; ctx.lineWidth = 2.5; ctx.lineCap = ctx.lineJoin = 'round';
     for (const d of [-5, 1]) { ctx.beginPath(); ctx.moveTo(h0.x - 5, y + d + 5); ctx.lineTo(h0.x, y + d); ctx.lineTo(h0.x + 5, y + d + 5); ctx.stroke(); }
-    tag(h0.x, y - 20, g && n ? `${n} floor${n > 1 ? 's' : ''} · ${secsText(floorsCost(l, n))}` : P.did.raise || !P.did.paint ? `Floor · ${floorsCost(l, 1)} coin` : `Tap for a floor, ${floorsCost(l, 1)} coin. Pull for more`);
+    tag(h0.x, y - 20, g && n ? `${n} floor${n > 1 ? 's' : ''} · ${secsText(floorsCost(l, n))}` : COUNTRY ? `One more floor · ${floorsCost(l, 1) ? floorsCost(l, 1) + ' coin' : 'free'}` : P.did.raise || !P.did.paint ? `Floor · ${floorsCost(l, 1)} coin` : `Tap for a floor, ${floorsCost(l, 1)} coin. Pull for more`);
     return { x: h0.x, y: y - 22 };
   }
   // Things, not buttons: they lie on the pavement, and the one you pick up is in your hand until you take another.
@@ -707,16 +716,35 @@ if (PLAYING) window.PLAY = (() => {
     ctx.restore();
   }
   const under = (x, y, r) => { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.35, 0, 0, 7); ctx.fill(); };
+  // Buildings to start from, on bare ground of yours. One tap stands one up, and all of it can be changed.
+  const MODELS = [{ name: 'Cafe', floors: 1, style: 'glass' }, { name: 'House', floors: 2, style: 'brick' }, { name: 'Studio', floors: 3, style: 'glass' }, { name: 'Tower', floors: 4, style: 'stone' }, { name: 'Blocks', floors: 0 }];
+  const bare = l => COUNTRY && !l.floors && !l.vox && !l.ground && P.scratch !== l;
+  function stand(l, m) {
+    keep(l); plan(l, m.floors, m.style); l.df = 0;
+    P.did.paint = true; SFX.build(); tell(`A ${m.name.toLowerCase()}. Change it as you like, then save.`);
+  }
+  function drawModels(l, p, gap, y0) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#14171e'; ctx.font = `700 14px ${FONT}`; ctx.fillText('Pick one to start. You can change it all', p.x, y0 + 4);
+    if (!VIEW) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; const c = plot(l.x, l.y, 0.78); poly([...c, c[0]]); ctx.stroke(); }
+    MODELS.forEach((m, i) => { const x = p.x + (i - 2) * gap * 1.6, y = y0 + 96, w = 23, d = 12, h = m.floors * 11, wall = { brick: [186, 100, 76], glass: [128, 178, 212], stone: [196, 188, 172] }[m.style], face = (q, c) => { poly(q.map(([a, b]) => ({ x: x + a, y: y - b }))); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = 'rgba(15,17,23,.85)'; ctx.lineWidth = 1.3; ctx.stroke(); }, tone = (c, f) => rgb(c.map(v => Math.min(255, v * f)));
+      P.pots.push({ x, y: y0 + 76, r: 33, model: m }); under(x, y + 8, 27);
+      if (!m.floors) { for (const [a, b, c] of [[-9, 4, 3], [9, 4, 4], [0, 17, 10]]) { ctx.save(); ctx.translate(x + a, y - b); ctx.scale(0.72, 0.72); const pen = P.pen; P.pen = c; thing('block', 0, 0); P.pen = pen; ctx.restore(); } }
+      else { face([[-w, 0], [0, -d], [0, h - d], [-w, h]], tone(wall, 0.92)); face([[0, -d], [w, 0], [w, h], [0, h - d]], tone(wall, 0.72)); face([[-w, h], [0, h - d], [w, h], [0, h + d]], tone(wall, 1.1));
+        for (let f = 0; f < m.floors; f++) for (const s of [-1, 1]) for (const u of [0.22, 0.6]) { const a = (1 - u) * w, b = (1 - (1 - u)) * -d, e = 0.2 * w, k = f * 11 + 3; poly([[a, b], [a - e, b - 0.2 * d], [a - e, b - 0.2 * d + 5], [a, b + 5]].map(([q, t]) => ({ x: x + s * q, y: y - (t + k) }))); ctx.fillStyle = m.style === 'glass' ? '#e6f4ff' : '#33424f'; ctx.fill(); } }
+      const c = floorsCost({ floors: 0 }, m.floors); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#14171e'; ctx.font = `700 13px ${FONT}`; ctx.fillText(m.name, x, y0 + 124); ctx.font = `600 12px ${FONT}`; ctx.fillStyle = '#5b4a2a'; ctx.fillText(!m.floors ? 'your own' : c ? `${c} coin` : 'free', x, y0 + 141); });
+  }
   function drawPots(l) {
     P.pots = []; const p = iso(l.x, l.y), gap = Math.min(46, (innerWidth - 16) / 8), y0 = Math.min(innerHeight - 212, p.y + TH() + 46);
     { const x0 = p.x - gap * 4 - 2, x1 = p.x + gap * 4 + 2, a = y0 - 24, b = y0 + 170, cloth = [[x0 + 5, a], [x1 - 2, a + 3], [x1, b - 4], [x0, b]].map(([x, y]) => ({ x, y }));   // a drop cloth, so nothing walking behind hides them
       poly(cloth.map(q => ({ x: q.x + 3, y: q.y + 5 }))); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fill(); poly(cloth); ctx.fillStyle = '#e9dfc8'; ctx.fill(); ctx.strokeStyle = '#b9a67e'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.setLineDash([6, 5]); poly([[x0 + 11, a + 6], [x1 - 8, a + 9], [x1 - 6, b - 10], [x0 + 6, b - 6]].map(([x, y]) => ({ x, y }))); ctx.strokeStyle = 'rgba(150,126,80,.55)'; ctx.stroke(); ctx.setLineDash([]); }
     P.pots.cloth = { x: p.x - gap * 4 - 2, y: y0 - 24, w: gap * 8 + 4, h: 194 };
-    TOOLS.forEach((t, i) => { if (t === 'undo' && !(l.hist && l.hist.length > (P.grip && P.grip.kind === 'paint' ? 1 : 0))) return; const x = p.x + (i - 2) * gap * 1.6, held = P.tool === t; P.pots.push({ x, y: y0 + 6, r: 27, tool: t });
+    if (bare(l)) { drawModels(l, p, gap, y0); return; }
+    TOOLS.forEach((t, i) => { if (t === 'undo' && !(COUNTRY && l.draft) && !(l.hist && l.hist.length > (P.grip && P.grip.kind === 'paint' ? 1 : 0))) return; const x = p.x + (i - 2) * gap * 1.6, held = P.tool === t; P.pots.push({ x, y: y0 + 6, r: 27, tool: t });
       if (held) { ctx.setLineDash([4, 5]); ctx.strokeStyle = '#a5711a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y0 + 4, 22, 12, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // its place is empty: you have it
       else { if (i < 3) under(x, y0 + 15, 17); thing(t, x, y0); }
-      ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (held) { ctx.fillStyle = AMBER; roundRect(x - 33, y0 + 21, 66, 18, 9); ctx.fill(); } ctx.fillStyle = '#14171e'; ctx.fillText(NAMES[i], x, y0 + 30); });
+      ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (held) { ctx.fillStyle = AMBER; roundRect(x - 36, y0 + 21, 72, 18, 9); ctx.fill(); } ctx.fillStyle = '#14171e'; ctx.fillText(held && t === 'block' ? P.size > 1 ? 'Big block' : 'Small block' : NAMES[i], x, y0 + 30); });
+    if (now() < (P.sized || 0)) tag(p.x, y0 - 42, P.size > 1 ? 'Big pieces. Tap it again for small ones' : 'Small pieces. Tap it again for big ones');
     const page = POTS[P.page], spot = i => ({ x: p.x + (i < 5 ? i - 2 : i - 6.5) * gap * 1.6, y: y0 + 72 + (i < 5 ? 0 : 62) });
     { const { x, y } = spot(8); P.pots.push({ x, y, r: 28, more: true }); under(x, y + 8, 24);   // the other colours, one tap away, always in the same place
       POTS[1 - P.page].slice(0, 3).forEach((c, i) => { const a = x + [-10, 10, 0][i], b = y + [-9, -9, -3][i]; ctx.fillStyle = '#cfd4dc'; ctx.strokeStyle = 'rgba(15,17,23,.7)'; ctx.lineWidth = 1.2; roundRect(a - 10, b - 3, 20, 12, 4); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(a, b - 3, 10, 5, 0, 0, 7); ctx.fillStyle = ART_PAL[c]; ctx.fill(); ctx.stroke(); });
@@ -736,17 +764,17 @@ if (PLAYING) window.PLAY = (() => {
   const COLOUR = ['', 'White', 'Black', 'Red', 'Orange', 'Yellow', 'Lime', 'Green', 'Teal', 'Pale blue', 'Blue', 'Purple', 'Pink', 'Brown', 'Sand', 'Grey'];
   // One hint at a time, on the thing itself, gone for good once you have done it.
   function hint(pull) {
-    if (P.line || P.grip || P.jobs.length) return; const d = P.did, m = head(), own = [...state.lots.values()].filter(mine), l = P.close, top = q => up(roof(q), 40);
-    if (!d.walk) return tag(m.x, m.y, 'Tap the ground to walk');
+    if (P.line || P.grip || P.jobs.length || now() < (P.sized || 0)) return; const d = P.did, m = head(), own = [...state.lots.values()].filter(mine), l = P.close, top = q => up(roof(q), 40);
+    if (!d.walk && !(l && mine(l))) return tag(m.x, m.y, 'Tap the ground to walk');
     if (!CTL.did.turn && !me.off && P.view === 'me' && !me.goal) { const f = iso(myPos().x, myPos().y), t = pick(f.x, f.y - 5 * cam.z), o = t && lot(...t); if (o && o.floors && dsum(o.x, o.y) > dsum(myPos().x, myPos().y)) return tag(m.x, m.y, narrow() ? 'Twist two fingers to see behind' : 'Drag with the right button to see behind'); }
     if (COUNTRY && !own.length) { lookAround(m); return; }
     if (!d.claim && !COUNTRY) { const q = myPos(), o = !P.pick && !P.land && !P.exit && [...state.lots.values()].filter(free).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0]; if (o) { const p = iso(o.x, o.y); tag(p.x, p.y - 12, 'Tap this ground', () => selectAt(p.x, p.y), true); } return; }
     if (own.length && !(d.paint && d.raise && d.door && d.price && d.leave)) {
       if (!l || !mine(l)) { if (d.leave) return; const t = top(own[0]); return tag(t.x, t.y, 'Yours. Tap it to build', () => getClose(own[0]), true); }
       if (!P.pots.length) return; const b = l.floors ? doorBox(l) : null, below = P.pots[0].y - 40;
-      if (!d.paint) return tag(iso(l.x, l.y).x, below, 'Tap your ground to lay a block');
+      if (bare(l)) return; if (!d.paint) return tag(iso(l.x, l.y).x, below, 'Tap your ground to lay a block');
       if (!d.raise) return;   // the handle says so itself
-      if (!d.door && b) return tag(b.x + b.w / 2, b.y + b.h + 24, 'Tap your door to say where it leads', () => openLine('door', l), true);
+      if (!d.door && b) { const t = tagAt(l), x = b.x + b.w / 2, y = b.y + b.h + 24; return tag(Math.abs(t.y - y) < 36 ? Math.min(innerWidth - 124, Math.max(x, t.x + tagW(l) / 2 + 130)) : x, y, 'Tap your door to say where it leads', () => openLine('door', l), true); }
       if (!d.price) { const t = tagAt(l); return tag(t.x + 30, t.y + 46, 'Tap to set a price', () => openLine('price', l), true); }
       return tag(iso(l.x, l.y).x, below, 'Tap the street to walk on');
     }
@@ -775,7 +803,7 @@ if (PLAYING) window.PLAY = (() => {
     if (P.road) { const r = P.road, t = roadTiles(r.e), a = t[0], z = t[EVERY], s = r.e.v ? [0.5, 0] : [0, 0.5], g = r.e.v ? [0, 0.5] : [0.5, 0], q = iso(...t[EVERY / 2]);
       poly([iso(a[0] - s[0] - g[0], a[1] - s[1] - g[1]), iso(a[0] + s[0] - g[0], a[1] + s[1] - g[1]), iso(z[0] + s[0] + g[0], z[1] + s[1] + g[1]), iso(z[0] - s[0] + g[0], z[1] - s[1] + g[1])]); ctx.fillStyle = r.joins ? 'rgba(255,184,74,.22)' : 'rgba(255,255,255,.14)'; ctx.fill(); ctx.strokeStyle = r.joins ? AMBER : '#fff'; ctx.lineWidth = 3; ctx.stroke();
       if (r.joins) tag(q.x, q.y + 70, `Lay a road · ${secsText(r.cost)}`, () => { P.road = null; buyRoad(r); }); else tag(q.x, q.y + 60, 'A road has to join another road'); }
-    if (canPaint(l)) { drawTarget(l); drawPots(l); if (l.floors < LMAX) pull = drawPull(l); }
+    if (canPaint(l)) { drawTarget(l); drawPots(l); if (l.floors < LMAX && !bare(l)) pull = drawPull(l); }
     const h = P.hot && !P.grip && [...state.lots.values()].find(q => doorLink(q) && cam.z >= 1.1 && inRect(doorBox(q), P.hot.x, P.hot.y));
     for (const q of new Set([P.near, h, l])) if (q && doorLink(q) && !P.line && !(q === l && mine(q))) { const b = doorBox(q); tag(b.x + b.w / 2, b.y + b.h + 24, (q === P.near ? 'Step in · ' : '') + host(q.door), q === P.near ? () => stepIn(q) : null); }
     if (COUNTRY) drawPurse(); hint(pull);
@@ -785,7 +813,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   // ---- kept: the city as it stands, in this browser. Written while the page is in view and as you leave
   // it, never halfway through a payment; read once, here, on top of the city everybody starts with.
-  const KEY = PLAY_KEY, KEPT = !new URLSearchParams(location.search).has('fresh'), PLAIN = ['owner', 'floors', 'style', 'sign', 'name', 'door', 'ask', 'was', 'built', 'put', 'base'];
+  const KEY = PLAY_KEY, KEPT = !new URLSearchParams(location.search).has('fresh'), PLAIN = ['owner', 'floors', 'style', 'sign', 'name', 'door', 'ask', 'was', 'built', 'put', 'base', 'laid'];
   const pack = a => a ? Array.from(a, v => v.toString(16)).join('').replace(/0+$/, '') : undefined, unpack = (t, n) => { const a = new Uint8Array(n); for (let i = 0; i < t.length && i < n; i++) a[i] = parseInt(t[i], 16) || 0; return a; };
   let last = null, failed = false;
   function snapshot() {
@@ -817,7 +845,7 @@ if (PLAYING) window.PLAY = (() => {
     d.jobs = d.jobs.filter(([x, y]) => !of.get(blockId(lot(x, y)))); d.city = d.city.filter(b => !of.get(b)); d.lots = d.lots.filter(l => !of.get(blockId(l))); d.roads = d.roads.filter(r => { const x = Math.floor(r / N), y = r % N; return x === MID || y === MID || inside(x, y, 0); }); d.me = [MID, MID]; delete d.cities; delete d.of; return d;
   }
   function place(o) {   // a lot as it was kept
-    const l = lot(o.x, o.y); if (!l) return; for (const k of PLAIN) l[k] = o[k] ?? { floors: 0, style: 'glass', ask: 0, was: 0, built: 0, put: 0, sign: null }[k] ?? ''; l.df = l.floors;
+    const l = lot(o.x, o.y); if (!l) return; for (const k of PLAIN) l[k] = o[k] ?? { floors: 0, style: 'glass', ask: 0, was: 0, laid: 0, built: 0, put: 0, sign: null }[k] ?? ''; l.df = l.floors;
       l.lights = o.lights ? { fx: o.lights.fx, a: unpack(o.lights.a, LW * LMAX) } : null; l.ground = o.ground === undefined ? undefined : unpack(o.ground, GW * GW); l.vox = undefined; if (o.vox !== undefined) { l.vox = unpack(o.vox, VH * VA); changed(l); }
   }
   function load(t) {
@@ -842,11 +870,11 @@ if (PLAYING) window.PLAY = (() => {
   const stranger = a => { RIVAL[a] = RIVAL[a] || { name: a.slice(-5), color: SIGN_COLORS[[...a].reduce((n, c) => n + c.charCodeAt(0), 0) % SIGN_COLORS.length], icon: '', art: '' }; return a; };
   const slugOf = name => LINK.C.slug(name), opening = b => LINK && SEEN && who() ? LINK.C.opening(SEEN, ...nums(b), who()) : null;
   const designOf = l => { const li = l.lights && pack(l.lights.a), t = [pack(l.vox) || '', pack(l.ground) || '', li ? l.lights.fx + ',' + li : ''].join(';'); return t === ';;' ? null : t; };
-  const draftOf = l => JSON.stringify([l.ask || 0, designOf(l), l.door ? [l.door, l.name] : null]), drafts = () => [...state.lots.values()].filter(l => mine(l) && l.base && !l.job && l.draft);
+  const draftOf = l => JSON.stringify([l.ask || 0, designOf(l), l.door ? [l.door, l.name] : null, l.floors, l.style]), drafts = () => [...state.lots.values()].filter(l => mine(l) && l.base && !l.job && l.draft);
   const ownerId = a => a === who() ? 'you' : stranger(a);
   function lotFrom(q) {   // a lot's records, as this page keeps a lot
     const [vox, ground, light] = (q.art || '').split(';'), [fx, a] = (light || '').split(','), owner = ownerId(q.owner), hex1 = t => t && /^[0-9a-f]+$/.test(t) ? t : undefined, ok = q.door && checkLink(q.door.url);
-    return { x: q.x, y: q.y, owner, floors: q.floors, style: q.style, ask: Number(q.price || 0), put: Number(q.put), built: spentOn(q.floors), name: ok ? q.door.name.slice(0, 24) : '', door: ok || '', vox: hex1(vox), ground: hex1(ground), lights: hex1(a) ? { fx: /^[a-z]{1,12}$/.test(fx) ? fx : 'still', a } : undefined, sign: q.floors ? { text: '', icon: '', color: owner === 'you' ? state.you.brand.color : RIVAL[owner].color, art: '' } : null };
+    return { x: q.x, y: q.y, owner, floors: q.floors, laid: q.floors, style: q.style, ask: Number(q.price || 0), put: Number(q.put), built: spentOn(q.floors), name: ok ? q.door.name.slice(0, 24) : '', door: ok || '', vox: hex1(vox), ground: hex1(ground), lights: hex1(a) ? { fx: /^[a-z]{1,12}$/.test(fx) ? fx : 'still', a } : undefined, sign: q.floors ? { text: '', icon: '', color: owner === 'you' ? state.you.brand.color : RIVAL[owner].color, art: '' } : null };
   }
   const crossing = (r, end) => r.way === 'v' ? key(r.x * EVERY, (r.y + end) * EVERY) : key((r.x + end) * EVERY, r.y * EVERY), roadOf = r => ({ v: r.way === 'v', x: r.x * EVERY, y: r.y * EVERY });
   const laidByMe = k => SEEN && [...SEEN.roads.values()].find(r => r.builder === who() && (crossing(r, 0) === k || crossing(r, 1) === k));
@@ -867,9 +895,9 @@ if (PLAYING) window.PLAY = (() => {
     for (const r of c.roads.values()) { const e = roadOf(r); if (!roadTiles(e).every(([x, y]) => isStreet(x, y))) layRoad(e); if (r.to) EXITS.set(crossing(r, r.end), LINK.C.title(r.to)); } endsFor = -1;
     for (const [k, q] of c.lots) {
       const l = lot(q.x, q.y), o = was && was.me === who() && was.lots.get(k); if (!l || o && o.value === q.value && o.art === q.art && o.doorValue === q.doorValue) continue;
-      const n = lotFrom(q), had = l.owner, mineStill = had === 'you' && n.owner === 'you', draft = mineStill && l.base && draftOf(l) !== l.base && { ask: l.ask, name: l.name, door: l.door, vox: pack(l.vox), ground: pack(l.ground), lights: l.lights && { fx: l.lights.fx, a: pack(l.lights.a) || '' } };
-      const base = JSON.stringify([n.ask, q.art ?? null, n.door ? [n.door, n.name] : null]), hist = l.hist, up1 = o && q.floors > o.floors; if (P.grip && P.grip.l === l && mineStill) { SEEN.lots.set(k, { ...q, value: '' }); continue; }   // under your hand: when you let go
-      place({ ...n, ...(draft || {}) }); l.base = base; l.hist = mineStill && !up1 ? hist : []; if (n.owner !== 'you') l.base = '';
+      const n = lotFrom(q), had = l.owner, mineStill = had === 'you' && n.owner === 'you', draft = mineStill && l.base && draftOf(l) !== l.base && { floors: Math.max(l.floors, n.floors), style: l.style, sign: l.sign || n.sign, ask: l.ask, name: l.name, door: l.door, vox: pack(l.vox), ground: pack(l.ground), lights: l.lights && { fx: l.lights.fx, a: pack(l.lights.a) || '' } };
+      const base = JSON.stringify([n.ask, q.art ?? null, n.door ? [n.door, n.name] : null, n.floors, n.style]), hist = l.hist, up1 = o && q.floors > o.floors; if (P.grip && P.grip.l === l && mineStill) { SEEN.lots.set(k, { ...q, value: '' }); continue; }   // under your hand: when you let go
+      place({ ...n, ...(draft || {}) }); l.base = base; l.hist = mineStill && !up1 ? hist : []; if (n.owner !== 'you') l.base = ''; l.draft = !!l.base && draftOf(l) !== l.base;
       if (had === 'you' && n.owner !== 'you') { say2(`Sold for ${q.put} coin`); if (P.close === l) follow(); } else if (o && o.owner !== q.owner && n.owner !== 'you') floatFx(l.x, l.y, 'Sold', '#f2b45a', l.floors * CFG.floorPx + 24); else if (up1) SFX.build();
     }
     c.me = who(); staticSig = ''; sigT = 0; mapStreets();
@@ -886,20 +914,18 @@ if (PLAYING) window.PLAY = (() => {
     const own = q => { if (q.owner !== LINK.me) throw new Error('Someone else owns this now.'); return q; }, draft = { price: l.ask ? BigInt(l.ask) : null, art: designOf(l), door: l.door ? { url: l.door, name: l.name } : null };
     const make = {
       buy: c => { const q = c.lots.get(k); if (q.price !== BigInt(j.all)) throw new Error(q.price === undefined ? 'It is no longer for sale.' : `Its price is now ${q.price}.`); return C.buy(c, q, LINK.me); },
-      raise: c => { const q = own(c.lots.get(k)); if (!l.vox) return C.build(c, q, j.n); const t = { ...l, vox: l.vox.slice(), hist: [] }; for (let i = 0; i < j.n; i++) { liftBlocks(t); t.floors++; } return C.change(c, q, { floors: q.floors + j.n, art: designOf(t) }); },   // a new floor goes in under your roof
-      save: c => C.change(c, own(c.lots.get(k)), draft),
+      save: c => { const q = own(c.lots.get(k)); return C.change(c, q, { ...draft, floors: Math.max(q.floors, l.floors), style: l.style }); },
       land: c => C.open(c, ...nums(j.b), LINK.me),
       road: c => C.layRoad(c, j.e.v ? 'v' : 'h', j.e.x / EVERY, j.e.y / EVERY, LINK.me),
       sign: c => { const r = laidByMe(j.k); return C.lead(c, c.roads.get([r.way, r.x, r.y].join()), crossing(r, 1) === j.k ? 1 : 0, slugOf(j.name)); },
       city: c => { const f = C.found(slugOf(j.name), LINK.me, [{ way: 'h', x: B / 2, y: B / 2, end: 0, to: c.name }]), r = laidByMe(j.k); return r ? { ...f, actions: [...f.actions, ...C.lead(c, c.roads.get([r.way, r.x, r.y].join()), crossing(r, 1) === j.k ? 1 : 0, slugOf(j.name)).actions] } : f; },
     }[j.kind], r = await LINK.act(slugOf(HERE), make);
-    if (r.ok && j.kind === 'raise' && l.vox) l.base = draftOf(l);   // what was drawn went with it
     if (!r.ok && SEEN) SEEN.lots.delete(k);   // what the page took for true was not: read it afresh
     await sync(); done();
     if (!r.ok) { say2(r.text); sound('no'); return; }
     if (j.kind === 'city' || j.kind === 'sign') { P.exit = j.k; if (j.kind === 'city') P.wish = { k: j.k, name: j.name, known: true }; }
     SFX.coin(); if (j.kind === 'buy') getClose(l); else if (P.close === l) P.view = 'close';
-    say2({ buy: 'It is yours', raise: `${l.floors} floors`, save: 'Saved. Everyone sees it now', land: 'Nine lots are yours', road: 'The road is laid', sign: `This road leads to ${j.name}`, city: `${j.name} is founded` }[j.kind]);
+    say2({ buy: 'It is yours', save: 'Saved. Everyone sees it now', land: 'Nine lots are yours', road: 'The road is laid', sign: `This road leads to ${j.name}`, city: `${j.name} is founded` }[j.kind]);
   }
   const start1 = (l, kind, more) => { if (waiting()) return; l.job = { kind, n: 1, t: now(), done: 0, need: 0, all: 0, spent: 0, ...more }; P.jobs.push(l); };
   function signRoad(k, name) { const [x, y] = nums(k), l = [...state.lots.values()].filter(q => !q.job).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; start1(l, 'sign', { k, name }); }
@@ -910,9 +936,9 @@ if (PLAYING) window.PLAY = (() => {
   }
   // At the top: your coin. Tap it to earn more with this device, or to stop.
   function drawPurse() {
-    const w = drafts()[0], news = P.lost > 2 ? 'The country isn’t answering. Trying again' : P.news && now() < P.news.until ? P.news.t : '', on = LINK && LINK.earning, busy = P.jobs.length > 0;
+    const w = drafts().includes(P.close) ? P.close : drafts()[0], news = P.lost > 2 ? 'The country isn’t answering. Trying again' : P.news && now() < P.news.until ? P.news.t : '', on = LINK && LINK.earning, busy = P.jobs.length > 0;
     if (news) tag(innerWidth / 2, 38, news); else if (LINK && LINK.me) tag(innerWidth / 2, 38, `${P.coin} coin` + (!LINK.canEarn ? '' : on ? ' · earning' + (LINK.earned && LINK.earned.payoutAt ? LINK.earned.earned < LINK.earned.payoutAt ? ` ${LINK.earned.earned} of ${LINK.earned.payoutAt}` : `, ${LINK.earned.earned} on its way` : '…') : ' · tap to earn more'), LINK.canEarn ? () => { LINK.earn(!on); tell(on ? 'Stopped earning.' : 'This device is earning coin.'); } : null, true);
-    const c = P.pots.cloth; if (w && !busy && !P.line) tag(c ? c.x + c.w / 2 : innerWidth / 2, c ? c.y + c.h + 38 : 84, P.close === w || drafts().length === 1 ? 'Save · then everyone sees it' : `Save ${w.name || 'your lot'} · then everyone sees it`, () => { start1(P.close && drafts().includes(P.close) ? P.close : w, 'save'); });
+    const c = P.pots.cloth, due = w ? spentOn(w.floors) - spentOn(w.laid || 0) : 0, bill = due ? ` · ${due} coin` : ''; if (w && !busy && !P.line) tag(c ? c.x + c.w / 2 : innerWidth / 2, c ? c.y + c.h + 38 : 84, P.close === w || drafts().length === 1 ? `Save${bill} · then everyone sees it` : `Save ${w.name || 'your lot'}${bill} · then everyone sees it`, () => { start1(P.close && drafts().includes(P.close) ? P.close : w, 'save'); });
   }
   // Nothing of yours yet: the nearest lot for sale, or else the road out.
   function lookAround(m) {

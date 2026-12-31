@@ -233,7 +233,9 @@ const CFG = {
 const PLAYING = (q => q.has('play') || !['offline', 'demo', 'node', 'chain'].some(k => q.has(k)))(new URLSearchParams(location.search));
 // ?real: the same city, rules and controls in real light (real/city.js). VIEW is that picture once it has
 // loaded: at(x, y, h) is where a point h floors up lands on the screen, ray(sx, sy) what a tap passes through.
-const REAL = PLAYING && new URLSearchParams(location.search).has('real'); let VIEW = null;
+// Drawn in real light (real/city.js). ?flat is the plain drawing, which is also what a file on disk gets, and a
+// device where real light twice failed to come up (a phone short of memory reloads the page instead of saying so).
+const REAL_TRIES = 'skylot.real', REAL = PLAYING && (q => { if (q.has('flat') || !/^https?:$/.test(location.protocol)) return false; if (q.has('real')) return true; try { const n = +(localStorage.getItem(REAL_TRIES) || 0); if (n > 1) return false; localStorage.setItem(REAL_TRIES, n + 1); } catch (_) { /* private window */ } return true; })(new URLSearchParams(location.search)); let VIEW = null;
 const WORLD = (() => {
   const read = t => { try { const o = JSON.parse(t); return { name: String(o.name || 'Skylot').slice(0, 24), size: [9, 17, 25].includes(o.size) ? o.size : 17 }; } catch (_) { return null; } };
   if (PLAYING) return { name: 'Skylot', size: 65 };   // room to grow: 256 blocks, of which four are the city at first
@@ -4285,7 +4287,8 @@ if (location.search.includes('bench')) { benchDraw(20); console.log('CURIO_BENCH
 </script>
 <script src="play.js"></script>
 <script type="importmap">{"imports":{"three":"./real/vendor/three.webgpu.js","three/webgpu":"./real/vendor/three.webgpu.js","three/tsl":"./real/vendor/three.tsl.js","three/addons/":"./real/vendor/addons/"}}</script>
-<script type="module">if (REAL) import("./real/city.js").then(() => PLAY.arrive(), e => { console.error(e); PLAY.arrive(); });</script>
+<script type="module">if (REAL) addEventListener('pagehide', () => { try { localStorage.removeItem(REAL_TRIES); } catch (_) { /* private window */ } });
+if (REAL && !(COUNTRY && !SAVED)) import("./real/city.js").then(() => { PLAY.arrive(); const up = () => VIEW.S.frames > 60 ? localStorage.removeItem(REAL_TRIES) : setTimeout(up, 500); try { up(); } catch (_) { /* private window */ } }, e => { console.error(e); PLAY.arrive(); });</script>
 <script type="module">
 // Chain mode's bridge (see CHAIN MODE in the script above, which sets
 // window.SKYLOT_BRIDGE before this runs). Every read and write goes through
