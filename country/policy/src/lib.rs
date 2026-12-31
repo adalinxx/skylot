@@ -10,6 +10,7 @@
 //! | `art/<city>/<x>,<y>`        | the design of the building and its ground  |
 //! | `door/<city>/<x>,<y>`       | `<owner> <https address> <name>`           |
 //! | `res/<owner>/<name>`        | a character others can see                 |
+//! | `user/<owner>/design/<name>`| `<owner> <price> <height> <a building>`    |
 //! | `user/<owner>/<anything>`   | anything else of theirs                    |
 //!
 //! - **Found**: anyone, under an unused name, burning `FOUND`. The city starts
@@ -24,6 +25,12 @@
 //! - **Sell**: anyone may take a lot that has a price by paying it. A quarter
 //!   of the gain goes to the other lots of the block, by what each spent
 //!   building, and the rest to the seller. No price, no sale.
+//! - **Design**: anyone may share a building at a price. Its height is the
+//!   block it was shared at, give or take `FRESH`, and only its price may
+//!   change without a new one, so of two alike it is known which came first.
+//! - **Use a design**: a lot's art says so by ending `;d:<owner>/<name>`, and
+//!   art in small blocks (`f:`) has to. Doing so pays the design's price to its
+//!   owner in the same transaction, once for as long as the lot keeps it.
 //!
 //! Consensus checks every declared old value against the chain and refuses two
 //! actions on one key in a block. So an old value is the key's real value, an
@@ -52,6 +59,10 @@ pub const SHARE: u128 = 4;
 pub const RESIDENT: u128 = 50;
 pub const RESIDENT_MAX: usize = 256;
 pub const USER_MAX: usize = 4096;
+pub const DESIGN_NAME_MAX: usize = 32;
+pub const DESIGN_PRICE_MAX: u64 = 1_000_000;
+/// How many blocks a design may take to land after it was signed.
+pub const FRESH: u64 = 360;
 pub const ART_MAX: usize = 8192;
 pub const CITY_MAX: usize = 20;
 pub const URL_MAX: usize = 200;
@@ -81,6 +92,8 @@ pub fn validate(context: &[u8]) -> bool {
 
 fn check(context: &[u8]) -> Option<()> {
     let body = Body::parse(transaction_body(context)?)?;
+    let height = u64::from_be_bytes(context.get(11..19)?.try_into().ok()?);
+    let mut used = None;
     let mut burn: u128 = 0;
     let mut sale = None;
     for (count, action) in body.actions()?.enumerate() {
@@ -106,11 +119,26 @@ fn check(context: &[u8]) -> Option<()> {
                 Change::Sale => return None,
             },
             Key::Road(road) => lay(&body, &action, &road)?,
-            Key::Art(at) => art(&body, &action, at)?,
+            Key::Art(at) => {
+                if let Some(design) = art(&body, &action, at)? {
+                    // One at a time, so one credit can't pay twice.
+                    if used.replace(design).is_some() {
+                        return None;
+                    }
+                }
+                0
+            }
+            Key::Design(owner, _) => design(&body, &action, owner, height)?,
             Key::Door(at) => door(&body, &action, at)?,
             Key::Resident(owner) => resident(&body, &action, owner)?,
             Key::User(owner) => user(&body, &action, owner)?,
         })?;
+    }
+    if let Some(design) = used {
+        if sale.is_some() {
+            return None;
+        }
+        pay_designer(&body, design)?;
     }
     if let Some((at, sold)) = sale {
         burn = burn.checked_add(pay(&body, at, &sold)?)?;
@@ -210,6 +238,7 @@ enum Key<'a> {
     Art(At<'a>),
     Door(At<'a>),
     Resident(&'a [u8]),
+    Design(&'a [u8], &'a [u8]),
     User(&'a [u8]),
 }
 
@@ -235,7 +264,10 @@ impl<'a> Key<'a> {
                 if name.is_empty() {
                     return None;
                 }
-                Key::User(owner)
+                match name.strip_prefix(b"design/") {
+                    Some(name) => Key::Design(owner, Some(name).filter(|name| design_name(name))?),
+                    None => Key::User(owner),
+                }
             }
             _ => return None,
         })
@@ -281,6 +313,23 @@ fn city_name(name: &[u8]) -> bool {
         && name.split(|&byte| byte == b'-').all(|word| {
             !word.is_empty() && word.iter().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
         })
+}
+
+fn design_name(name: &[u8]) -> bool {
+    (1..=DESIGN_NAME_MAX).contains(&name.len()) && name.iter().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
+}
+
+/// A design's record: its owner, price, height, and the building.
+fn design_value(value: &[u8]) -> Option<(&[u8], u64, u64, &[u8])> {
+    let (owner, rest) = split(value, b' ')?;
+    let (price, rest) = split(rest, b' ')?;
+    let (height, building) = split(rest, b' ')?;
+    Some((owner, decimal(price).filter(|&price| price <= DESIGN_PRICE_MAX)?, decimal(height)?, building))
+}
+
+/// The design some art says it uses, as `<owner>/<name>`.
+fn made_by(art: &[u8]) -> Option<&[u8]> {
+    art.rsplit(|&byte| byte == b';').next()?.strip_prefix(b"d:")
 }
 
 fn split(text: &[u8], at: u8) -> Option<(&[u8], &[u8])> {
@@ -472,11 +521,37 @@ fn road_value(value: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
     parts.next().is_none().then_some((builder, leads))
 }
 
-/// A design: short, plain, and only by the lot's owner.
-fn art(body: &Body, action: &Action, at: At) -> Option<u128> {
+/// What stands on a lot: short, plain, and only by the lot's owner. Returns the
+/// design it now uses and did not before.
+fn art<'a>(body: &Body, action: &Action<'a>, at: At) -> Option<Option<&'a [u8]>> {
     holds(body, at)?;
+    let Some(value) = action.new_value else { return Some(None) };
     let plain = |byte: &u8| byte.is_ascii_alphanumeric() || b";,.:_-+/=".contains(byte);
-    action.new_value.is_none_or(|value| value.len() <= ART_MAX && value.iter().all(plain)).then_some(0)
+    let design = made_by(value);
+    let named = design.is_some() || !value.starts_with(b"f:");
+    (named && value.len() <= ART_MAX && value.iter().all(plain))
+        .then_some(design.filter(|_| design != action.old_value.and_then(made_by)))
+}
+
+/// A building to share, at its owner's price. It says when it was shared.
+fn design(body: &Body, action: &Action, owner: &[u8], height: u64) -> Option<u128> {
+    body.is_signer(owner)?;
+    let Some(value) = action.new_value else { return Some(0) };
+    let (by, _, at, building) = design_value(value)?;
+    let since = match action.old_value.and_then(design_value) {
+        Some((_, _, since, same)) if same == building => at == since,
+        _ => at <= height && height - at <= FRESH,
+    };
+    (by == owner && since && !building.is_empty() && value.len() <= USER_MAX).then_some(0)
+}
+
+/// Whoever made the design is credited its price, which its record, named in
+/// the same transaction, proves.
+fn pay_designer(body: &Body, design: &[u8]) -> Option<()> {
+    let (owner, name) = split(design, b'/')?;
+    let record = find(body, |key| matches!(key, Key::Design(by, called) if *by == owner && *called == name))?;
+    let (_, price, _, _) = design_value(record.new_value?)?;
+    (price == 0 || body.is_signer(owner).is_some() || body.credited(owner)? >= price as u128).then_some(())
 }
 
 /// A door: the lot's owner, an https address and a name. It names its owner, so

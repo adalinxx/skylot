@@ -152,7 +152,7 @@ fn context(body: Option<&[u8]>, timestamp: i64, version: u16) -> Vec<u8> {
     out.extend(version.to_be_bytes());
     out.extend(1u16.to_be_bytes()); // ABI version
     out.push(0); // transaction scope
-    out.extend(100u64.to_be_bytes());
+    out.extend(HEIGHT.to_be_bytes());
     out.extend(timestamp.to_be_bytes());
     out.extend(3u32.to_be_bytes());
     out.extend([0xa0, 0xa0, 0xa0]); // stand-in spec; the policy skips it
@@ -183,6 +183,7 @@ fn record(context: &[u8], verdict: bool) {
     std::fs::write(format!("{directory}/{count}-{verdict}.bin"), context).unwrap();
 }
 
+const HEIGHT: u64 = 1000;
 const NOW: i64 = 1_800_000_000_000;
 const BURN_ADDRESS: &str = "bafyreidpifgzf5xtcgjeeruxls2cjah74as3q72wni7yyigzjjc5272d54";
 
@@ -603,6 +604,58 @@ fn only_its_builder_says_where_a_road_leads() {
 }
 
 // ---------------------------------------------------------------------------
+// Sharing a building, and using one.
+
+fn shared(price: u64, at: u64, is: &str) -> String {
+    format!("{} {price} {at} {is}", alice())
+}
+
+#[test]
+fn a_design_says_whose_it_is_and_when() {
+    let key = format!("user/{}/design/old-mill", alice());
+    let share = |by, old: Option<&str>, new: Option<&str>| Tx::by(&[by]).write(&key, old, new).ok();
+    for (at, ok) in [(HEIGHT, true), (HEIGHT - FRESH, true), (HEIGHT + 1, false), (HEIGHT - FRESH - 1, false), (1, false)] {
+        assert_eq!(share(alice(), None, Some(&shared(5, at, "mill"))), ok, "{at}");
+    }
+    let old = shared(5, 7, "mill");
+    assert!(share(alice(), Some(&old), Some(&shared(9, 7, "mill"))), "a new price keeps its height");
+    assert!(!share(alice(), Some(&old), Some(&shared(5, 7, "windmill"))), "another building can't keep it");
+    assert!(!share(alice(), Some(&old), Some(&shared(5, HEIGHT, "mill"))));
+    assert!(share(alice(), Some(&old), Some(&shared(5, HEIGHT, "windmill"))));
+    assert!(share(alice(), Some(&old), None));
+    assert!(!share(bob(), None, Some(&shared(5, HEIGHT, "mill"))));
+    assert!(!share(alice(), None, Some(&format!("{} 5 {HEIGHT} mill", bob()))));
+    for bad in ["", "mill", &shared(DESIGN_PRICE_MAX + 1, HEIGHT, "mill"), &shared(5, HEIGHT, ""), &shared(5, HEIGHT, &"a".repeat(USER_MAX))] {
+        assert!(!share(alice(), None, Some(bad)), "{}", &bad[..bad.len().min(80)]);
+    }
+    assert!(!Tx::by(&[alice()]).write(&format!("user/{}/design/Old", alice()), None, Some(&shared(5, HEIGHT, "mill"))).ok());
+}
+
+#[test]
+fn using_a_design_pays_whoever_made_it_once() {
+    let (mill, tag) = (format!("user/{}/design/old-mill", alice()), format!("f:AB;;;d:{}/old-mill", alice()));
+    let build = |by, old: Option<&str>, new: &str| name(Tx::by(&[by]), MID, &lot(by, None, 58, 1)).write("art/harbor/34,34", old, Some(new));
+    let priced = |tx, price| name(tx, &mill, &shared(price, 7, "mill"));
+    assert!(priced(build(bob(), None, &tag), 30).pay(alice(), 30).ok());
+    assert!(!priced(build(bob(), None, &tag), 30).pay(alice(), 29).ok(), "short");
+    assert!(!priced(build(bob(), None, &tag), 30).pay(carol(), 30).ok(), "to somebody else");
+    assert!(!priced(build(bob(), None, &tag), 30).ok(), "unpaid");
+    assert!(!build(bob(), None, &tag).pay(alice(), 30).ok(), "the design isn't named");
+    assert!(!build(bob(), None, "f:AB;;").ok(), "small blocks say whose they are");
+    assert!(build(bob(), None, "12;;").ok(), "the usual ones needn't");
+    assert!(!build(bob(), None, "12;;;d:x").ok());
+    assert!(priced(build(bob(), None, &tag), 0).ok(), "free");
+    assert!(priced(build(alice(), None, &tag), 30).ok(), "her own");
+    // Changed, and still hers: paid already. Another design is not.
+    let changed = tag.replace("AB", "ABC");
+    assert!(build(bob(), Some(&tag), &changed).ok());
+    assert!(!build(bob(), Some(&tag), "f:AB;;").ok());
+    assert!(!build(bob(), Some("f:AB;;;d:x/y"), &tag).ok());
+    // Two lots at once can't share one payment.
+    let two = name(priced(build(bob(), None, &tag), 30), "lot/harbor/34,35", &lot(bob(), None, 58, 1)).write("art/harbor/34,35", None, Some(&tag));
+    assert!(!two.pay(alice(), 30).ok());
+}
+
 // Designs, doors, characters, the rest.
 
 #[test]

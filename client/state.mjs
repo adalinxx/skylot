@@ -117,7 +117,7 @@ export async function tip(sdk, nodeURL, chainPath, volumes) {
   const { hash } = await response.json();
   const block = sdk.decodeCanonicalBlock((await volumes.get(hash)).rootBytes());
   const state = sdk.decodeCanonicalLatticeState((await volumes.get(block.postStateCID)).rootBytes());
-  return { hash, generalStateCID: state.generalStateCID, specCID: block.specCID };
+  return { hash, height: block.height, generalStateCID: state.generalStateCID, specCID: block.specCID };
 }
 
 /** The state at one root as `{ get(key), list(prefix) }`, which the Skylot reads take. */
