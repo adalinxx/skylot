@@ -30,7 +30,8 @@ export { Quads };
 
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // Returns { material key: Quads }: 'c<colour>', 'glass', 't<colour>' (stained glass), 'lamp', 'frame', 'trim', 'roof'.
-export function construct(v, { base = null, brick = false, stain = null } = {}) {
+export function construct(v, { base = null, brick = false, stain = null, fine = false } = {}) {
+  const [VG, VA, C, H, U] = fine ? [16, 256, TILE * 0.78 / 16, FLOOR / 4, 2] : [8, 64, TILE * 0.78 / 8, FLOOR / 2, 1];   // an uploaded design has blocks half the size
   const top = Math.floor(v.length / VA), at = (a, b, k) => a < 0 || b < 0 || a >= VG || b >= VG || k < 0 || k >= top ? 0 : v[k * VA + b * VG + a], out = {}, q = m => out[m] ??= new Quads(), O = -VG / 2 * C;
   for (let k = 0; k < top; k++) for (let a = 0; a < VG; a++) for (let b = 0; b < VG; b++) {
     const m = at(a, b, k); if (!m) continue;
@@ -46,7 +47,7 @@ export function construct(v, { base = null, brick = false, stain = null } = {}) 
       const [ta, tb] = da ? [0, -da] : [db, 0], lw = at(a - ta, b - tb, k) !== GLASS, rw = at(a + ta, b + tb, k) !== GLASS, below = at(a, b, k - 1), above = at(a, b, k + 1);
       strip(0, lw ? 0.09 : 0.028, y0, y1, 0, lw ? 0.12 : 0.07, 'frame'); strip(C - (rw ? 0.09 : 0.028), C, y0, y1, 0, rw ? 0.12 : 0.07, 'frame');
       if (below !== GLASS) { strip(0, C, y0, y0 + 0.08, 0, 0.1, 'frame'); if (below) strip(-0.02, C + 0.02, y0 - 0.02, y0 + 0.05, 0.05, IN + 0.09, 'trim'); }
-      else if (k % 2 === 0) strip(0, C, y0 - 0.16, y0 + 0.16, 0, 0.09, 'frame');
+      else if (k % (2 * U) === 0) strip(0, C, y0 - 0.16, y0 + 0.16, 0, 0.09, 'frame');
       else strip(0, C, y0 - 0.02, y0 + 0.02, 0, 0.05, 'frame');
       if (above !== GLASS) { strip(0, C, y1 - 0.08, y1, 0, 0.1, 'frame'); if (above && brick) strip(-0.04, C + 0.04, y1, y1 + 0.24, IN - 0.02, IN + 0.045, 'trim'); }
     }
