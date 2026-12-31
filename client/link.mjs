@@ -4,6 +4,7 @@
 import * as sdk from "../app/vendor/lattice-sdk.js";
 import { asSelfholdError, selfhold } from "../app/vendor/selfhold.mjs";
 import * as C from "./country.mjs";
+import * as D from "./designs.mjs";
 import { tip, view, volumeLoader } from "./state.mjs";
 
 const WALLET_MS = 5 * 60_000, CONFIRM_MS = 3 * 60_000, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -26,11 +27,15 @@ export async function link({ node, chain, sponsor }) {
   if (!window.lattice) await new Promise((resolve) => { addEventListener("lattice#initialized", resolve, { once: true }); setTimeout(resolve, 800); });
   const wallet = selfhold({ use: "auto", hosts: () => [nodeURL], ...(sponsor && { sponsor: () => sponsor }) });
   const L = {
-    C, me: (await wallet.address().catch(() => null)) ?? null, balance: 0n, earning: null,
+    C, D, me: (await wallet.address().catch(() => null)) ?? null, balance: 0n, earning: null,
     /** Call it from a tap: Selfhold's window is a pop-up. */
     async connect() { try { return (L.me = await wallet.connect()); } catch (e) { throw new Error(walletText(e)); } },
     /** A city as it is now, by the name in its record; undefined if there is none. */
     city: async (name) => C.city(await now(), name),
+    /** Every design people share, newest state of the chain. */
+    shelf: async () => D.shelf(await now()),
+    /** Put a design on the shelf, in place of one of yours by that name, or take it off with null. */
+    share: (slug, value) => L.act(undefined, async (_, me, state) => { const key = D.recordKey(me, slug), was = await state.get(key); return { actions: [{ key, ...(was !== undefined && { oldValue: was }), ...(value !== null && { newValue: value }) }], payments: [] }; }),
     founder: async (name) => C.founder(await now(), name),
     async refreshBalance() {
       if (!L.me) return;
@@ -38,13 +43,13 @@ export async function link({ node, chain, sponsor }) {
       const r = await fetch(url, { cache: "no-store" }); if (r.ok) L.balance = BigInt((await r.json()).balance ?? 0);
     },
     /**
-     * One act, from reading the city to the chain having it: `make(city, me)`
-     * builds it. Resolves to { ok: true } or { ok: false, text }; never
+     * One act, from reading the city to the chain having it: `make(city, me,
+     * state)` builds it. Resolves to { ok: true } or { ok: false, text }; never
      * throws, and never sends twice.
      */
     async act(name, make) {
       let act, wrong;   // Selfhold's window opens on the tap itself, or a phone would block it; it waits there for the act
-      const request = L.city(name).then((city) => { act = make(city, L.me); const { fee: _, ...r } = C.writeRequest(chainPath, act); return r; }).catch((e) => { wrong = e; throw e; });   // Selfhold sets the fee
+      const request = now().then(async (state) => { act = await make(name === undefined ? undefined : await C.city(state, name), L.me, state); const { fee: _, ...r } = C.writeRequest(chainPath, act); return r; }).catch((e) => { wrong = e; throw e; });   // Selfhold sets the fee
       const why = async () => (await now().then((state) => C.explain(state, act)).catch(() => undefined)) ?? "The chain refused it. Nothing was taken from you.";
       try {
         const answer = await Promise.race([wallet.writeRecords(request, { account: L.me }), sleep(WALLET_MS).then(() => sleep)]);
