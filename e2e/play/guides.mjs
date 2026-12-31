@@ -1,7 +1,7 @@
 // The published guides as checks: size, modes shown twice, no drag needed, feedback at once, reasons for refusals, undo in sight.
-import { open, BASE } from "./drive.mjs"; import assert from "node:assert/strict";
-const touch = process.argv[2] === "phone", n = touch ? "hp" : "hd", b = await open({ url: BASE + "?alone", touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, L = "lot(31,34)";
-const xy = e => js(`(()=>{const p=${e};return p?[p.x,p.y]:null})()`), pot = t => xy(`PLAY.P.pots.find(o=>o.tool==='${t}'||o.i===${+t || -1})`), ground = (a, c) => xy(`(()=>{const q=PLAY.frameOf(${L});return {x:q.p.x+(${a}-${c})/8*q.w,y:q.p.y+((${a}+${c}+1)/8-1)*q.h}})()`);
+import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+const touch = process.argv[2] === "phone", n = touch ? "hp" : "hd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, L = "lot(31,34)";
+const xy = e => js(`(()=>{const p=${e};return p?[p.x,p.y]:null})()`), pot = t => xy(`PLAY.P.pots.find(o=>o.tool==='${t}'||o.i===${+t || -1})`), ground = (a, c) => xy(`PLAY.spot(${L},${a}+.5,${c}+.5,0)`);
 try {
   await js("window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20)");
   await b.tap(...await xy("iso(31,34)")); await b.act("Make it yours"); await b.until(`PLAY.P.close===${L}`, 6); await b.sleep(1500);

@@ -1,6 +1,6 @@
 // Somebody who has read nothing: taps only what the screen says to tap. How far do they get, and how big is what they must hit?
-import { open, BASE } from "./drive.mjs"; import assert from "node:assert/strict";
-const touch = process.argv[2] === "phone", n = touch ? "np" : "nd", b = await open({ url: BASE + "?alone", touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, log = [], small = [];
+import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+const touch = process.argv[2] === "phone", n = touch ? "np" : "nd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, log = [], small = [];
 const seen = () => js("JSON.stringify(PLAY.P.tags.map(q=>[q.text,q.x+q.w/2,q.y+q.h/2,q.h,q.w,!!q.quiet]))").then(JSON.parse);
 try {
   await js(`window.__said=[];(()=>{const f=ctx.fillText;CanvasRenderingContext2D.prototype.fillText=function(t){window.__now&&__now.add(String(t));return f.apply(this,arguments)}})();window.__opened=[];window.open=u=>{__opened.push(u);return null};window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job&&now()-l.job.t>900)l.job.done=Math.max(l.job.done,l.job.need)},20)`);
@@ -18,7 +18,8 @@ try {
     else if (has("Tap your door")) { await tap("Tap your door"); await b.sleep(200); await b.type("My shop example.com"); await b.key("Enter"); }
     else if (has("Tap to set a price")) { await tap("Tap to set a price"); await b.sleep(200); await b.type("200"); await b.key("Enter"); }
     else if (has("Tap the street")) await b.tap(...await js("(()=>{const l=PLAY.P.close,o=[[0,1],[0,-1],[1,0],[-1,0],[0,2],[0,-2],[2,0],[-2,0]].map(d=>[l.x+d[0],l.y+d[1]]).filter(q=>isStreet(...q)).map(q=>iso(...q)).filter(p=>p.x>10&&p.x<innerWidth-10&&p.y>50&&p.y<innerHeight-10&&!PLAY.P.pots.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<60))[0];return o?[o.x,o.y]:[12,innerHeight-20]})()"));
-    else if (has("Tap yourself")) { await b.sleep(900); await b.act("Tap yourself"); await b.sleep(200); await b.type("hello"); await b.key("Enter"); break; } else if (has("Step in")) await tap("Step in"); else if (has("Tap a door")) await tap("Tap a door");
+    else if (has("Tap yourself")) { await b.sleep(900); await b.act("Tap yourself"); await b.sleep(200); await b.type("hello"); await b.key("Enter"); break; } else if (has("Step in")) { if (!await js("PLAY.P.did.visit")) await tap("Step in"); }   // once is enough: going in again and again would never let the walk end
+    else if (has("Tap a door")) await tap("Tap a door");
     else if (has("Tap yourself")) { await b.sleep(900); await b.act("Tap yourself"); await b.sleep(200); await b.type("hello"); await b.key("Enter"); break; }
   }
   await js("PLAY.P.did.talk&&0"); await b.sleep(400); const d = await js("PLAY.P.did"); console.log(n, log.filter((q, i) => q && q !== log[i - 1]).join(" > ")); console.log(n, JSON.stringify(d), "too small:", [...new Set(small)].join(", ") || "none");

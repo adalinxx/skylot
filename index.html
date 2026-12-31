@@ -231,6 +231,9 @@ const CFG = {
 // The page is the hands-on city (play.js): no buttons, act on the thing itself. The older game with panels
 // is ?offline (or ?demo), and the city read from a chain is ?node=<url>&chain=<path>.
 const PLAYING = (q => q.has('play') || !['offline', 'demo', 'node', 'chain'].some(k => q.has(k)))(new URLSearchParams(location.search));
+// ?real: the same city, rules and controls in real light (real/city.js). VIEW is that picture once it has
+// loaded: at(x, y, h) is where a point h floors up lands on the screen, ray(sx, sy) what a tap passes through.
+const REAL = PLAYING && new URLSearchParams(location.search).has('real'); let VIEW = null;
 const WORLD = (() => {
   const read = t => { try { const o = JSON.parse(t); return { name: String(o.name || 'Skylot').slice(0, 24), size: [9, 17, 25].includes(o.size) ? o.size : 17 }; } catch (_) { return null; } };
   if (PLAYING) return { name: 'Skylot', size: 65 };   // room to grow: 256 blocks, of which four are the city at first
@@ -798,7 +801,7 @@ function drawBubbles() {
     if (c.off || !c.say || state.time > c.say.until || n >= 8 || isHidden(bodyOwner(c))) continue;
     const q = curioPos(c), p = iso(q.x, q.y); if (!onScreen(p, 60)) continue; n++;
     const text = c.say.text.length > 48 ? c.say.text.slice(0, 47) + '…' : c.say.text;
-    ctx.font = '500 11.5px ui-sans-serif, system-ui, sans-serif'; const w = Math.ceil(ctx.measureText(text).width) + 18, x = Math.round(p.x - w / 2), y = Math.round(p.y - 16 * cam.z - 38);
+    ctx.font = '500 11.5px ui-sans-serif, system-ui, sans-serif'; const w = Math.ceil(ctx.measureText(text).width) + 18, x = Math.round(p.x - w / 2), y = Math.round(VIEW ? iso(q.x, q.y, 0.6).y - 32 : p.y - 16 * cam.z - 38);
     ctx.globalAlpha = Math.max(0, Math.min(1, (c.say.until - state.time) / 0.4));
     ctx.fillStyle = 'rgba(250,250,252,.96)'; roundRect(x, y, w, 21, 10.5); ctx.fill();
     ctx.beginPath(); ctx.moveTo(p.x - 4, y + 20); ctx.lineTo(p.x + 4, y + 20); ctx.lineTo(p.x, y + 26); ctx.closePath(); ctx.fill();
@@ -1758,7 +1761,7 @@ const phaseName = () => !E ? '' : E.t < 0.08 ? 'dawn' : E.t < 0.58 ? 'day' : E.t
 const cv = document.getElementById('game');
 // alpha:false: the ground layer covers every pixel, so the canvas can be opaque
 // (cheaper to composite, and allows subpixel text).
-let ctx = cv.getContext('2d', { alpha: false });
+let ctx = cv.getContext('2d', { alpha: REAL });
 // Backing store sized to the canvas's exact device-pixel box (ResizeObserver
 // device-pixel-content-box where supported; rounded size elsewhere, e.g. Safari).
 // effDpr is the real ratio of backing pixels to CSS pixels, capped at 2.
@@ -1791,18 +1794,24 @@ function rotXY(x, y, r) { const M = N - 1; return r === 0 ? [x, y] : r === 1 ? [
 const dsum = (x, y) => { const [a, b] = rotXY(x, y, ROT); return a + b; };
 function isoR(x, y, r) { const [a, b] = rotXY(x, y, r);
   return { x: ((a - b) * CFG.tileW / 2) * cam.z + cam.x, y: ((a + b) * CFG.tileH / 2) * cam.z + cam.y }; }
-function iso(x, y) {
+// On the screen: a point on the ground, or h floors above it. flat() is the plain drawing's, which the camera's sums keep to.
+const iso = (x, y, h = 0) => { if (VIEW) return VIEW.at(x, y, h); const p = flat(x, y); p.y -= h * CFG.floorPx * cam.z; return p; };
+function flat(x, y) {
   if (ROT) { const M = N - 1, a = ROT === 1 ? y : ROT === 2 ? M - x : M - y, b = ROT === 1 ? M - x : ROT === 2 ? M - y : x; x = a; y = b; }
   return { x: ((x - y) * CFG.tileW / 2) * cam.z + cam.x, y: ((x + y) * CFG.tileH / 2) * cam.z + cam.y };
 }
 // Screen point -> world tile coordinates (unrotated).
 function unproject(sx, sy) {
+  if (VIEW) { const { o, d } = VIEW.ray(sx, sy), t = d.h < 0 ? -o.h / d.h : 1e4; return [o.x + d.x * t, o.y + d.y * t]; }
+  return unflat(sx, sy);
+}
+function unflat(sx, sy) {
   const a = (sx - cam.x) / (CFG.tileW / 2 * cam.z), b = (sy - cam.y) / (CFG.tileH / 2 * cam.z);
   return rotXY((a + b) / 2, (b - a) / 2, (4 - ROT) % 4);
 }
 // Turn the view a quarter, keeping the world point at the middle of the view where it is.
 function turnView(dir) {
-  const sx = (innerWidth - sideW()) / 2, sy = innerHeight / 2 + 70, [wx, wy] = unproject(sx, sy);   // the point centerCam() frames
+  const sx = (innerWidth - sideW()) / 2, sy = innerHeight / 2 + (VIEW ? 0 : 70), [wx, wy] = unflat(sx, sy);   // the point centerCam() frames
   ROT = (ROT + dir + 4) % 4; rotBoost = 2;
   const [a, b] = rotXY(wx, wy, ROT);
   cam.x = Math.round(sx - (a - b) * CFG.tileW / 2 * cam.z); cam.y = Math.round(sy - (a + b) * CFG.tileH / 2 * cam.z);
@@ -1819,7 +1828,7 @@ const TW = () => CFG.tileW / 2 * cam.z, TH = () => CFG.tileH / 2 * cam.z;
 const up = (p, d) => ({ x: p.x, y: p.y - d });
 const lerpP = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 // Screen offset of a step (a, b) in tile space.
-const step = (p, a, b) => { if (ROT) { const t = a; if (ROT === 1) { a = b; b = -t; } else if (ROT === 2) { a = -a; b = -b; } else { a = -b; b = t; } }
+const step = (p, a, b) => { if (p.of) return iso(p.of[0] + a, p.of[1] + b); if (ROT) { const t = a; if (ROT === 1) { a = b; b = -t; } else if (ROT === 2) { a = -a; b = -b; } else { a = -b; b = t; } }
   return { x: p.x + (a - b) * TW(), y: p.y + (a + b) * TH() }; };
 function poly(pts) { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); }
 function line(a, b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
@@ -2701,6 +2710,7 @@ function draw() {
   if ((sigT -= 1) <= 0) { worldSig = computeWorldSig(); sigT = 10; }
   ctx.setTransform(DPR(), 0, 0, DPR(), 0, 0);
   ctx.imageSmoothingQuality = 'low';   // 'high' made every scaled glow a costly resample (perf pass 3)
+  if (VIEW) { VIEW.draw(); ctx.clearRect(0, 0, innerWidth, innerHeight); drawWeather(); drawSigns(); drawBubbles(); drawFx(); PLAY.draw(); return; }
   drawGroundLayer(); drawShadows(); drawCloudShadows(); drawReflections(); drawBoats();
   for (const t of [state.hover, state.selected]) if (t) {
     const p = iso(...t); diamond(p, TW() * 0.92, TH() * 0.92);
@@ -2957,10 +2967,10 @@ function countHumanView(l, box) { countAdView(l, brandOf(l), box); }
 function floatFx(x, y, text, color, rise) { state.fx.push({ x, y, text, color, rise, t: 0 }); }
 function drawFx() {
   for (const f of state.fx) {
-    const p = iso(f.x, f.y), a = 1 - f.t / 1.4;
-    ctx.globalAlpha = Math.max(0, a); ctx.font = `700 ${Math.round(13 * Math.max(0.8, cam.z))}px sans-serif`;
+    const p = VIEW ? iso(f.x, f.y, f.rise / CFG.floorPx - 2) : iso(f.x, f.y), a = 1 - f.t / 1.4;
+    ctx.globalAlpha = Math.max(0, a); ctx.font = `700 ${VIEW ? 22 : Math.round(13 * Math.max(0.8, cam.z))}px sans-serif`;
     ctx.fillStyle = f.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(f.text, p.x, p.y - f.rise * cam.z - f.t * 30);
+    ctx.fillText(f.text, p.x, p.y - (VIEW ? 0 : f.rise * cam.z) - f.t * 30);
   }
   ctx.globalAlpha = 1;
 }
@@ -2996,7 +3006,7 @@ const viewW = () => innerWidth - sideW();
 // Where a focused lot should sit. On a phone that is midway between the top bar and the open sheet.
 const viewCY = () => narrow() && document.body.classList.contains('sel')
   ? (document.querySelector('.hud').getBoundingClientRect().bottom + document.getElementById('side').getBoundingClientRect().top) / 2 : innerHeight / 2 + 40;
-const clampZ = z => Math.max(Z_MIN, Math.min(Z_MAX, z));
+const clampZ = z => VIEW ? Math.max(1.5, Math.min(26, z)) : Math.max(Z_MIN, Math.min(Z_MAX, z));
 // Zoom to nz keeping the screen point (sx, sy) over the same spot of the city.
 function zoomAt(nz, sx, sy) {
   nz = clampZ(nz); CTL.did.zoom = true; cam.x = sx - (sx - cam.x) * nz / cam.z; cam.y = sy - (sy - cam.y) * nz / cam.z; cam.z = nz; lastWheel = now();
@@ -3023,7 +3033,7 @@ function focusSelection() {
 }
 // Keep part of the city on screen, so it can't be lost.
 function clampCam() {
-  const M = N - 1, c = [iso(-3, -3), iso(M + 3, -3), iso(-3, M + 3), iso(M + 3, M + 3)], keep = 160;
+  const M = N - 1, c = [flat(-3, -3), flat(M + 3, -3), flat(-3, M + 3), flat(M + 3, M + 3)], keep = 160;
   const x0 = Math.min(...c.map(p => p.x)), x1 = Math.max(...c.map(p => p.x)), y0 = Math.min(...c.map(p => p.y)) - 300 * cam.z, y1 = Math.max(...c.map(p => p.y));
   if (x1 < keep) cam.x += keep - x1; if (x0 > viewW() - keep) cam.x -= x0 - (viewW() - keep);
   if (y1 < keep) cam.y += keep - y1; if (y0 > innerHeight - keep) cam.y -= y0 - (innerHeight - keep);
@@ -3257,7 +3267,7 @@ cv.addEventListener('wheel', e => {
 // Turning the city: an instant re-projection, softened by a short cross-fade of the
 // previous frame (skipped under reduced motion).
 function turnWithFade(dir) {
-  if (!REDUCED) { const c = newCanvas(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); CTL.rot = { c, t0: now(), dir }; }
+  if (!REDUCED && !VIEW) { const c = newCanvas(cv.width, cv.height); c.getContext('2d').drawImage(cv, 0, 0); CTL.rot = { c, t0: now(), dir }; }
   turnView(dir); renderCompass(); CTL.did.turn = true;
 }
 function drawTurnFade() {
@@ -3284,7 +3294,8 @@ function pickTaxi(sx, sy) {
 function pick(sx, sy) {
   // Buildings first, front to back, so clicking a tower selects it.
   const lots = [...state.lots.values()].filter(l => l.floors > 0).sort((a, b) => dsum(b.x, b.y) - dsum(a.x, a.y));
-  for (const l of lots) { const p = iso(l.x, l.y), w = CFG.tileW / 2 * cam.z * 0.78, H = l.floors * CFG.floorPx * cam.z, h = CFG.tileH / 2 * cam.z;
+  if (VIEW) { const l = VIEW.meets(sx, sy, lots); if (l) return [l.x, l.y]; }
+  else for (const l of lots) { const p = iso(l.x, l.y), w = CFG.tileW / 2 * cam.z * 0.78, H = l.floors * CFG.floorPx * cam.z, h = CFG.tileH / 2 * cam.z;
     if (sx > p.x - w && sx < p.x + w && sy > p.y - H - h && sy < p.y + h) return [l.x, l.y]; }
   const [fx, fy] = unproject(sx, sy), x = Math.round(fx), y = Math.round(fy);
   return inGrid(x, y) ? [x, y] : null;
@@ -4273,6 +4284,8 @@ function benchDraw(n = 120) { const t = []; for (let i = 0; i < n; i++) { const 
 if (location.search.includes('bench')) { benchDraw(20); console.log('CURIO_BENCH ' + JSON.stringify({ ...benchDraw(), backing: cv.width + 'x' + cv.height })); }
 </script>
 <script src="play.js"></script>
+<script type="importmap">{"imports":{"three":"./real/vendor/three.webgpu.js","three/webgpu":"./real/vendor/three.webgpu.js","three/tsl":"./real/vendor/three.tsl.js","three/addons/":"./real/vendor/addons/"}}</script>
+<script type="module">if (REAL) import("./real/city.js").then(() => PLAY.arrive(), e => { console.error(e); PLAY.arrive(); });</script>
 <script type="module">
 // Chain mode's bridge (see CHAIN MODE in the script above, which sets
 // window.SKYLOT_BRIDGE before this runs). Every read and write goes through
