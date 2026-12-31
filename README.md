@@ -12,7 +12,7 @@ There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on
 
 - **Walk:** tap the ground, or use the arrows or W A S D.
 - **Claim:** tap free ground, then **Make it yours**.
-- **Build:** on your own lot, take a block, the hammer or the brush from the cloth and use it on the lot. The handle above adds a floor.
+- **Build:** on your own bare lot, tap a building to stand it up, or **Blocks** to make your own. Then change it: take a block, the hammer or the brush from the cloth and use it on the lot, and tap the tool again for small pieces. The handle above adds a floor. Nothing is paid or sent until you tap **Save**, once for all of it.
 - **Door:** tap your door to name it and say where it leads.
 - **Price:** tap the price tag. Nothing is for sale until its owner puts a price on it.
 - **Visit:** tap a door, then **Step in**.
@@ -27,7 +27,7 @@ There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on
 
 The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it, which never costs more than founding a city.
 
-`?play` is a city of your own, `?fresh` a blank one that is not kept, and `?alone` one without the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
+It is drawn in realistic 3D; `?flat` is the plain drawing, for a device that can't. `?play` is a city of your own, `?fresh` a blank one that is not kept, and `?alone` one without the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
 
 ## A shared country
 
