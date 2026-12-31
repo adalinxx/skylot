@@ -5,7 +5,8 @@ One Lattice chain holds a country of many cities, each with a map of its own.
 - `policy/`: the chain's rules, in Rust, with their tests. The table at the top
   of `policy/src/lib.rs` lists every record and rule.
 - `chain/`: the built rules and the spec a chain is launched from. Rules can't
-  be changed once a chain starts. Nobody is given coin at the start: every coin
+  be changed once a chain starts. `Nexus/testnet/skylot` runs an earlier build,
+  the one in this folder at commit f131dfa. Nobody is given coin at the start: every coin
   is earned by mining a block.
 - `host-check/`: puts every case the tests judged to Lattice's own evaluator.
 - `test/`: the page's client (`../client/country.mjs`) judged by the built rules.
