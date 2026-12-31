@@ -22,7 +22,7 @@ function walletText(error) {
 export async function link({ node, chain, sponsor }) {
   const nodeURL = node.replace(/\/+$/, ""), chainPath = chain.split("/").filter(Boolean);
   const volumes = new sdk.VolumeClient(new sdk.HTTPVolumeTransport(`${nodeURL}/volumes`, { chainPath })), load = volumeLoader(volumes, sdk.decodeDagCbor);   // trie nodes never change: kept for the visit
-  const now = async () => view(load, (await tip(sdk, nodeURL, chainPath, volumes)).generalStateCID);
+  const now = async () => { const t = await tip(sdk, nodeURL, chainPath, volumes); return { ...view(load, t.generalStateCID), height: Number(t.height) }; };
   // Selfhold for Chrome announces itself a moment after the page loads.
   if (!window.lattice) await new Promise((resolve) => { addEventListener("lattice#initialized", resolve, { once: true }); setTimeout(resolve, 800); });
   const wallet = selfhold({ use: "auto", hosts: () => [nodeURL], ...(sponsor && { sponsor: () => sponsor }) });
@@ -35,7 +35,7 @@ export async function link({ node, chain, sponsor }) {
     /** Every design people share, newest state of the chain. */
     shelf: async () => D.shelf(await now()),
     /** Put a design on the shelf, in place of one of yours by that name, or take it off with null. */
-    share: (slug, value) => L.act(undefined, async (_, me, state) => { const key = D.recordKey(me, slug), was = await state.get(key); return { actions: [{ key, ...(was !== undefined && { oldValue: was }), ...(value !== null && { newValue: value }) }], payments: [] }; }),
+    share: (slug, is, price) => L.act(undefined, async (_, me, state) => { const key = D.recordKey(me, slug), was = await state.get(key); return { actions: [{ key, ...(was !== undefined && { oldValue: was }), ...(is !== null && { newValue: D.sign(me, price, state.height, is, was) }) }], payments: [] }; }),
     founder: async (name) => C.founder(await now(), name),
     async refreshBalance() {
       if (!L.me) return;

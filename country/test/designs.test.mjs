@@ -9,14 +9,14 @@ const palette = (o) => { const b = Buffer.alloc(1024, 255); for (const [i, c] of
 const house = () => { const v = new Uint8Array(D.LAYER * D.HIGH); for (let k = 0; k < 20; k++) for (let b = 0; b < 16; b++) for (let a = 0; a < 16; a++) v[k * 256 + b * 16 + a] = k % 4 > 1 && (a % 5 === 2 || b % 5 === 2) ? 9 : k > 15 ? 13 : 3; return v; };
 
 test("a design comes back from its record as it was, and fits", () => {
-  const value = D.record({ name: "Corner House", words: "home brick", by: "Ada", price: 12, blocks: house() }), d = D.parse(D.recordKey("abc", D.slug("Corner House")), value);
+  const value = D.sign("abc", 12, 700, D.record({ name: "Corner House", words: "home brick", by: "Ada", blocks: house() })), d = D.parse(D.recordKey("abc", D.slug("Corner House")), value);
   assert.ok(value.length < D.RECORD_MAX, `${value.length}`); assert.equal(d.name, "Corner House"); assert.equal(d.price, 12); assert.equal(d.floors, 3); assert.equal(D.topOf(d.blocks), 20);
   const v = new Uint8Array(D.LAYER * D.HIGH).map((_, i) => (i < 9000 ? (i * 7919) % 16 : 0)); assert.deepEqual(D.unpack(D.pack(v)), v);
 });
 test("what isn't a design is left out", () => {
-  const key = D.recordKey("abc", "x"), good = JSON.parse(D.record({ name: "x", blocks: house() }));
-  for (const bad of ["", "{}", "null", "[1]", JSON.stringify({ ...good, price: -1 }), JSON.stringify({ ...good, price: 1.5 }), JSON.stringify({ ...good, blocks: "~~" }), JSON.stringify({ ...good, blocks: "C______" }), JSON.stringify({ ...good, name: "\u202e " })]) assert.equal(D.parse(key, bad), undefined, bad.slice(0, 60));
-  assert.equal(D.parse("user/abc/look", JSON.stringify(good)), undefined); assert.throws(() => D.record({ name: "!!", blocks: house() }), /name/); assert.throws(() => D.record({ name: "a", blocks: new Uint8Array(32768) }), /nothing/);
+  const key = D.recordKey("abc", "x"), is = D.record({ name: "x", blocks: house() }), good = JSON.parse(is), put = (o) => "abc 5 7 " + JSON.stringify({ ...good, ...o }); assert.ok(D.parse(key, put({})));
+  for (const bad of ["", "{}", "abc 5 7 null", "abc 5 7 [1]", "abc -1 7 " + is, "abc 1.5 7 " + is, "abc 05 7 " + is, "abd 5 7 " + is, "abc 9999999 7 " + is, put({ blocks: "~~" }), put({ blocks: "C______" }), put({ blocks: good.blocks + ".123" }), put({ name: "\u202e " })]) assert.equal(D.parse(key, bad), undefined, bad.slice(0, 60));
+  assert.equal(D.parse("user/abc/look", put({})), undefined); assert.throws(() => D.record({ name: "!!", blocks: house() }), /name/); assert.throws(() => D.record({ name: "a", blocks: new Uint8Array(32768) }), /nothing/);
   let r = 1; const noise = new Uint8Array(32768).map(() => (r = (r * 48271) % 2147483647) % 16); assert.throws(() => D.record({ name: "a", blocks: noise }), /detailed/);
 });
 test("a MagicaVoxel file keeps its shape, colours, glass and lamps", () => {
@@ -32,11 +32,24 @@ test("one too big is made smaller, and a scene is put together", () => {
   for (const bad of [new ArrayBuffer(4), Buffer.alloc(64).buffer, vox(chunk("XYZI", ints(9)))]) assert.throws(() => D.readVox(bad), /MagicaVoxel/); assert.throws(() => D.readVox(vox(...model([1, 1, 1], []))), /nothing/);
 });
 test("search finds it by name, word, designer, colour, size, a slip or half a word", () => {
-  const make = (name, words, by, price, used) => ({ ...D.parse(D.recordKey("abc", D.slug(name)), D.record({ name, words, by, price, blocks: house() })), used }), all = [make("Old Mill", "farm water", "Ben", 5, 1), make("Rose Cottage", "garden", "Ada", 0, 2), make("Corner Store", "corner food", "Ada", 9, 7)], find = (q) => D.search(all, q).map((d) => d.name);
+  const make = (name, words, by, price, used) => ({ ...D.parse(D.recordKey("abc", D.slug(name)), D.sign("abc", price, 7, D.record({ name, words, by, blocks: house() }))), used }), all = [make("Old Mill", "farm water", "Ben", 5, 1), make("Rose Cottage", "garden", "Ada", 0, 2), make("Corner Store", "corner food", "Ada", 9, 7)], find = (q) => D.search(all, q).map((d) => d.name);
   assert.deepEqual(find(""), ["Corner Store", "Rose Cottage", "Old Mill"]); assert.deepEqual(find("mill"), ["Old Mill"]); assert.deepEqual(find("ada red"), ["Corner Store", "Rose Cottage"]); assert.deepEqual(find("free"), ["Rose Cottage"]); assert.deepEqual(find("shop"), ["Corner Store"]);
   assert.deepEqual(find("cotage"), ["Rose Cottage"]); assert.deepEqual(find("gard"), ["Rose Cottage"]); assert.deepEqual(find("house"), ["Rose Cottage"]); assert.deepEqual(find("castle"), []); assert.ok(D.topics(all).includes("garden"));
 });
 test("the shelf counts the people who use a design, not its designer", async () => {
-  const value = D.record({ name: "Mill", blocks: house() }), rows = { "user/ada/design/mill": value, "user/ada/look": "x", "lot/a/1,1": "ben 58 3 brick", "lot/a/1,2": "ben@9 58 3 brick", "lot/a/1,3": "ada 58 3 brick", "art/a/1,1": "f:A;;;d:ada/mill", "art/a/1,2": "f:A;;;d:ada/mill", "art/a/1,3": "f:A;;;d:ada/mill" };
+  const value = D.sign("ada", 0, 7, D.record({ name: "Mill", blocks: house() })), rows = { "user/ada/design/mill": value, "user/ada/look": "x", "lot/a/1,1": "ben 58 3 brick", "lot/a/1,2": "ben@9 58 3 brick", "lot/a/1,3": "ada 58 3 brick", "art/a/1,1": "f:A;;;d:ada/mill", "art/a/1,2": "f:A;;;d:ada/mill", "art/a/1,3": "f:A;;;d:ada/mill" };
   const [d, ...rest] = await D.shelf({ async *list(p) { for (const e of Object.entries(rows)) if (e[0].startsWith(p)) yield e; } }); assert.equal(rest.length, 0); assert.equal(d.used, 1);
+});
+test("a new price keeps when it was shared; another building doesn't", () => {
+  const is = D.record({ name: "Mill", blocks: house() }), was = D.sign("ada", 5, 7, is), at = (v) => D.parse(D.recordKey("ada", "mill"), v).at; assert.equal(at(D.sign("ada", 9, 900, is, was)), 7); assert.equal(at(D.sign("ada", 9, 900, D.record({ name: "Mills", blocks: house() }), was)), 900);
+});
+test("colours of its own come through; the page's stay the page's", () => {
+  const four = (o) => D.readVox(vox(...model([4, 1, 1], [0, 1, 2, 3].map((x) => [x, 0, 0, x + 1])), palette(o))), own = four({ 1: [12, 90, 80], 2: [250, 120, 200], 3: [77, 20, 10], 4: [12, 90, 80] }), i = own.blocks.findIndex(Boolean);
+  assert.deepEqual([0, 1, 2, 3].map((n) => own.colours[own.blocks[i + n]]), ["#0c5a50", "#fa78c8", "#4d140a", "#0c5a50"]); assert.deepEqual(D.decode(D.code(own.blocks, own.colours)), { blocks: own.blocks, colours: own.colours });
+  assert.equal(four({ 1: [229, 72, 77], 2: [63, 166, 107], 3: [246, 243, 234], 4: [34, 37, 46] }).colours, null);
+  const cells = [], o = {}; for (let x = 0; x < 16; x++) { cells.push([x, 0, 0, x + 1]); o[x + 1] = [x * 16, 255 - x * 16, (x * 53) % 256]; } const many = D.readVox(vox(...model([16, 1, 1], cells), palette(o))); assert.ok(many.blocks.every((c) => c !== 5 && c !== 9)); assert.equal(many.blocks.filter(Boolean).length, 16);
+});
+test("a copy is said to be like the one shared first, turned or touched up", () => {
+  const make = (owner, at, blocks) => D.parse(D.recordKey(owner, "mill"), D.sign(owner, 0, at, D.record({ name: "Mill", blocks }))), a = house(); a[20 * 256 + 3] = 4; const turned = new Uint8Array(a.length), other = new Uint8Array(a.length).fill(3, 0, 1500); for (let k = 0; k < 128; k++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) turned[k * 256 + x * 16 + 15 - y] = a[k * 256 + y * 16 + x]; turned[5 * 256] = 7;
+  const [first, copy, own] = D.alike([make("ada", 50, a), make("ben", 90, turned), make("cat", 10, other)]); assert.equal(first.like, undefined); assert.equal(copy.like, first); assert.equal(own.like, undefined); assert.equal(D.search([copy, first], "")[0], first);
 });
