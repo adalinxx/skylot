@@ -764,7 +764,7 @@ if (PLAYING) window.PLAY = (() => {
   const COLOUR = ['', 'White', 'Black', 'Red', 'Orange', 'Yellow', 'Lime', 'Green', 'Teal', 'Pale blue', 'Blue', 'Purple', 'Pink', 'Brown', 'Sand', 'Grey'];
   // One hint at a time, on the thing itself, gone for good once you have done it.
   function hint(pull) {
-    if (P.line || P.grip || P.jobs.length) return; const d = P.did, m = head(), own = [...state.lots.values()].filter(mine), l = P.close, top = q => up(roof(q), 40);
+    if (P.line || P.grip || P.jobs.length || now() < (P.sized || 0)) return; const d = P.did, m = head(), own = [...state.lots.values()].filter(mine), l = P.close, top = q => up(roof(q), 40);
     if (!d.walk && !(l && mine(l))) return tag(m.x, m.y, 'Tap the ground to walk');
     if (!CTL.did.turn && !me.off && P.view === 'me' && !me.goal) { const f = iso(myPos().x, myPos().y), t = pick(f.x, f.y - 5 * cam.z), o = t && lot(...t); if (o && o.floors && dsum(o.x, o.y) > dsum(myPos().x, myPos().y)) return tag(m.x, m.y, narrow() ? 'Twist two fingers to see behind' : 'Drag with the right button to see behind'); }
     if (COUNTRY && !own.length) { lookAround(m); return; }
