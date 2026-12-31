@@ -4,7 +4,7 @@ A city in the browser that you walk through and build. Claim ground, design your
 
 ![The city](screenshots/city.png)
 
-> **Preview.** Your city is kept in your own browser, so everyone has their own for now. Coin is play money, work is a timer, and the other buyers are simulated.
+> **On a test network.** Everyone plays in one shared country, `Nexus/testnet/skylot`. Its coin has no value: your device earns it by working, and [Selfhold](https://selfhold.app) keeps your account. To try things on your own first, add [`?play`](https://adalinxx.github.io/skylot/?play): a city kept in your own browser, with play coin and simulated buyers.
 
 ## Play
 
@@ -27,17 +27,17 @@ There are no buttons. **Tap a thing to go to it, and tap its amber tag to act on
 
 The economy is three rules: owners choose whether to sell; when a lot sells at a gain, a quarter of the gain goes to its neighbours by what they have built; and the more that is built on a block, the less it costs to open the land beside it, which never costs more than founding a city.
 
-`?fresh` is a blank city that is not kept. `?alone` leaves out the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
+`?play` is a city of your own, `?fresh` a blank one that is not kept, and `?alone` one without the simulated buyers. To run it yourself, serve the folder (`python3 -m http.server`) or open `index.html`; there is no build step. The tests are in [e2e/play](e2e/play).
 
 ## A shared country
 
-The same page can play a city that everyone shares. One chain is a country, with many cities on it, and you see one city at a time. Lots, prices, floors, designs, doors, land and roads are records there, under the rules in [country/](country/README.md).
+The page opens the public country. One chain is a country, with many cities on it, and you see one city at a time. Lots, prices, floors, designs, doors, land and roads are records there, under the rules in [country/](country/README.md). To open another country:
 
 ```
 http://localhost:8000/?country=<chain>&host=<node>&sponsor=<lattice-sponsor>
 ```
 
-What you do waits a moment for the chain, and shows once the chain has it. A design, door or price is a draft only you see until you tap Save. If someone got there first, the page says so and nothing is taken. Selfhold holds your key and asks before each act; your device can earn the coin by tapping your balance. The public page doesn't use this yet: each visitor there still has cities of their own, in play coin. `e2e/together.mjs` runs two people in two browsers on a private chain.
+What you do waits a moment for the chain, and shows once the chain has it. A design, door or price is a draft only you see until you tap Save. If someone got there first, the page says so and nothing is taken. Selfhold holds your key and asks before each act; your device can earn the coin by tapping your balance. In a country with no city yet, tap the sign to found its first. `e2e/together.mjs` runs two people in two browsers on a private chain.
 
 # The older game
 
