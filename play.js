@@ -393,7 +393,7 @@ if (PLAYING) window.PLAY = (() => {
   const PAL = ART_PAL.map(c => c ? hex(c) : null), rot7 = (x, y, r, M = VG - 1) => { return r === 0 ? [x, y] : r === 1 ? [y, M - x] : r === 2 ? [M - x, M - y] : [M - y, x]; };
   const cellOf = (a, b, n = VG) => { const [x, y] = rot7(a, b, (4 - ROT) % 4, n - 1); return y * n + x; };   // from the cell as you see it to the cell as it is kept
   const high = l => l.vox ? Math.max(l.vtop / 2, l.floors) : l.floors, limit = l => Math.min(VH, l.floors * 2 + 4) * gridOf(l).U, room = l => mine(l) ? limit(l) / 2 / gridOf(l).U : high(l);   // the height a lot may fill: the view and the handle keep to it, so nothing moves as you build
-  function changed(l) { const { VA, VH, U } = gridOf(l); let t = 0; for (let i = VH * VA - 1; i >= 0; i--) if (l.vox[i]) { t = Math.floor(i / VA) + 1; break; } l.vtop = t / U; l.vv = (l.vv || 0) + 1; if (!t) l.by = ''; if (!t && !l.floors) { l.vox = null; l.fine = false; } l.gv = (l.gv || 0) + (l.floors ? 0 : 1); if (!l.floors) { sigT = 0; staticSig = ''; } }
+  function changed(l) { const { VA, VH, U } = gridOf(l); let t = 0; for (let i = VH * VA - 1; i >= 0; i--) if (l.vox[i]) { t = Math.floor(i / VA) + 1; break; } l.vtop = t / U; l.vv = (l.vv || 0) + 1; if (!t) l.by = ''; if (!t && (l.fine || !l.floors)) { l.vox = null; l.fine = false; } l.gv = (l.gv || 0) + (l.floors ? 0 : 1); if (!l.floors) { sigT = 0; staticSig = ''; } }
   // The building as it stands, in blocks: the same shape, bands of glass, and the picture on its windows.
   function blocksOf(l) {
     if (VIEW) return VIEW.blocks(l, VH);
@@ -445,9 +445,9 @@ if (PLAYING) window.PLAY = (() => {
     const { VG } = gridOf(l), h = blockAt(l, x, y, v); if (!h || n && h.n !== n) return null; if (tool !== 'block') return h.k < 0 ? null : h;
     const e = SIDE[h.n] || [0, 0], q = { a: h.a + e[0], b: h.b + e[1], k: h.k + (h.n === 'top' ? 1 : 0), n: h.n }; return q.a >= 0 && q.b >= 0 && q.a < VG && q.b < VG ? q : null;
   }
-  function keep(l) { (l.hist = l.hist || []).push({ v: l.vox && l.vox.slice(), a: l.lights && { ...l.lights, a: l.lights.a.slice() }, g: l.ground && l.ground.slice(), f: l.floors, s: l.style, fine: l.fine, by: l.by, fee: l.fee, pal: l.pal }); if (l.hist.length > 40) l.hist.shift(); }
+  function keep(l) { (l.hist = l.hist || []).push({ v: l.vox && l.vox.slice(), a: l.lights && { ...l.lights, a: l.lights.a.slice() }, g: l.ground && l.ground.slice(), f: l.floors, s: l.style, fine: l.fine, by: l.by, fee: l.fee, deed: l.deed, pal: l.pal }); if (l.hist.length > 40) l.hist.shift(); }
   function undo(l) { const o = l.hist && l.hist.pop(); if (!o) { const q = SEEN && l.draft && SEEN.lots.get(key(l.x, l.y)); if (q) { const b = l.base; place(lotFrom(q)); l.base = b; l.draft = false; l.gv = (l.gv || 0) + 1; staticSig = ''; sigT = 0; tell('As it was saved.'); return; } tell('Nothing to undo.'); return; }
-    l.vox = o.v; l.lights = o.a; l.ground = o.g; l.fine = o.fine; l.by = o.by; l.fee = o.fee; l.pal = o.pal; if (COUNTRY) { l.floors = l.df = o.f; l.style = o.s; staticSig = ''; sigT = 0; } if (l.vox) changed(l); else { l.gv = (l.gv || 0) + 1; sigT = 0; staticSig = ''; } tell('Undone.'); }
+    l.vox = o.v; l.lights = o.a; l.ground = o.g; l.fine = o.fine; l.by = o.by; l.fee = o.fee; l.deed = o.deed; l.pal = o.pal; if (COUNTRY) { l.floors = l.df = o.f; l.style = o.s; staticSig = ''; sigT = 0; } if (l.vox) changed(l); else { l.gv = (l.gv || 0) + 1; sigT = 0; staticSig = ''; } tell('Undone.'); }
   // The cells a tool works on at once: two by two by two, or a single one for detail.
   const piece = ({ a, b, k }, n = P.size) => { const t = [], f = v => v - v % n; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) t.push([f(a) + x, f(b) + y, f(k) + z]); return t; };
   const sizes = l => l.fine ? [2, 1, 0.5] : [2, 1], sized = l => Math.max(1, P.size * gridOf(l).U), SIZE = { 2: 'Big', 1: 'Small', 0.5: 'Tiny' };
@@ -732,8 +732,8 @@ if (PLAYING) window.PLAY = (() => {
   }
   // An uploaded design on your lot: yours to change, and its designer is paid once, when you save.
   function wear(l, d) {
-    if (!mine(l)) return; const f = Math.min(LMAX, Math.max(l.floors, d.floors)); keep(l); plan(l, f, l.floors ? l.style : 'brick'); l.fine = true; l.vox = d.blocks.slice(); l.pal = d.colours || null; l.lights = null; l.ghost = null; l.by = d.id; l.fee = d.owner === who() ? 0 : d.price; changed(l); l.by = d.id; l.df = VIEW ? 0 : l.floors;
-    P.did.paint = P.did.raise = true; getClose(l); SFX.build(); tell(`${d.name}. Change it as you like, then save.`);
+    if (!mine(l)) return; const f = Math.min(LMAX, Math.max(l.floors, d.floors)); keep(l); plan(l, f, l.floors ? l.style : 'brick'); l.fine = true; l.vox = d.blocks.slice(); l.pal = d.colours || null; l.lights = null; l.ghost = null; l.by = d.id; l.fee = d.deed || d.owner === who() ? 0 : d.price; l.deed = d.deed || null; if (d.deed) d.id = who() + '/' + d.deed.slug; changed(l); l.by = d.id; l.df = VIEW ? 0 : l.floors;
+    P.did.paint = P.did.raise = true; getClose(l); SFX.build(); tell(d.deed ? `${d.name}. Saving puts it on the shelf too.` : `${d.name}. Change it as you like, then save.`);
   }
   // What stands on a lot, in small blocks, to put on the shelf.
   function inFine(l) {
@@ -839,7 +839,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   // ---- kept: the city as it stands, in this browser. Written while the page is in view and as you leave
   // it, never halfway through a payment; read once, here, on top of the city everybody starts with.
-  const KEY = PLAY_KEY, KEPT = !new URLSearchParams(location.search).has('fresh'), PLAIN = ['owner', 'floors', 'style', 'sign', 'name', 'door', 'ask', 'was', 'built', 'put', 'base', 'laid', 'fine', 'by', 'fee'];
+  const KEY = PLAY_KEY, KEPT = !new URLSearchParams(location.search).has('fresh'), PLAIN = ['owner', 'floors', 'style', 'sign', 'name', 'door', 'ask', 'was', 'built', 'put', 'base', 'laid', 'fine', 'by', 'fee', 'deed'];
   const pack = a => a ? Array.from(a, v => v.toString(16)).join('').replace(/0+$/, '') : undefined, unpack = (t, n) => { const a = new Uint8Array(n); for (let i = 0; i < t.length && i < n; i++) a[i] = parseInt(t[i], 16) || 0; return a; };
   const voxText = l => l.vox && l.fine ? D.code(l.vox, l.pal) : pack(l.vox);
   let last = null, failed = false;
@@ -923,7 +923,7 @@ if (PLAYING) window.PLAY = (() => {
     for (const r of c.roads.values()) { const e = roadOf(r); if (!roadTiles(e).every(([x, y]) => isStreet(x, y))) layRoad(e); if (r.to) EXITS.set(crossing(r, r.end), LINK.C.title(r.to)); } endsFor = -1;
     for (const [k, q] of c.lots) {
       const l = lot(q.x, q.y), o = was && was.me === who() && was.lots.get(k); if (!l || o && o.value === q.value && o.art === q.art && o.doorValue === q.doorValue) continue;
-      const n = lotFrom(q), had = l.owner, mineStill = had === 'you' && n.owner === 'you', draft = mineStill && l.base && draftOf(l) !== l.base && { floors: Math.max(l.floors, n.floors), style: l.style, sign: l.sign || n.sign, ask: l.ask, name: l.name, door: l.door, fine: l.fine, by: l.by, fee: l.fee, vox: voxText(l), ground: pack(l.ground), lights: l.lights && { fx: l.lights.fx, a: pack(l.lights.a) || '' } };
+      const n = lotFrom(q), had = l.owner, mineStill = had === 'you' && n.owner === 'you', draft = mineStill && l.base && draftOf(l) !== l.base && { floors: Math.max(l.floors, n.floors), style: l.style, sign: l.sign || n.sign, ask: l.ask, name: l.name, door: l.door, fine: l.fine, by: l.by, fee: l.fee, deed: l.deed, vox: voxText(l), ground: pack(l.ground), lights: l.lights && { fx: l.lights.fx, a: pack(l.lights.a) || '' } };
       const base = JSON.stringify([n.ask, q.art ?? null, n.door ? [n.door, n.name] : null, n.floors, n.style]), hist = l.hist, up1 = o && q.floors > o.floors; if (P.grip && P.grip.l === l && mineStill) { SEEN.lots.set(k, { ...q, value: '' }); continue; }   // under your hand: when you let go
       place({ ...n, ...(draft || {}) }); l.base = base; l.hist = mineStill && !up1 ? hist : []; if (n.owner !== 'you') l.base = ''; l.draft = !!l.base && draftOf(l) !== l.base;
       if (had === 'you' && n.owner !== 'you') { say2(`Sold for ${q.put} coin`); if (P.close === l) follow(); } else if (o && o.owner !== q.owner && n.owner !== 'you') floatFx(l.x, l.y, 'Sold', '#f2b45a', l.floors * CFG.floorPx + 24); else if (up1) SFX.build();
@@ -944,9 +944,10 @@ if (PLAYING) window.PLAY = (() => {
       buy: c => { const q = c.lots.get(k); if (q.price !== BigInt(j.all)) throw new Error(q.price === undefined ? 'It is no longer for sale.' : `Its price is now ${q.price}.`); return C.buy(c, q, LINK.me); },
       save: async (c, me, state) => {
         const q = own(c.lots.get(k)), a = C.change(c, q, { ...draft, floors: Math.max(q.floors, l.floors), style: l.style }); if (!l.by || LINK.D.madeBy(q.art) === l.by) return a;
-        const key = LINK.D.recordKey(...l.by.split('/')), text = await state.get(key), d = text === undefined ? null : LINK.D.parse(key, text), fee = d && d.owner !== me ? d.price : 0;
+        const key = LINK.D.recordKey(...l.by.split('/')), text = await state.get(key), deed = l.deed && l.by === me + '/' + l.deed.slug && l.deed, d = text === undefined ? null : LINK.D.parse(key, text), fee = d && d.owner !== me ? d.price : 0;
         if (fee > (l.fee || 0)) { l.fee = fee; throw new Error(`${d.name} now costs ${fee} coin. Save again if that is fine.`); }
-        return d ? { actions: [...a.actions, { key, oldValue: text, newValue: text }], payments: fee ? [...a.payments, { to: d.owner, amount: BigInt(fee) }] : a.payments } : a; },   // the design's own record goes along: it proves its price, and that whom you pay is its designer
+        if (!d && !deed) throw new Error('Its designer took it off the shelf. Undo, or pick another.');
+        return { actions: [...a.actions, { key, ...(text !== undefined && { oldValue: text }), newValue: deed ? LINK.D.sign(me, deed.price, state.height, deed.is, text) : text }], payments: fee ? [...a.payments, { to: d.owner, amount: BigInt(fee) }] : a.payments }; },   // the design's own record goes along: it proves its price, and that whom you pay is its designer
       land: c => C.open(c, ...nums(j.b), LINK.me),
       road: c => C.layRoad(c, j.e.v ? 'v' : 'h', j.e.x / EVERY, j.e.y / EVERY, LINK.me),
       sign: c => { const r = laidByMe(j.k); return C.lead(c, c.roads.get([r.way, r.x, r.y].join()), crossing(r, 1) === j.k ? 1 : 0, slugOf(j.name)); },
