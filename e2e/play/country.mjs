@@ -1,5 +1,5 @@
 // Cities, one at a time: sign a road's end, found a city there, travel, build, come back, and find it all kept.
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "cp" : "cd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js;
 const at = (x, y) => js(`(()=>{const p=iso(${x},${y});return [p.x,p.y]})()`), here = () => js("PLAY.city().here"), fast = () => js("state.speed=8;window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20);0");
 const sign = async k => { const s = await js(`(()=>{const s=PLAY.P.signs.find(s=>s.e.k==='${k}');return s&&[s.x+s.w/2,s.y+s.h/3]})()`); assert.ok(s, "a sign at " + k); await b.tap(...s); await b.sleep(500); };

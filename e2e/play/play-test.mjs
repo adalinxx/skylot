@@ -1,4 +1,4 @@
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "p" : "d";
 const b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) });
 const at = (x, y) => b.js(`(()=>{const p=iso(${x}+24,${y}+24);return [p.x,p.y]})()`), pt = e => b.js(`(()=>{const p=${e};return [p.x,p.y]})()`), L = "lot(31,34)";
@@ -30,7 +30,7 @@ try {
   await b.type("Pixel Parlor example.com/play"); await b.shot(n + "10-line"); await b.key("Enter");
   assert.deepEqual(await b.js(`[${L}.name,${L}.door]`), ["Pixel Parlor", "https://example.com/play"]); await b.sleep(400); await b.shot(n + "11-door");
   // visit a neighbour: first tap walks, second steps in
-  await b.tap(...await at(8, REAL ? 10 : 9.2)); await b.sleep(1500);
+  await b.tap(...await at(8, 10)); await b.sleep(1500);
   const D = () => pt("(b=>({x:b.x+b.w/2,y:b.y+b.h/2}))(PLAY.doorBox(lot(31,33)))"); await b.tap(...await D()); assert.deepEqual(await b.js("__opened"), []); await b.until("PLAY.P.near===lot(31,33)", 25); await b.sleep(900); await b.shot(n + "12-near");
   await b.tap(...await D()); assert.deepEqual(await b.js("__opened"), [["https://app.moniker.bio/", "_blank", "noopener,noreferrer"]]); await b.sleep(2600); assert.equal(await b.js("state.me.off"), false, "back out");
   // talk

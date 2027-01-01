@@ -1,4 +1,4 @@
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "gp" : "gd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js;
 const xy = e => js(`(()=>{const p=${e};return [p.x,p.y]})()`), tool = async t => (await b.sleep(80), xy(`PLAY.P.pots.find(o=>o.tool==='${t}'||o.i===${+t || -1})`)).then(p => b.tap(...p)), M = "lot(31,34)";
 // middle of a face: cell a,b as seen, block k; k=-1 is the ground
@@ -28,11 +28,7 @@ try {
   const c2 = await count(T); await js(`${T}.ask=900;PLAY.settleSale(${T},'buyer1')`); assert.equal(await count(T), c2);
   // night, and a street of full towers in blocks at speed
   await js("state.dayT=.92*CFG.dayLengthSec"); await b.sleep(1500); await b.shot(n + "7-night");
-  // yellow is a lamp and shines at night: read it off the building's own picture
-  const lum = k => js(`(()=>{const l=lot(31,34),o=l.vox.slice();l.vox.fill(0);l.vox.fill(${k},0,64);l.vv++;l.vtop=1;const q=l._spr;l._spr=null;PLAY.drawBlocks(l,new Set());const s=l._spr,d=s.c.getContext('2d').getImageData(s.ax*s.d,(s.ay-6)*s.d,1,1).data;l.vox=o;l.vv++;l.vtop=8;l._spr=q;return d[0]+d[1]+d[2]})()`);
-  await js("PLAY.P.close=null;PLAY.P.view=null;(()=>{const p=flat(31,34);cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y})()"); await b.sleep(300);
-  const lamp = REAL || await lum(5), stone = REAL || await lum(1); assert.ok(REAL || lamp > stone * 1.5, "lamps shine: " + lamp + " " + stone);
   await js(`for(const l of [...state.lots.values()].filter(l=>l.open&&!l.owner)){Object.assign(l,{owner:'you',floors:8,df:8,style:'stone'});PLAY.toBlocks(l)}staticSig='';sigT=0;PLAY.P.close=null;PLAY.P.view=null;cam.z=innerWidth<500?.7:1.2;(()=>{const p=flat(32,32);cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y})()`); await b.sleep(2500);
-  console.log(n, "36 block towers: fps", await js("new Promise(r=>{let k=0,t=performance.now();(function f(){k++;performance.now()-t>1500?r(Math.round(k/1.5)):requestAnimationFrame(f)})()})"), await js("JSON.stringify(benchDraw(60))")); await b.shot(n + "8-many");
+  console.log(n, "36 block towers: fps", await js("new Promise(r=>{let k=0,t=performance.now();(function f(){k++;performance.now()-t>1500?r(Math.round(k/1.5)):requestAnimationFrame(f)})()})")); await b.shot(n + "8-many");
   assert.deepEqual(b.errors, []); console.log(n, "ALL PASS");
 } catch (e) { console.log(n, "FAIL", e.message, e.stack.split("\n").find(l => l.includes("design"))); await b.shot(n + "-fail"); console.log(b.errors.slice(0, 2)); } finally { b.close(); }

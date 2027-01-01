@@ -1,5 +1,7 @@
 # Skylot on Lattice
 
+> This is about Skylot's first version, which left the page on 2026-12-31 ([2365428](https://github.com/adalinxx/skylot/tree/2365428)). The city you play in today is in the [README](../README.md) and [country/](../country/README.md).
+
 Skylot's city is one Lattice child chain. The chain is the database, a WASM
 validity policy is the rules, and the page is the app. Walkers, traffic,
 weather and sky ads stay simulated in the browser; land, buildings and brands
@@ -107,8 +109,7 @@ for the new owner. Rules say nothing about bots: an account is an account.
   and the sponsor pays each address its earnings in coin once they reach its
   `--payout-at` (pay per share). Selfhold's window can also pay one write's
   fee and, up to the sponsor's `--most-pay`, its burn or payment with work.
-  `e2e/sponsor.mjs` plays both from 0-coin accounts; `e2e/page.mjs` earns the
-  player's coin with the page's own grinder.
+  `e2e/sponsor.mjs` plays both from 0-coin accounts.
 - The sponsor pays from its float on the Skylot chain: block rewards it wins
   with players' shares, plus what the operator lends it.
 - Block rewards go to whoever mines the chain.

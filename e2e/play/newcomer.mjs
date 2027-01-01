@@ -1,5 +1,5 @@
 // Somebody who has read nothing: taps only what the screen says to tap. How far do they get, and how big is what they must hit?
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "np" : "nd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js, log = [], small = [];
 const seen = () => js("JSON.stringify(PLAY.P.tags.map(q=>[q.text,q.x+q.w/2,q.y+q.h/2,q.h,q.w,!!q.quiet]))").then(JSON.parse);
 try {

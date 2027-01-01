@@ -1,5 +1,7 @@
 # Skylot — offline prototype
 
+> This is about Skylot's first version, which left the page on 2026-12-31 ([2365428](https://github.com/adalinxx/skylot/tree/2365428)). The city you play in today is in the [README](../README.md) and [country/](../country/README.md).
+
 PROTOTYPE - NOT FOR PRODUCTION. Throwaway build, never shipped or deployed.
 
 ## Hypothesis

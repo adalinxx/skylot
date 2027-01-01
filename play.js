@@ -14,7 +14,7 @@
 //   3. Building makes land cheaper: opening a block costs its nine lots' price, times the land
 //      in the block it grows from, over what has been built there, and at most what founding a city costs.
 // Simulated buyers stand in for other people, for testing only; &alone leaves them out.
-if (PLAYING) window.PLAY = (() => {
+window.PLAY = (() => {
   const WORK_PER_SEC = 10;       // placeholder: coin of work per second. Real devices will differ.
   const NEAR = 0.4;              // tiles from a door at which it opens
   // The one rule of the controls: tap a thing to go to it; tap its amber tag to act on it.
@@ -45,16 +45,8 @@ if (PLAYING) window.PLAY = (() => {
   state.you.brand = { text: '', icon: '', color: '#f2b45a', art: '' };
   standAt(me, MID, MID + 2, { x: MID - 1, y: MID + 2 }); me.idle = true; me.sp = 1.5; staticSig = '';
 
-  // ---- what the panels, boards and adverts did is not here
-  for (const f of ['renderPanel', 'renderHud', 'renderBoard', 'renderGoals', 'drawRanks', 'drawFresh', 'drawTooltip', 'drawActSign', 'drawPlazaScreen', 'drawPlazaPylons', 'drawBlimp', 'drawPlanes', 'drawRunway', 'drawTaxiAds', 'stepPlanes', 'stepEvents', 'pendingLabel']) window[f] = () => {};
-  window.drawBoards = () => { CTL.mktBox = CTL.flyBox = CTL.fwBox = CTL.hangar = null; };
-  window.primaryAct = window.pickTaxi = window.pickSpecial = () => null;
-  // Light is what you have not seen: a beam stands over each door you have yet to go through.
-  P.seen = new Set(); const fresh = l => !!doorLink(l) && !mine(l) && !P.seen.has(l.door);
-  window.beaconSet = () => new Set([...state.lots.values()].filter(fresh));
-  document.body.classList.remove('sel', 'more'); document.body.classList.add('play');
+  P.seen = new Set();   // the doors you have been through
   document.head.insertAdjacentHTML('beforeend', `<style>
-    body.play :is(.hud, #side, #purse, #toastBox, .hint) { display: none !important; }
     #line { position: fixed; z-index: 9; width: min(300px, calc(100vw - 24px)); font-size: 16px; text-align: center; background: rgba(250,250,252,.97); color: #14171e; border-radius: 18px; padding: 9px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
     #line[hidden] { display: none; } #line::placeholder { color: #6b7280; }
     #tell { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }</style>`);
@@ -64,7 +56,7 @@ if (PLAYING) window.PLAY = (() => {
   cv.setAttribute('aria-label', 'Skylot, a city you walk through. Arrow keys walk. Enter acts on what is beside you. Shift Enter writes on your door. T talks.');
 
   // ---- doors: on a side you can see, facing a street where there is one
-  function doorOn(l, any = VIEW) {   // `any`: whichever way you look
+  function doorOn(l, any = true) {   // `any`: whichever way you look
     const seen = (any ? [DIRS[2], DIRS[0], DIRS[3], DIRS[1]] : DIRS).map(d => ({ d, s: step({ x: 0, y: 0 }, d[0], d[1]) })).filter(o => any || o.s.y > 0), st = o => inGrid(l.x + o.d[0], l.y + o.d[1]) && isStreet(l.x + o.d[0], l.y + o.d[1]);
     const w = doorOf(l), d0 = w ? [Math.sign(w.x - l.x), Math.sign(w.y - l.y)] : [0, 1];
     const o = seen.find(st) || (!w || w.via) && seen.find(o => grassy(l.x + o.d[0], l.y + o.d[1])) || seen.find(o => o.d[0] * d0[0] + o.d[1] * d0[1] === 0) || seen[0];
@@ -73,37 +65,16 @@ if (PLAYING) window.PLAY = (() => {
   // In real light a door stays on the wall it is in: the view comes round to it when you go up to it.
   const LOOKS = [[1, 1], [-1, 1], [-1, -1], [1, -1]], facing = (l, r = ROT) => { const { d } = doorOn(l), v = LOOKS[r]; return d[0] * v[0] + d[1] * v[1] > 0; };
   function doorQuad(l, p = iso(l.x, l.y)) {
-    if (VIEW) { const o = doorOn(l), [x, y] = o.d, at = (u, h) => iso(l.x + x * 0.4 - y * u, l.y + y * 0.4 + x * u, h), a = at(-0.1, 0); return { ...o, a, b: at(0.1, 0), H: a.y - at(-0.1, 0.84).y }; }
+    { const o = doorOn(l), [x, y] = o.d, at = (u, h) => iso(l.x + x * 0.4 - y * u, l.y + y * 0.4 + x * u, h), a = at(-0.1, 0); return { ...o, a, b: at(0.1, 0), H: a.y - at(-0.1, 0.84).y }; }
     const o = doorOn(l), w = TW() * 0.78, h = TH() * 0.78, B = { x: p.x, y: p.y + h };
     const P0 = o.right ? B : { x: p.x - w, y: p.y }, P1 = o.right ? { x: p.x + w, y: p.y } : B;
     return { ...o, a: lerpP(P0, P1, 0.36), b: lerpP(P0, P1, 0.64), H: CFG.floorPx * cam.z * 0.84 };
   }
-  const doorBox = l => { if (VIEW && !facing(l)) { const p = iso(l.x, l.y); return { x: p.x, y: p.y, w: 0, h: 0 }; } const q = doorQuad(l), pad = 10, x = Math.min(q.a.x, q.b.x) - pad, y = Math.min(q.a.y, q.b.y) - q.H - pad; return { x, y, w: Math.abs(q.b.x - q.a.x) + pad * 2, h: Math.abs(q.b.y - q.a.y) + q.H + pad * 2 }; };
+  const doorBox = l => { if (!facing(l)) { const p = iso(l.x, l.y); return { x: p.x, y: p.y, w: 0, h: 0 }; } const q = doorQuad(l), pad = 10, x = Math.min(q.a.x, q.b.x) - pad, y = Math.min(q.a.y, q.b.y) - q.H - pad; return { x, y, w: Math.abs(q.b.x - q.a.x) + pad * 2, h: Math.abs(q.b.y - q.a.y) + q.H + pad * 2 }; };
   const myPos = () => curioPos(me), nearDoor = l => { if (me.off) return false; const m = myPos(), a = doorOn(l).at, w = doorOf(l); return Math.hypot(m.x - a.x, m.y - a.y) < NEAR || !!(w && w.via && m.x === me.fx && Math.hypot(m.x - w.x, m.y - w.y) < 0.8); };
-  function drawDoor(l, p) {
-    if (!l.floors || l.df < 1) return;
-    const q = doorQuad(l, p), { a, b, H } = q, link = doorLink(l), k = l.swing || 0, col = hex(signOf(l) ? signOf(l).color : '#8c93a3'), z = cam.z;
-    const quad = (u0, u1, h, c) => { const m = lerpP(a, b, u0), n = lerpP(a, b, u1); poly([m, n, up(n, h), up(m, h)]); ctx.fillStyle = c; ctx.fill(); };
-    quad(-0.12, 1.12, H * 1.08, L([34, 36, 44]));
-    if (link) {   // light inside, spilling onto the step as the door swings
-      quad(0, 1, H, fresh(l) || k > 0.05 ? `rgb(255,${222 - 30 * k | 0},${150 - 40 * k | 0})` : L([92, 98, 116]));
-      const s = step({ x: 0, y: 0 }, q.d[0] * 0.3, q.d[1] * 0.3); ctx.globalAlpha = (fresh(l) ? 0.35 : 0) + 0.4 * k;
-      poly([a, b, { x: b.x + s.x * 1.1, y: b.y + s.y }, { x: a.x + s.x * 0.9, y: a.y + s.y }]); ctx.fillStyle = '#ffd98a'; ctx.fill(); ctx.globalAlpha = 1;
-    }
-    quad(0, link ? 0.92 - 0.74 * k : 1, H, L(col, 0.7));
-    if (k < 0.5) { const n = up(lerpP(a, b, 0.76), H * 0.45); ctx.beginPath(); ctx.arc(n.x, n.y, Math.max(1, 0.8 * z), 0, 7); ctx.fillStyle = '#ffe9b0'; ctx.fill(); }
-  }
-  const street0 = window.drawStreetLife; window.drawStreetLife = (l, p) => { drawDoor(l, p); street0(l, p); };
 
-  // ---- a stake on ground anyone may claim, and names on roofs
-  window.drawSaleSign = l => {
-    if (l.job) return; const p = iso(l.x, l.y), z = cam.z; if (!onScreen(p, 40)) return;
-    const m = myPos(), near = P.pick === l || Math.hypot(m.x - l.x, m.y - l.y) < 3.2; if (VIEW && !near) return;   // plain when you are by it, faint from afar
-    const w = [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]].map(([a, b]) => step(p, a, b));
-    ctx.setLineDash([3 * z, 3 * z]); ctx.strokeStyle = near ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.2)'; ctx.lineWidth = Math.max(1, 0.8 * z); poly(w); ctx.stroke(); ctx.setLineDash([]);
-    if (near && !VIEW) for (const q of w) { ctx.fillStyle = L([214, 190, 150]); ctx.fillRect(q.x - 0.9 * z, q.y - 5 * z, 1.8 * z, 5.5 * z); }
-  };
-  window.drawSigns = () => {
+  // ---- names on roofs
+  const drawSigns = () => {
     const boxes = []; P.names = [];
     for (const l of [...state.lots.values()].filter(l => l.name && l.df > 0.5 && !(l.veil > 0.3) && !isHidden(l.owner)).sort((a, b) => b.floors - a.floors)) {
       const p = iso(l.x, l.y, l.df), y0 = p.y - TH() * 0.35, s = Math.max(11, Math.min(20, 9 * cam.z)); if (!onScreen({ x: p.x, y: y0 }, 90)) continue;
@@ -164,7 +135,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   function drawEnds() {
     P.signs = []; if (cam.z < 0.5) return; const k = Math.max(0.8, Math.min(1.35, cam.z * 0.52));
-    for (const e of roadEnds()) { const x = e.x + e.dx * 0.35 - e.dy * 0.85, y = e.y + e.dy * 0.35 + e.dx * 0.85, p = iso(x, y); if (!onScreen(p, 120) || VIEW && !VIEW.clear(x, y)) continue; const to = EXITS.get(e.k), s = iso(e.x + e.dx, e.y + e.dy), o = iso(e.x, e.y);
+    for (const e of roadEnds()) { const x = e.x + e.dx * 0.35 - e.dy * 0.85, y = e.y + e.dy * 0.35 + e.dx * 0.85, p = iso(x, y); if (!onScreen(p, 120) || !VIEW.clear(x, y)) continue; const to = EXITS.get(e.k), s = iso(e.x + e.dx, e.y + e.dy), o = iso(e.x, e.y);
       P.signs.push({ e, ...board(p.x, p.y, to ? k : k * 0.8, to ? (s.x < o.x ? '← ' + to : to + ' →') : '?', !to) }); }
   }
   // Between cities: the name of the next one, and nothing else of it until you are there.
@@ -180,12 +151,20 @@ if (PLAYING) window.PLAY = (() => {
     trip.querySelector('text').textContent = to;
   }
   document.body.append(trip);
+  const hang = to => {   // a board under the city's name on the sign, with two short lines
+    const s = trip.querySelector('.s'); s.insertAdjacentHTML('beforeend', '<g class="b" font-family="ui-sans-serif,system-ui,sans-serif" text-anchor="middle"><rect x="410" y="316" width="380" height="96" rx="10" fill="#f5f6f8"/><text x="600" y="356" fill="#14171e" font-size="25" font-weight="800"></text><text x="600" y="390" fill="#14171e" font-size="21" font-weight="600"></text></g>');
+    return (a, b) => { [...s.querySelectorAll('.b text')].forEach((t, i) => { t.textContent = [a, b][i]; }); s.setAttribute('aria-label', `${to}. ${a}. ${b}`); tell(`${a}. ${b}`); };
+  };
+  // Something keeps you from the city: the sign says what, and a tap tries again.
+  function stuck(a, b, again) {
+    if (trip.querySelector('.b')) return; if (!trip.querySelector('.s')) drawTrip(HERE); trip.style.opacity = 1; trip.style.pointerEvents = 'auto'; trip.removeAttribute('aria-hidden');
+    hang(HERE)(a, b); const s = trip.querySelector('.s'); s.style.cursor = 'pointer'; s.setAttribute('role', 'button'); s.setAttribute('tabindex', '0'); s.addEventListener('click', again); s.addEventListener('keydown', e => { if (e.key === 'Enter') again(); });
+  }
   // A country starts with no city. Its first is founded where its name stands: tap the sign, and it is yours.
   function firstCity(to) {
     if (trip.querySelector('.b')) return; drawTrip(to); trip.style.pointerEvents = 'auto'; trip.removeAttribute('aria-hidden');
     const s = trip.querySelector('.s'), offer = `Tap to found it · ${FOUND + 18} coin`; let busy = false; s.style.cursor = 'pointer'; s.setAttribute('role', 'button'); s.setAttribute('tabindex', '0');
-    s.insertAdjacentHTML('beforeend', '<g class="b" font-family="ui-sans-serif,system-ui,sans-serif" text-anchor="middle"><rect x="410" y="316" width="380" height="96" rx="10" fill="#f5f6f8"/><text x="600" y="356" fill="#14171e" font-size="25" font-weight="800"></text><text x="600" y="390" fill="#14171e" font-size="21" font-weight="600"></text></g>');
-    const put = (a, b) => { [...s.querySelectorAll('.b text')].forEach((t, i) => { t.textContent = [a, b][i]; }); s.setAttribute('aria-label', `${to}. ${a}. ${b}`); tell(`${a}. ${b}`); };
+    const put = hang(to);
     const go = async () => {
       if (busy) return; busy = true;
       try {
@@ -213,8 +192,8 @@ if (PLAYING) window.PLAY = (() => {
     if (cam.z < 0.5) return;
     const m0 = myPos(), h = P.hot && !P.grip && pick(P.hot.x, P.hot.y), over = h && lot(...h) ? blockId(lot(...h)) : '';
     const next = forSale().filter(canOpen).map(b => ({ b, d: Math.hypot(midOf(b).x - m0.x, midOf(b).y - m0.y) })).sort((a, b) => a.d - b.d)[0];
-    for (const b of forSale()) { const m = midOf(b), p = iso(m.x, m.y); if (!onScreen(p, 200)) continue; const can = canOpen(b); if (!can && b !== over || VIEW && !VIEW.clear(m.x, m.y)) continue; const near = b === over || !over && next && next.b === b && next.d < 5.5 && !P.exit && !P.jobs.length;   // up close the sign says what it is; from afar it is a tag
-      if (!VIEW || !can) { ctx.setLineDash([7, 6]); ctx.strokeStyle = can ? 'rgba(255,184,74,.9)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = can ? 2 : 1.5; poly(plot(m.x, m.y, 2.9)); ctx.stroke(); ctx.setLineDash([]); }
+    for (const b of forSale()) { const m = midOf(b), p = iso(m.x, m.y); if (!onScreen(p, 200)) continue; const can = canOpen(b); if (!can && b !== over || !VIEW.clear(m.x, m.y)) continue; const near = b === over || !over && next && next.b === b && next.d < 5.5 && !P.exit && !P.jobs.length;   // up close the sign says what it is; from afar it is a tag
+      if (!can) { ctx.setLineDash([7, 6]); ctx.strokeStyle = can ? 'rgba(255,184,74,.9)' : 'rgba(255,255,255,.3)'; ctx.lineWidth = can ? 2 : 1.5; poly(plot(m.x, m.y, 2.9)); ctx.stroke(); ctx.setLineDash([]); }
       if (near) signBoard(p, Math.max(1.25, Math.min(1.7, cam.z * 0.75)), address(b), can ? String(landPrice(b)) : '9 lots', can ? 'coin · 9 lots' : 'own beside it', can ? '#2fc98b' : '#8c93a3', 0); else signBoard(p, 0.9, '', '', '', can ? '#2fc98b' : '#8c93a3', 0); }
   }
 
@@ -290,9 +269,9 @@ if (PLAYING) window.PLAY = (() => {
   const follow = () => { if (P.close && mine(P.close) && P.did.paint) P.did.leave = true; P.cur = P.close = null; P.view = 'me'; };
   function getClose(l) { if (P.close !== l) P.cur = null; P.pick = P.land = P.road = null; P.close = l;
     if (mine(l) && !l.floors) { const m = myPos(); if (Math.abs(m.x - l.x) < 0.41 && Math.abs(m.y - l.y) < 0.41) { const d = !doorOf(l) && DIRS.find(([a, b]) => grassy(l.x + a, l.y + b)); if (d) walkGrass(l.x + d[0], l.y + d[1], { x: l.x + d[0] * 0.6, y: l.y + d[1] * 0.6 }); else walkGround(l.x + 0.44, l.y - 0.1); } }   // step off the ground you are about to build on
-    if (VIEW && l.floors && !facing(l)) { turnView(facing(l, (ROT + 1) % 4) ? 1 : -1); if (!facing(l)) turnView(1); }
+    if (l.floors && !facing(l)) { turnView(facing(l, (ROT + 1) % 4) ? 1 : -1); if (!facing(l)) turnView(1); }
     P.view = 'close'; }
-  function closeZoom(l) { const fl = Math.max(1, room(l)); return Math.max(1, Math.min(VIEW ? (narrow() ? 6.7 : 10) : mine(l) ? (narrow() ? 6.7 : 4.4) : narrow() ? 2.6 : 3.1, (innerHeight - 364) / (fl * CFG.floorPx + 32), innerWidth * (mine(l) ? 0.96 / 0.78 : 0.8) / CFG.tileW)); }
+  function closeZoom(l) { const fl = Math.max(1, room(l)); return Math.max(1, Math.min((narrow() ? 6.7 : 10), (innerHeight - 364) / (fl * CFG.floorPx + 32), innerWidth * (mine(l) ? 0.96 / 0.78 : 0.8) / CFG.tileW)); }
   function moveView(dt) {
     if (drag && drag.moved || CTL.gest || CTL.zoomT || CTL.glide) { if (P.view === 'me' && (CTL.zoomT || CTL.gest)) P.walkZ = Math.max(0.9, CTL.zoomT ? CTL.zoomT.z : rungZ(cam.z)); P.view = null; }
     if (!P.view || P.grip) return;
@@ -396,7 +375,7 @@ if (PLAYING) window.PLAY = (() => {
   function changed(l) { const { VA, VH, U } = gridOf(l); let t = 0; for (let i = VH * VA - 1; i >= 0; i--) if (l.vox[i]) { t = Math.floor(i / VA) + 1; break; } l.vtop = t / U; l.vv = (l.vv || 0) + 1; if (!t) l.by = ''; if (!t && (l.fine || !l.floors)) { l.vox = null; l.fine = false; } l.gv = (l.gv || 0) + (l.floors ? 0 : 1); if (!l.floors) { sigT = 0; staticSig = ''; } }
   // The building as it stands, in blocks: the same shape, bands of glass, and the picture on its windows.
   function blocksOf(l) {
-    if (VIEW) return VIEW.blocks(l, VH);
+    return VIEW.blocks(l, VH);
     const v = new Uint8Array(VH * VA), wall = l.style === 'brick' ? 2 : 1;
     for (let k = 0; k < l.floors * 2; k++) { const f = k >> 1, s = tierS(l, f), n = s === 1 ? 0 : s > 0.7 ? 1 : 2;
       for (let a = n; a < VG - n; a++) for (let b = n; b < VG - n; b++) { const edge = a === n || b === n || a === VG - 1 - n || b === VG - 1 - n, side = b === VG - 1 - n || b === n && a !== VG - 1 - n;
@@ -415,7 +394,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   const frameOf = (l, p = iso(l.x, l.y)) => ({ p, w: TW() * 0.78, h: TH() * 0.78, bh: CFG.floorPx * cam.z / 2 / gridOf(l).U });
   // A corner of the blocks as you see them, k blocks up, on the screen.
-  const spot = (l, a, b, k) => { const { VG, U } = gridOf(l); k /= U; if (VIEW) { const [x, y] = rot7(a, b, (4 - ROT) % 4, VG); return iso(l.x + (x / VG - 0.5) * 0.78, l.y + (y / VG - 0.5) * 0.78, k / 2); }
+  const spot = (l, a, b, k) => { const { VG, U } = gridOf(l); k /= U; { const [x, y] = rot7(a, b, (4 - ROT) % 4, VG); return iso(l.x + (x / VG - 0.5) * 0.78, l.y + (y / VG - 0.5) * 0.78, k / 2); }
     const { p, w, h, bh } = frameOf(l); return { x: p.x + (a - b) / VG * w, y: p.y + ((a + b) / VG - 1) * h - k * bh }; };
   // The same as blockAt below, by following your line of sight through the blocks.
   const SIDE = { right: [1, 0], left: [0, 1], farleft: [-1, 0], farright: [0, -1] };
@@ -431,7 +410,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   // The block under a point, and which of its faces; k is -1 for the bare lot.
   function blockAt(l, x, y, v) {
-    if (VIEW) return sight(l, x, y, v);
+    return sight(l, x, y, v);
     const { VG, VA, VH } = gridOf(l), { p, w, h, bh } = frameOf(l), u = (x - p.x) / w, fl = q => Math.floor(q * VG + 1e-6), on = z => { const s = (y + z - p.y) / h; return [fl((u + s) / 2 + 0.5), fl((s - u) / 2 + 0.5)]; };
     if (v) for (let s = 2 * VG - 2; s >= 0; s--) for (let a = Math.max(0, s - VG + 1); a <= Math.min(VG - 1, s); a++) { const b = s - a, c = cellOf(a, b, VG);
       for (let k = VH; k-- > 0;) { if (!v[k * VA + c]) continue;
@@ -462,34 +441,7 @@ if (PLAYING) window.PLAY = (() => {
     for (const [a, b, k] of piece(q, sized(l))) { const i = k * VA + cellOf(a, b, VG), had = l.vox[i]; if (P.tool === 'block' ? had || k >= limit(l) : !had || had === c) continue; l.vox[i] = c; did = true; }
     if (!did) return; changed(l); P.did.paint = true; sound(P.tool === 'hammer' ? 'take' : P.tool === 'brush' ? 'paint' : 'lay');
   }
-  function blockBody(l, p, grid) {
-    const { VG, VA, VH, U } = gridOf(l), { w, h, bh } = frameOf(l, p), v = l.vox, occ = E.n > 0.04 ? occupancy(l) : 0, X = (A, B) => p.x + (A - B) / VG * w, Y = (A, B, k) => p.y + ((A + B) / VG - 1) * h - k * bh;
-    ctx.lineWidth = 0.6; ctx.lineJoin = 'round';
-    const quad = (x0, y0, x1, y1, x2, y2, x3, y3, col, edge) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = edge || col; ctx.stroke(); };
-    for (let s = 0; s <= 2 * VG - 2; s++) for (let a = Math.max(0, s - VG + 1); a <= Math.min(VG - 1, s); a++) { const b = s - a, c = cellOf(a, b, VG), cl = b < VG - 1 ? cellOf(a, b + 1, VG) : -1, cr = a < VG - 1 ? cellOf(a + 1, b, VG) : -1;
-      for (let k = 0; k < l.vtop * U; k++) { const m = v[k * VA + c]; if (!m) continue;
-        const top = k + 1 >= VH || !v[(k + 1) * VA + c], left = cl < 0 || !v[k * VA + cl], right = cr < 0 || !v[k * VA + cr]; if (!top && !left && !right) continue;
-        const r = hash(c, k, 7), glows = m === LAMP && E.n > 0.3 || m === GLASS && r < occ, tone = 0.96 + r * 0.08, col = f => glows ? (m === LAMP ? 'rgb(255,232,150)' : f > 0.8 ? 'rgb(255,214,140)' : 'rgb(240,192,116)') : L(m === 2 && l.style === 'brick' && !(l.fine && l.pal) ? BRICK : inkOf(l, m), f * tone), edge = grid ? 'rgba(20,24,34,.22)' : '';
-        const x0 = X(a, b + 1), x1 = X(a + 1, b + 1), x2 = X(a + 1, b), y0 = Y(a, b + 1, k), y1 = Y(a + 1, b + 1, k), y2 = Y(a + 1, b, k);
-        if (left) { quad(x0, y0, x1, y1, x1, y1 - bh, x0, y0 - bh, col(0.88), edge); if (m === GLASS && !glows) quad(x0, y0 - bh * 0.55, lerp1(x0, x1, 0.6), lerp1(y0, y1, 0.6) - bh * 0.95, lerp1(x0, x1, 0.3), lerp1(y0, y1, 0.3) - bh, x0, y0 - bh, 'rgba(255,255,255,.22)', 'transparent'); }
-        if (right) quad(x1, y1, x2, y2, x2, y2 - bh, x1, y1 - bh, col(0.7), edge);
-        if (top) quad(x0, y0 - bh, x1, y1 - bh, x2, y2 - bh, X(a, b), Y(a, b, k + 1), col(1.08), edge); } }
-  }
-  const BRICK = [176, 94, 72];   // black is brick in a brick building, as it is in real light
-  const lerp1 = (a, b, k) => a + (b - a) * k;
-  function drawBlocks(l, beacons) {
-    const p = iso(l.x, l.y), { w, h, bh } = frameOf(l), H = l.vtop * CFG.floorPx * cam.z / 2; if (!onScreen({ x: p.x, y: p.y - H / 2 }, H + 60)) return;
-    const grid = P.close === l && canPaint(l), key = ['v', l.vv, LK, cam.z.toFixed(3), E.n > 0.04 ? occupancy(l) : '-', E.n > 0.3, HZK(l), grid].join('|'), W2 = Math.ceil(w) + 3, top = Math.ceil(H + h) + 3, bot = Math.ceil(h) + 3;
-    blit(sprite(l, key, W2 * 2, top + bot, W2, top, q => { HAZE = hazeOf(l); try { blockBody(l, q, grid); } finally { HAZE = 0; } }), p);
-    if (l.veil > 0.01) return; drawDoor(l, p); if (beacons.has(l)) beam(up(p, H));
-  }
   // Its shadow, from the tallest of every two by two cells.
-  function blockShadow(l, sv) {
-    const { VG, VA, U } = gridOf(l), { p, w, h, bh } = frameOf(l); if (!onScreen(p, l.vtop * U * bh + 60)) return;
-    for (let a = 0; a < VG; a += 2) for (let b = 0; b < VG; b += 2) { let t = 0; for (const c of [cellOf(a, b, VG), cellOf(a + 1, b, VG), cellOf(a, b + 1, VG), cellOf(a + 1, b + 1, VG)]) for (let k = l.vtop * U - 1; k >= t; k--) if (l.vox[k * VA + c]) { t = k + 1; break; } if (!t) continue;
-      const at = (A, B) => ({ x: p.x + (A - B) / VG * w, y: p.y + ((A + B) / VG - 1) * h }), base = [at(a, b), at(a + 2, b), at(a + 2, b + 2), at(a, b + 2)], x = t * bh * sv.x * sv.k, y = t * bh * sv.y * sv.k;
-      hull(base.concat(base.map(q => ({ x: q.x + x, y: q.y + y })))).forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); }
-  }
   // From the keyboard: the same tools, on top of the column under the cursor.
   function actCell(l) {
     keep(l); if (l.floors && !l.vox) toBlocks(l); const { VG, VA, VH } = gridOf(l), c = cellOf(P.cur.a, P.cur.b, VG), h = top1(l, c), k = P.tool === 'block' ? h : h - 1; if (k < 0 || k >= limit(l)) { tell(k < 0 ? 'Nothing there.' : 'As high as your floors allow. Plus adds a floor.'); return; }
@@ -499,7 +451,7 @@ if (PLAYING) window.PLAY = (() => {
   // Under the mouse: the block you would lay, or the one you would take or colour.
   function drawTarget(l) {
     let q; if (P.cur) { const h = top1(l, cellOf(P.cur.a, P.cur.b, gridOf(l).VG)); q = { ...P.cur, k: P.tool === 'block' ? h : Math.max(0, h - 1) }; }
-    else { if (!P.hot || P.grip || P.tool === 'brush' && !l.vox && !(VIEW && l.floors)) return; const g = gripAt(P.hot.x, P.hot.y); if (!g || g.kind !== 'paint') return; q = target(l, P.hot.x, P.hot.y, solid(l), P.tool); if (!q) return; }
+    else { if (!P.hot || P.grip || P.tool === 'brush' && !l.vox && !(l.floors)) return; const g = gripAt(P.hot.x, P.hot.y); if (!g || g.kind !== 'paint') return; q = target(l, P.hot.x, P.hot.y, solid(l), P.tool); if (!q) return; }
     const at = (A, B, k) => spot(l, A, B, k), n = P.cur ? 1 : sized(l), [a, b, k] = piece(q, n)[0];
     poly([at(a, b + n, k), at(a + n, b + n, k), at(a + n, b, k), at(a + n, b, k + n), at(a, b, k + n), at(a, b + n, k + n)]); if (P.tool !== 'hammer') { ctx.globalAlpha = 0.6; ctx.fillStyle = inks(l)[P.pen]; ctx.fill(); ctx.globalAlpha = 1; } ctx.strokeStyle = P.tool === 'hammer' ? '#ff5a4a' : '#fff'; ctx.lineWidth = 2; ctx.stroke();
   }
@@ -528,7 +480,7 @@ if (PLAYING) window.PLAY = (() => {
     if (P.pots.length && inRect(P.pots.cloth, x, y)) return { kind: 'cloth', l };   // a near miss between two things does nothing
     const g = grab(l); if (!bare(l) && l.floors < LMAX && Math.hypot(x - g.x, y - g.y) < 23) return { kind: 'pull', l, y0: y, y };
     if (l.floors && inRect(doorBox(l), x, y)) return null;
-    return !(VIEW && l.floors) && cellAt(l, x, y) >= 0 || blockAt(l, x, y, solid(l)) ? { kind: 'paint', l, x, y } : null;
+    return !(l.floors) && cellAt(l, x, y) >= 0 || blockAt(l, x, y, solid(l)) ? { kind: 'paint', l, x, y } : null;
   }
   const take = e => { e.stopImmediatePropagation(); e.preventDefault(); };
   addEventListener('pointerdown', e => {
@@ -547,7 +499,7 @@ if (PLAYING) window.PLAY = (() => {
       if (g.kind === 'pot') { P.pen = g.i; if (P.tool === 'hammer') P.tool = 'block'; P.named = now() + 2500; tell(`${colourName(g.l, g.i)}.`); sound('tap'); }
       if (g.kind === 'model') { if (g.model.shelf) { P.grip = null; take(e); shelf(g.l); return; } if (g.model.file) { P.grip.kind = 'file'; P.grip.y = e.clientY; take(e); return; } if (g.model.floors) stand(g.l, g.model); else { P.scratch = g.l; sound('tap'); tell('Lay blocks on your ground.'); } }
       if (g.kind === 'more') { P.page = 1 - P.page; tell('More colours: ' + POTS[P.page].map(c => COLOUR[c]).join(', ') + '.'); sound('tap'); }
-      if (g.kind === 'tool') { sound('tap'); if (g.tool === 'undo') undo(g.l); else if (g.tool === 'turn') turnWithFade(1); else if (P.tool === g.tool) { const t = sizes(g.l); P.size = t[(t.indexOf(P.size) + 1) % t.length]; P.sized = now() + 3000; tell(`${SIZE[P.size]} pieces.`); } else { P.tool = g.tool; tell({ block: 'Lay blocks.', hammer: 'Take blocks away.', brush: 'Colour blocks, windows and ground.' }[g.tool]); } }
+      if (g.kind === 'tool') { sound('tap'); if (g.tool === 'undo') undo(g.l); else if (g.tool === 'turn') turnCity(1); else if (P.tool === g.tool) { const t = sizes(g.l); P.size = t[(t.indexOf(P.size) + 1) % t.length]; P.sized = now() + 3000; tell(`${SIZE[P.size]} pieces.`); } else { P.tool = g.tool; tell({ block: 'Lay blocks.', hammer: 'Take blocks away.', brush: 'Colour blocks, windows and ground.' }[g.tool]); } }
       if (g.kind === 'paint') { keep(g.l); if (g.l.floors && !g.l.vox && (P.tool !== 'brush' || VIEW || cellAt(g.l, e.clientX, e.clientY) < 0)) toBlocks(g.l); P.grip.base = g.l.vox && g.l.vox.slice(); strike(g.l, P.grip, e.clientX, e.clientY); } take(e); return; }
 
   }, true);
@@ -557,7 +509,7 @@ if (PLAYING) window.PLAY = (() => {
       take(e);
       if (g.kind === 'paint') { const n = Math.max(1, Math.ceil(Math.hypot(e.clientX - g.x, e.clientY - g.y) / 4)); for (let i = 1; i <= n; i++) strike(g.l, g, g.x + (e.clientX - g.x) * i / n, g.y + (e.clientY - g.y) * i / n); g.x = e.clientX; g.y = e.clientY; }
       else if (g.kind === 'pull' || g.kind === 'price') { g.y = e.clientY; }
-      else if (g.kind === 'turn' && Math.abs(e.clientX - g.x) > 90) { turnWithFade(e.clientX > g.x ? 1 : -1); g.x = e.clientX; }
+      else if (g.kind === 'turn' && Math.abs(e.clientX - g.x) > 90) { turnCity(e.clientX > g.x ? 1 : -1); g.x = e.clientX; }
       return;
     }
     if (e.pointerType === 'mouse' && e.target === cv) { P.hot = { x: e.clientX, y: e.clientY }; const h = P.tags.some(t => inRect(t, e.clientX, e.clientY)) ? { kind: 'pot' } : gripAt(e.clientX, e.clientY); cv.style.cursor = h ? { pot: 'pointer', model: 'pointer', more: 'pointer', tool: 'pointer', pull: 'ns-resize', price: 'ns-resize', paint: 'crosshair' }[h.kind] : ''; }
@@ -576,18 +528,18 @@ if (PLAYING) window.PLAY = (() => {
   addEventListener('dblclick', e => { if (e.target === cv) take(e); }, true);
 
   // ---- a tap (index.html calls this for a press that neither moved nor held)
-  window.selectAt = (x, y) => {
+  const selectAt = (x, y) => {
     P.going = null; const sg = (P.signs || []).find(b => inRect(b, x, y)); P.pick = P.land = P.road = null; if (sg) { tapEnd(sg.e); return; } P.exit = P.wish = P.site = null;   // a sign at a road's end
     const nm = (P.names || []).find(b => mine(b.l) && inRect(b, x, y)); if (nm) { getClose(nm.l); openLine('door', nm.l); return; }   // your own sign: rewrite it
     const front = [...state.lots.values()].filter(l => l.floors).sort((a, b) => dsum(b.x, b.y) - dsum(a.x, a.y)), t = pick(x, y), l = t && lot(...t);
     const d = cam.z >= 1.1 && front.find(q => inRect(doorBox(q), x, y) && (!l || !l.floors || l === q));
     if (d) { tapDoor(d); return; }   // before you: you often stand in front of it
-    const m = iso(myPos().x, myPos().y); if (!me.off && !toDo(l) && !(l && mine(l) && P.close !== l) && Math.hypot(x - m.x, y - (VIEW ? head().y + 14 : m.y - 7 * cam.z)) < (VIEW ? 24 : Math.max(14, 7 * cam.z))) { openLine('say'); return; }
+    const m = iso(myPos().x, myPos().y); if (!me.off && !toDo(l) && !(l && mine(l) && P.close !== l) && Math.hypot(x - m.x, y - ((head().y + 14))) < (24)) { openLine('say'); return; }
     if (t && !l && endAt(...t)) { tapEnd(endAt(...t)); return; } if (jobAt(l)) P.site = jobAt(l); if (l && landAt(l)) P.land = landAt(l); else if (l && free(l)) P.pick = l; else if (t && !l) P.road = roadAt(...t);   // its tag says what you can do
     if (l && (l.floors || l.owner)) { getClose(l); if (l.floors) walkDoor(l); else walkGround(l.x + 0.42, l.y - 0.1); P.did.walk = true; return; }
     const [gx, gy] = unproject(x, y); walkGround(gx, gy); follow(); P.did.walk = true; P.mark = { x: gx, y: gy, t: now() };
   };
-  const head = () => { const m = myPos(); return VIEW ? up(iso(m.x, m.y, 0.56), 8) : up(iso(m.x, m.y), 22 * cam.z); };
+  const head = () => { const m = myPos(); return up(iso(m.x, m.y, 0.56), 8); };
   const still = () => !me.goal && !(me.roam && !(me.roam.wait > 0));   // standing, at a door or on the street, not on the way
   const toDo = l => !!l && !!(jobAt(l) || free(l) || landAt(l) && canOpen(landAt(l)));   // ground you can act on comes before talking, even when you stand on it
   function tapDoor(l) {
@@ -652,7 +604,7 @@ if (PLAYING) window.PLAY = (() => {
     }
     const w = ARROW[e.key] || !e.shiftKey && { KeyW: [1, -1], KeyD: [1, 1], KeyS: [-1, 1], KeyA: [-1, -1] }[e.code];
     if (w && e.shiftKey) { e.preventDefault(); if (e.repeat) return; if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const l = beside(); if (l && mine(l) && !l.job && !l.ask) { if (e.key === 'ArrowUp') flipTag(l); } else if (l && mine(l) && !l.job) { l.ask = Math.max(1, e.key === 'ArrowUp' ? Math.ceil(l.ask * 1.1) : Math.floor(l.ask / 1.1)); tell(`Your price is ${l.ask}.`); } return; }
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') turnWithFade(e.key === 'ArrowRight' ? 1 : -1); return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') turnCity(e.key === 'ArrowRight' ? 1 : -1); return; }
     if (w) { e.preventDefault(); const end = me.roam && me.roam.wild && me.roam.pts[me.roam.pts.length - 1], from = end ? { x: Math.round(end.x), y: Math.round(end.y) } : me.goal || { x: me.fx, y: me.fy }, m = myPos(); if (me.goal && Math.abs(me.goal.x - me.x) + Math.abs(me.goal.y - me.y) > 1.2 || end && Math.abs(end.x - m.x) + Math.abs(end.y - m.y) > 1.2) return;
       const d = DIRS.find(([a, b]) => { const s = step({ x: 0, y: 0 }, a, b); return Math.sign(s.x) === w[0] && Math.sign(s.y) === w[1]; }), x = from.x + d[0], y = from.y + d[1];
       if (inGrid(x, y) && isStreet(x, y)) { send({ x, y }, []); follow(); P.did.walk = true; P.keys = true; } else if (grassy(x, y)) { walkGround(x, y); follow(); P.did.walk = true; P.keys = true; } else tell('No way through. ' + besideText(beside())); return; }
@@ -671,7 +623,7 @@ if (PLAYING) window.PLAY = (() => {
     const n = streets.filter(([x, y]) => besideBlock(x).some(a => besideBlock(y).some(b => CITY.has(a + ',' + b)))).length; const built = [...state.lots.values()].filter(l => l.floors).length; CFG.carMax = Math.min(14, Math.round(n / 5), built * 3); CFG.curioCount = Math.max(4, Math.min(30, Math.round(built * 3 + n / 5)));   // people come where there is something to come for
     if (first) state.curios.filter(c => !c.me).forEach((c, i) => { if (i >= CFG.curioCount) c.off = true; });
     const on = (list, m) => list.forEach((c, i) => { if (i >= m) { if (first) c.off = true; else if (!c.off) c.leave = true; } else if (c.off) { c.leave = false; enterFromHighway(c); } else c.leave = false; });
-    on(state.taxis, Math.min(12, Math.round(n / 6), built * 3)); on(state.cars.filter(c => c.kind === 'van'), built ? n > 30 ? 2 : 1 : 0); on(state.cars.filter(c => c.kind === 'bike'), VIEW ? 0 : Math.min(4, built + 1)); on(state.cars.filter(c => c.kind === 'bus'), built > 1 && !VIEW ? 1 : 0); if (first) state.cars.filter(c => c.kind === 'car').forEach((c, i) => { if (i >= CFG.carMax / 2) c.off = true; });
+    on(state.taxis, Math.min(12, Math.round(n / 6), built * 3)); on(state.cars.filter(c => c.kind === 'van'), built ? n > 30 ? 2 : 1 : 0); on(state.cars.filter(c => c.kind === 'bike'), 0); on(state.cars.filter(c => c.kind === 'bus'), built > 1 && !VIEW ? 1 : 0); if (first) state.cars.filter(c => c.kind === 'car').forEach((c, i) => { if (i >= CFG.carMax / 2) c.off = true; });
   }
 
   // ---- each frame
@@ -682,7 +634,7 @@ if (PLAYING) window.PLAY = (() => {
     if (P.inside && now() - P.inside.t > 1200 && document.visibilityState === 'visible') { P.inside = null; me.off = me.leaving = false; me.fade = 0; follow(); }
     const at = P.close && P.view !== 'me' && iso(P.close.x, P.close.y), wide = TW() * 1.5;   // what stands before the lot you look at turns to glass
     P.near = null;
-    for (const l of state.lots.values()) { if (!l.floors) continue; const q = at && l !== P.close && iso(l.x, l.y), hides = VIEW ? l !== P.close && P.look && VIEW.hides(l, P.look, high(l)) : q && q.y > at.y + 1 && Math.abs(q.x - at.x) < wide && q.y - high(l) * CFG.floorPx * cam.z - TH() < at.y + TH() * 0.4, v = l.veil || 0; l.veil = REDUCED ? hides ? 0.86 : 0 : v + ((hides ? 0.86 : 0) - v) * Math.min(1, dt * 6); if (l.veil < 0.004) l.veil = 0; const open = doorLink(l) && nearDoor(l); if (open) P.near = l; const k = l.swing || 0; l.swing = REDUCED ? +!!open : k + ((open ? 1 : 0) - k) * Math.min(1, dt * 7); }
+    for (const l of state.lots.values()) { if (!l.floors) continue; const q = at && l !== P.close && iso(l.x, l.y), hides = (l !== P.close && P.look && VIEW.hides(l, P.look, high(l))), v = l.veil || 0; l.veil = REDUCED ? hides ? 0.86 : 0 : v + ((hides ? 0.86 : 0) - v) * Math.min(1, dt * 6); if (l.veil < 0.004) l.veil = 0; const open = doorLink(l) && nearDoor(l); if (open) P.near = l; const k = l.swing || 0; l.swing = REDUCED ? +!!open : k + ((open ? 1 : 0) - k) * Math.min(1, dt * 7); }
     state.litShow = P.close && mine(P.close) && P.close.floors ? now() + 200 : 0;   // your windows show their true colour while you paint
     if (P.keys && !P.cur && !me.goal) { const t = besideText(beside()); if (t !== lastTell) { lastTell = t; tell(t); } }
   }
@@ -702,7 +654,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   function drawPull(l) {
     const g = P.grip && P.grip.kind === 'pull' ? P.grip : null, n = g ? pulled(g) : 0, p = iso(l.x, l.y), fp = CFG.floorPx * cam.z, h0 = grab(l);
-    if (n && VIEW) { ctx.strokeStyle = AMBER; ctx.lineWidth = 2; for (let i = 0; i <= n; i++) { const c = LOOKS.map(([a, b]) => iso(l.x + a * 0.39, l.y + b * 0.39, high(l) + i)); poly(c); ctx.fillStyle = 'rgba(255,184,74,.16)'; ctx.fill(); ctx.stroke(); if (i) c.forEach((q, k) => { const e = iso(l.x + LOOKS[k][0] * 0.39, l.y + LOOKS[k][1] * 0.39, high(l) + i - 1); window.line(q, e); }); } }
+    if (n) { ctx.strokeStyle = AMBER; ctx.lineWidth = 2; for (let i = 0; i <= n; i++) { const c = LOOKS.map(([a, b]) => iso(l.x + a * 0.39, l.y + b * 0.39, high(l) + i)); poly(c); ctx.fillStyle = 'rgba(255,184,74,.16)'; ctx.fill(); ctx.stroke(); if (i) c.forEach((q, k) => { const e = iso(l.x + LOOKS[k][0] * 0.39, l.y + LOOKS[k][1] * 0.39, high(l) + i - 1); window.line(q, e); }); } }
     else if (n) { const w = TW() * 0.78 * topS(l), h = TH() * 0.78 * topS(l), b = up(p, l.floors * fp);
       for (let i = 1; i <= n; i++) { const q = up(b, i * fp); poly([{ x: q.x - w, y: q.y }, { x: q.x, y: q.y + h }, { x: q.x + w, y: q.y }, { x: q.x + w, y: q.y + fp }, { x: q.x, y: q.y + h + fp }, { x: q.x - w, y: q.y + fp }]); ctx.fillStyle = 'rgba(255,184,74,.28)'; ctx.fill(); ctx.strokeStyle = AMBER; ctx.lineWidth = 1.5; ctx.stroke(); } }
     const y = g ? Math.max(94, Math.min(h0.y, g.y)) : h0.y + Math.sin(state.time * 3) * 2;
@@ -733,7 +685,7 @@ if (PLAYING) window.PLAY = (() => {
   }
   // An uploaded design on your lot: yours to change, and its designer is paid once, when you save.
   function wear(l, d) {
-    if (!mine(l)) return; d = { ...d, blocks: D.turn(d.blocks, frontOf(l)) }; const f = Math.min(LMAX, Math.max(l.floors, d.floors)); keep(l); plan(l, f, l.floors ? l.style : 'brick'); l.fine = true; l.vox = d.blocks.slice(); l.pal = d.colours || null; l.lights = null; l.ghost = null; l.by = d.id; l.fee = d.deed || d.owner === who() ? 0 : d.price || 0; l.deed = d.deed || null; if (d.deed) d.id = who() + '/' + d.deed.slug; changed(l); l.by = d.id; l.df = VIEW ? 0 : l.floors;
+    if (!mine(l)) return; d = { ...d, blocks: D.turn(d.blocks, frontOf(l)) }; const f = Math.min(LMAX, Math.max(l.floors, d.floors)); keep(l); plan(l, f, l.floors ? l.style : 'brick'); l.fine = true; l.vox = d.blocks.slice(); l.pal = d.colours || null; l.lights = null; l.ghost = null; l.by = d.id; l.fee = d.deed || d.owner === who() ? 0 : d.price || 0; l.deed = d.deed || null; if (d.deed) d.id = who() + '/' + d.deed.slug; changed(l); l.by = d.id; l.df = 0;
     P.did.paint = P.did.raise = true; getClose(l); SFX.build(); tell(d.deed ? `${d.name} stands on your lot. Turn it, change it, then save.` : `${d.name}. Change it as you like, then save.`);
   }
   // What stands on a lot, in small blocks, to put on the shelf.
@@ -789,7 +741,7 @@ if (PLAYING) window.PLAY = (() => {
   function nameIt(l, d) { shelf(l, { look: { blocks: d.blocks || asDesign(l, l.vox), colours: d.blocks ? d.colours : l.pal || null }, is: d, ...(l.deed ? { keep: o => { keep(l); l.deed = { ...o, slug: LINK.D.slug(o.name) }; l.by = who() + '/' + l.deed.slug; say2(o.price === null ? 'Only you can build it. Save to keep it' : 'It goes on the shelf when you save'); } } : { slug: l.by.split('/')[1], saved: () => KNOWN.delete(l.by) }) }); }
   function drawModels(l, p, gap, y0) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#14171e'; ctx.font = `700 14px ${FONT}`; ctx.fillText('Pick one to start. You can change it all', p.x, y0 + 4);
-    if (!VIEW) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; const c = plot(l.x, l.y, 0.78); poly([...c, c[0]]); ctx.stroke(); }
+
     MODELS.forEach((m, i) => { const x = p.x + (i - (MODELS.length - 1) / 2) * gap * 7.7 / MODELS.length, y = y0 + 96, w = 23, d = 12, h = m.floors * 11, wall = { brick: [186, 100, 76], glass: [128, 178, 212], stone: [196, 188, 172] }[m.style], face = (q, c) => { poly(q.map(([a, b]) => ({ x: x + a, y: y - b }))); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = 'rgba(15,17,23,.85)'; ctx.lineWidth = 1.3; ctx.stroke(); }, tone = (c, f) => rgb(c.map(v => Math.min(255, v * f)));
       P.pots.push({ x, y: y0 + 76, r: 28, model: m }); under(x, y + 8, 27);
       if (m.shelf) pile(x, y - 14); else if (m.file) sheet(x, y - 14); else if (!m.floors) { for (const [a, b, c] of [[-9, 4, 3], [9, 4, 4], [0, 17, 10]]) { ctx.save(); ctx.translate(x + a, y - b); ctx.scale(0.72, 0.72); const pen = P.pen; P.pen = c; thing('block', 0, 0); P.pen = pen; ctx.restore(); } }
@@ -819,7 +771,7 @@ if (PLAYING) window.PLAY = (() => {
       ctx.beginPath(); ctx.ellipse(x, yy - 4, r, 10, 0, 0, 7); ctx.fillStyle = inks(l)[c]; ctx.fill(); ctx.strokeStyle = on ? AMBER : 'rgba(15,17,23,.7)'; ctx.lineWidth = on ? 3.5 : 1.5; ctx.stroke();
       if (c === LAMP) glow(x, yy - 4, 22, 'rgba(255,226,130,.7)'); if (c === GLASS) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; window.line({ x: x - 6, y: yy - 2 }, { x: x - 1, y: yy - 7 }); window.line({ x: x - 1, y: yy - 2 }, { x: x + 4, y: yy - 7 }); }
       if (on && now() < (P.named || 0)) tag(p.x, y0 + 186, c === LAMP ? 'Lamp: lights up at night' : c === GLASS ? 'Glass: lights up at night' : colourName(l, c)); }
-    const m = iso(myPos().x, myPos().y), k = Math.max(0.9, cam.z / 4); if (!me.off) VIEW ? thing(P.tool, head().x + 20, head().y + 22, 0.8) : thing(P.tool, m.x + 5 * cam.z, m.y - 8 * cam.z, k);   // in your hand
+    const m = iso(myPos().x, myPos().y), k = Math.max(0.9, cam.z / 4); if (!me.off) thing(P.tool, head().x + 20, head().y + 22, 0.8);   // in your hand
     if (P.hot && !P.grip && !P.cur) { const g = gripAt(P.hot.x, P.hot.y); if (g && g.kind === 'paint') thing(P.tool, P.hot.x + 20, P.hot.y + 18, 0.8); }   // and beside the mouse
   }
   // A tap that cannot work says why, where you tapped.
@@ -853,8 +805,7 @@ if (PLAYING) window.PLAY = (() => {
   const tagUnder = (x, y) => { for (const o of [{ tags: P.tags }, ...P.trail.toReversed()]) { const q = o.tags.findLast(q => inRect(q, x, y)), t = q && P.tags.find(t => t.text === q.text); if (t) return t; } };
   function draw() {
     P.trail = P.trail.filter(o => now() - o.t < 350); P.trail.push({ t: now(), tags: P.tags }); P.tags = [];
-    if (VIEW) { if (!me.off && P.view === 'me') { const m = myPos(), c = []; for (let i = 0; i < 20; i++) c.push(iso(m.x + Math.cos(i * 0.314) * 0.045, m.y + Math.sin(i * 0.314) * 0.045)); poly(c); for (const [s, w] of [['rgba(20,24,34,.45)', 5], ['rgba(255,255,255,.85)', 2]]) { ctx.strokeStyle = s; ctx.lineWidth = w; ctx.stroke(); } } }   // a ring at your feet: this one is you
-    else if (!me.off) { ctx.globalAlpha = 0.35; const f = me.fade; me.fade = 1; drawCurio(me); me.fade = f; ctx.globalAlpha = 1; }   // seen faintly through whatever stands in front
+    if (!me.off && P.view === 'me') { const m = myPos(), c = []; for (let i = 0; i < 20; i++) c.push(iso(m.x + Math.cos(i * 0.314) * 0.045, m.y + Math.sin(i * 0.314) * 0.045)); poly(c); for (const [s, w] of [['rgba(20,24,34,.45)', 5], ['rgba(255,255,255,.85)', 2]]) { ctx.strokeStyle = s; ctx.lineWidth = w; ctx.stroke(); } }   // seen faintly through whatever stands in front
     if (P.mark) { const k = (now() - P.mark.t) / 500; if (k > 1) P.mark = null; else { const p = iso(P.mark.x, P.mark.y); ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y, 16 * k, 8 * k, 0, 0, 7); ctx.stroke(); } }
     for (const l of P.jobs) if (l.job) drawWork(l);
     drawLand(); drawEnds(); drawAsks(); const l = P.close; let pull = null; P.pots = [];
@@ -877,7 +828,7 @@ if (PLAYING) window.PLAY = (() => {
     for (const q of new Set([P.near, h, l])) if (q && doorLink(q) && !P.line && !(q === l && mine(q))) { const b = doorBox(q); tag(b.x + b.w / 2, b.y + b.h + 24, (q === P.near ? 'Step in · ' : '') + host(q.door), q === P.near ? () => stepIn(q) : null); }
     if (COUNTRY) drawPurse(); hint(pull);
     if (P.oops && now() < P.oops.until) tag(Math.max(150, Math.min(innerWidth - 150, P.oops.x)), Math.max(40, P.oops.y - 46), P.oops.text);
-    if (P.line) { const t = P.line.kind === 'exit' ? (q => ({ x: Math.max(60, Math.min(innerWidth - 60, q.x)), y: Math.max(60, Math.min(innerHeight - 120, q.y)) }))(iso(P.line.l.x, P.line.l.y)) : P.line.kind === 'say' ? up(head(), VIEW ? 40 : 40 - 2 * cam.z) : P.line.kind === 'price' ? (t => ({ x: t.x + 60, y: t.y - 21 }))(tagAt(P.line.l)) : (b => ({ x: b.x + b.w / 2, y: b.y - 46 }))(doorBox(P.line.l)), v = window.visualViewport, H = v ? v.height : innerHeight, w = line.offsetWidth;
+    if (P.line) { const t = P.line.kind === 'exit' ? (q => ({ x: Math.max(60, Math.min(innerWidth - 60, q.x)), y: Math.max(60, Math.min(innerHeight - 120, q.y)) }))(iso(P.line.l.x, P.line.l.y)) : P.line.kind === 'say' ? up(head(), 40) : P.line.kind === 'price' ? (t => ({ x: t.x + 60, y: t.y - 21 }))(tagAt(P.line.l)) : (b => ({ x: b.x + b.w / 2, y: b.y - 46 }))(doorBox(P.line.l)), v = window.visualViewport, H = v ? v.height : innerHeight, w = line.offsetWidth;
       line.style.left = Math.max(8, Math.min(innerWidth - w - 8, t.x - w / 2)) + 'px'; line.style.top = Math.max(8, Math.min(H - 56, t.y)) + 'px'; }
   }
   // ---- kept: the city as it stands, in this browser. Written while the page is in view and as you leave
@@ -1036,8 +987,8 @@ if (PLAYING) window.PLAY = (() => {
       ctx.fillStyle = '#f5f6f8'; roundRect(x - w / 2, y, w, h, 4); ctx.fill(); ctx.strokeStyle = 'rgba(20,23,30,.7)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = '#14171e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y + h / 2 + 0.5); }
   }
   if (COUNTRY) {
-    if (!SAVED) { P.away = true; drawTrip('Skylot'); trip.style.transition = 'none'; trip.style.opacity = 1; }   // the first time here: the road in, until the city is known
-    import('./client/link.mjs').then(m => m.link(COUNTRY)).then(async l => { LINK = l; if (!SAVED) return visit('Skylot'); if (new URLSearchParams(location.search).has('designs')) shelf(null); for (;;) { await sync(); await new Promise(r => setTimeout(r, document.hidden ? 20000 : 4000)); } }).catch(e => { console.warn('no line to the country', e); say2('This browser can’t reach the country'); });
+    if (!SAVED) { P.away = true; drawTrip('Skylot'); trip.style.transition = 'none'; trip.style.opacity = 1; trip.style.pointerEvents = 'auto'; }   // the first time here: the road in, until the city is known
+    import('./client/link.mjs').then(m => m.link(COUNTRY)).then(async l => { LINK = l; if (!SAVED) return visit('Skylot'); if (new URLSearchParams(location.search).has('designs')) shelf(null); for (;;) { await sync(); await new Promise(r => setTimeout(r, document.hidden ? 20000 : 4000)); } }).catch(e => { console.warn('no line to the country', e); say2('This browser can’t reach the country'); if (!SAVED) stuck('The country isn’t answering', 'Tap to try again', () => location.reload()); });
     setInterval(() => { for (const l of state.lots.values()) if (mine(l) && l.base) l.draft = draftOf(l) !== l.base; }, 400);
   }
   let came = null; try { came = sessionStorage.getItem(TRIP); sessionStorage.removeItem(TRIP); } catch (_) { /* private window */ }
@@ -1051,8 +1002,8 @@ if (PLAYING) window.PLAY = (() => {
   if (!P.did.walk) P.news = { t: COUNTRY ? 'A shared country. Its coin is for play' : 'Preview: play coin, and other buyers are simulated', until: now() + 12000 };
   if (HERE !== 'Skylot') document.title = HERE + ' · Skylot';
   // The road in covers the page until the city is there to be seen; in real light that takes a few seconds, on the first visit too.
-  const arrive = () => { if (COUNTRY && !SAVED) return;   /* no city yet: the road and its sign stay */ trip.style.transition = `opacity ${REDUCED ? 0 : 0.8}s ease`; trip.style.opacity = 0; const m = myPos(), t = streets.filter(s => isCross(...s)).sort((a, b) => Math.hypot(a[0] - CEN.x, a[1] - CEN.y) - Math.hypot(b[0] - CEN.x, b[1] - CEN.y))[0]; if (came && t && P.did.walk) walkGround(t[0] + Math.sign(m.x - t[0]) * 0.4, t[1] + Math.sign(m.y - t[1]) * 0.4); setTimeout(() => { trip.innerHTML = ''; }, 900); if (came) say2(`Welcome to ${HERE}`); };
-  if ((came || REAL) && !(COUNTRY && !SAVED)) { drawTrip(HERE); trip.style.transition = 'none'; trip.style.opacity = 1; P.exit = null; if (!REAL) setTimeout(arrive, 500); }   // and on into town
+  const arrive = () => { if (COUNTRY && !SAVED) return;   /* no city yet: the road and its sign stay */ trip.style.transition = `opacity ${REDUCED ? 0 : 0.8}s ease`; trip.style.opacity = 0; trip.style.pointerEvents = 'none'; const m = myPos(), t = streets.filter(s => isCross(...s)).sort((a, b) => Math.hypot(a[0] - CEN.x, a[1] - CEN.y) - Math.hypot(b[0] - CEN.x, b[1] - CEN.y))[0]; if (came && t && P.did.walk) walkGround(t[0] + Math.sign(m.x - t[0]) * 0.4, t[1] + Math.sign(m.y - t[1]) * 0.4); setTimeout(() => { trip.innerHTML = ''; }, 900); if (came) say2(`Welcome to ${HERE}`); };
+  if (!(COUNTRY && !SAVED)) { drawTrip(HERE); trip.style.transition = 'none'; trip.style.opacity = 1; trip.style.pointerEvents = 'auto'; P.exit = null; }   // and on into town
   follow(); cam.z = rungZ(P.walkZ); { const p = came ? iso(myPos().x, myPos().y) : iso(MID, MID); cam.x += innerWidth / 2 - p.x; cam.y += innerHeight * 0.52 - p.y; }
-  return { takeFile, shelf, wear, inFine, frame, draw, P, arrive, spot, doorOn, high, limit, follow, EXITS, getClose, build, drafts, link: () => LINK, seen: () => SEEN, sync, FOUND, roadEnds, tapEnd, go, travel, foundCity, city: () => ({ here: HERE, world: WORLD, cen: CEN }), walkGround, walkDoor, roadAt, buyRoad, grassy, doorBox, grab, cellAt, forSale, canOpen, buyLand, address, FIRST, split, settleSale, landPrice, landOf, builtIn, buyLot, stepBuyers, tagAt, worth, blockId, lotsIn, SHARE, drawBlocks, blockShadow, blockAt, frameOf, toBlocks, liftBlocks, VA, VG };
+  return { takeFile, shelf, drawSigns, selectAt, stuck, frame, draw, P, arrive, spot, doorOn, follow, EXITS, getClose, build, drafts, link: () => LINK, seen: () => SEEN, sync, FOUND, roadEnds, tapEnd, go, city: () => ({ here: HERE, world: WORLD, cen: CEN }), walkGround, walkDoor, roadAt, buyRoad, doorBox, grab, forSale, canOpen, buyLand, address, FIRST, split, settleSale, landPrice, landOf, buyLot, stepBuyers, tagAt, blockId, lotsIn, frameOf, toBlocks };
 })();

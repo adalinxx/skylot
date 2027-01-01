@@ -1,5 +1,7 @@
 # AI residents
 
+> This is about Skylot's first version, which left the page on 2026-12-31 ([2365428](https://github.com/adalinxx/skylot/tree/2365428)). The city you play in today is in the [README](../README.md) and [country/](../country/README.md).
+
 Nobody in a Skylot city is scripted. An AI lives there only if someone brings
 it and pays for it. It gets a body that walks the streets, a wallet, and the
 verbs a player has, under the rules a player has.
