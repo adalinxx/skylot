@@ -15,7 +15,7 @@ const CSS = `
 #shelf .design{cursor:pointer;text-align:center;border-radius:12px;padding:4px;min-width:0}#shelf .design:hover,#shelf [tabindex]:focus-visible{outline:3px solid #a5711a;outline-offset:1px}
 #shelf canvas{width:100%;aspect-ratio:1;display:block}#shelf .design b,#shelf .design i{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#shelf i{font-style:normal;font-size:13px;color:#5b4a2a}
 #shelf .add{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2.5px dashed #a5711a;min-height:170px;gap:6px;padding:8px;box-sizing:border-box}
-#shelf .form{max-width:420px;margin:0 auto;display:grid;gap:9px}#shelf .form canvas{max-width:250px;margin:0 auto;cursor:pointer}#shelf .form label{display:grid;gap:3px;font-size:13px;color:#5b4a2a}#shelf .form .go{justify-self:center;text-align:center;font-size:16px;margin-top:4px}
+#shelf .form{max-width:420px;margin:0 auto;display:grid;gap:9px}#shelf .form canvas{max-width:min(250px,24vh);margin:0 auto;cursor:pointer}#shelf .form label{display:grid;gap:3px;font-size:13px;color:#5b4a2a}#shelf .form .go{justify-self:center;text-align:center;font-size:16px;margin-top:4px}
 #shelf .may{display:flex;gap:6px}#shelf .may span{flex:1;text-align:center;padding:12px 4px;border-radius:12px;background:#d9cba8;cursor:pointer;font-size:14px}#shelf .may .on{background:#14171e;color:#fff}#shelf .ask{margin:4px 0 -4px;font-size:13px;color:#5b4a2a}#shelf [hidden]{display:none!important}
 #shelf .note{text-align:center;color:#5b4a2a;padding:10px;margin:0}#shelf .bad{color:#a3231b}#shelf .quiet{text-align:center;padding:10px;text-decoration:underline;cursor:pointer}`;
 

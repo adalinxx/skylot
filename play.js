@@ -545,7 +545,7 @@ if (PLAYING) window.PLAY = (() => {
     P.oops = null; const g = gripAt(e.clientX, e.clientY);
     if (g) { P.grip = { ...g, id: e.pointerId }; if (g.x === undefined) P.grip.x = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
       if (g.kind === 'pot') { P.pen = g.i; if (P.tool === 'hammer') P.tool = 'block'; P.named = now() + 2500; tell(`${colourName(g.l, g.i)}.`); sound('tap'); }
-      if (g.kind === 'model') { if (g.model.shelf) { P.grip = null; take(e); shelf(g.l); return; } if (g.model.file) { P.grip.kind = 'file'; take(e); return; } if (g.model.floors) stand(g.l, g.model); else { P.scratch = g.l; sound('tap'); tell('Lay blocks on your ground.'); } }
+      if (g.kind === 'model') { if (g.model.shelf) { P.grip = null; take(e); shelf(g.l); return; } if (g.model.file) { P.grip.kind = 'file'; P.grip.y = e.clientY; take(e); return; } if (g.model.floors) stand(g.l, g.model); else { P.scratch = g.l; sound('tap'); tell('Lay blocks on your ground.'); } }
       if (g.kind === 'more') { P.page = 1 - P.page; tell('More colours: ' + POTS[P.page].map(c => COLOUR[c]).join(', ') + '.'); sound('tap'); }
       if (g.kind === 'tool') { sound('tap'); if (g.tool === 'undo') undo(g.l); else if (g.tool === 'turn') turnWithFade(1); else if (P.tool === g.tool) { const t = sizes(g.l); P.size = t[(t.indexOf(P.size) + 1) % t.length]; P.sized = now() + 3000; tell(`${SIZE[P.size]} pieces.`); } else { P.tool = g.tool; tell({ block: 'Lay blocks.', hammer: 'Take blocks away.', brush: 'Colour blocks, windows and ground.' }[g.tool]); } }
       if (g.kind === 'paint') { keep(g.l); if (g.l.floors && !g.l.vox && (P.tool !== 'brush' || VIEW || cellAt(g.l, e.clientX, e.clientY) < 0)) toBlocks(g.l); P.grip.base = g.l.vox && g.l.vox.slice(); strike(g.l, P.grip, e.clientX, e.clientY); } take(e); return; }
@@ -781,7 +781,7 @@ if (PLAYING) window.PLAY = (() => {
   const mineBy = l => l.by && l.by.split('/')[0] === who(), priceText = p => p === null ? 'only you can build it' : p ? `${p} coin for others` : 'free for all';
   function drawLabels(l) {
     const y = P.pots.cloth.y - 2, right = P.pots.cloth.x + P.pots.cloth.w - 6, list = [];
-    if (l.fine && l.vox) { const d = l.by && known(l); list.push(['Turn it', () => turnIt(l)]); if (d && d.name) list.push(mineBy(l) ? [`${d.name} · ${priceText(d.price)}`, () => nameIt(l, d)] : [`${d.name}${d.by ? ', by ' + d.by : ''}`, null]); }
+    if (l.fine && l.vox) { const d = l.by && known(l); list.push(['Turn building', () => turnIt(l)]); if (d && d.name) list.push(mineBy(l) ? [`${d.name} · ${priceText(d.price)}`, () => nameIt(l, d)] : [`${d.name}${d.by ? ', by ' + d.by : ''}`, null]); }
     if (P.carry) list.push([`Stand ${P.carry.name} here`, () => { const c = P.carry; carry(null); wear(l, c); }]);
     let x = right; for (const [text, act] of list) { ctx.font = `700 13px ${FONT}`; const room = x - 10, w = Math.min(room, ctx.measureText(text).width + 24); if (w < 60) break; ctx.beginPath(); ctx.roundRect(x - w, y - 32, w, 34, [9, 9, 0, 0]); ctx.fillStyle = act ? '#fffaf0' : '#e9dfc8'; ctx.fill(); ctx.strokeStyle = act ? '#a5711a' : '#b9a67e'; ctx.lineWidth = act ? 2 : 1.5; ctx.stroke(); ctx.fillStyle = '#14171e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x - w / 2, y - 14, w - 14); P.tags.push({ x: x - w, y: y - 40, w, h: 44, act: act || (() => {}), text }); x -= w + 6; }
     P.pots.labels = list.length ? 36 : 0;
@@ -790,7 +790,7 @@ if (PLAYING) window.PLAY = (() => {
   function drawModels(l, p, gap, y0) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#14171e'; ctx.font = `700 14px ${FONT}`; ctx.fillText('Pick one to start. You can change it all', p.x, y0 + 4);
     if (!VIEW) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; const c = plot(l.x, l.y, 0.78); poly([...c, c[0]]); ctx.stroke(); }
-    MODELS.forEach((m, i) => { const x = p.x + (i - (MODELS.length - 1) / 2) * gap * 8 / MODELS.length, y = y0 + 96, w = 23, d = 12, h = m.floors * 11, wall = { brick: [186, 100, 76], glass: [128, 178, 212], stone: [196, 188, 172] }[m.style], face = (q, c) => { poly(q.map(([a, b]) => ({ x: x + a, y: y - b }))); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = 'rgba(15,17,23,.85)'; ctx.lineWidth = 1.3; ctx.stroke(); }, tone = (c, f) => rgb(c.map(v => Math.min(255, v * f)));
+    MODELS.forEach((m, i) => { const x = p.x + (i - (MODELS.length - 1) / 2) * gap * 7.7 / MODELS.length, y = y0 + 96, w = 23, d = 12, h = m.floors * 11, wall = { brick: [186, 100, 76], glass: [128, 178, 212], stone: [196, 188, 172] }[m.style], face = (q, c) => { poly(q.map(([a, b]) => ({ x: x + a, y: y - b }))); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = 'rgba(15,17,23,.85)'; ctx.lineWidth = 1.3; ctx.stroke(); }, tone = (c, f) => rgb(c.map(v => Math.min(255, v * f)));
       P.pots.push({ x, y: y0 + 76, r: 28, model: m }); under(x, y + 8, 27);
       if (m.shelf) pile(x, y - 14); else if (m.file) sheet(x, y - 14); else if (!m.floors) { for (const [a, b, c] of [[-9, 4, 3], [9, 4, 4], [0, 17, 10]]) { ctx.save(); ctx.translate(x + a, y - b); ctx.scale(0.72, 0.72); const pen = P.pen; P.pen = c; thing('block', 0, 0); P.pen = pen; ctx.restore(); } }
       else { face([[-w, 0], [0, -d], [0, h - d], [-w, h]], tone(wall, 0.92)); face([[0, -d], [w, 0], [w, h], [0, h - d]], tone(wall, 0.72)); face([[-w, h], [0, h - d], [w, h], [0, h + d]], tone(wall, 1.1));
@@ -1001,6 +1001,7 @@ if (PLAYING) window.PLAY = (() => {
       sign: c => { const r = laidByMe(j.k); return C.lead(c, c.roads.get([r.way, r.x, r.y].join()), crossing(r, 1) === j.k ? 1 : 0, slugOf(j.name)); },
       city: c => { const f = C.found(slugOf(j.name), LINK.me, [{ way: 'h', x: B / 2, y: B / 2, end: 0, to: c.name }]), r = laidByMe(j.k); return r ? { ...f, actions: [...f.actions, ...C.lead(c, c.roads.get([r.way, r.x, r.y].join()), crossing(r, 1) === j.k ? 1 : 0, slugOf(j.name)).actions] } : f; },
     }[j.kind], r = await LINK.act(slugOf(HERE), make);
+    if (r.ok && j.kind === 'save') l.deed = null;   // it is on the chain: no longer only a file
     if (!r.ok && SEEN) SEEN.lots.delete(k);   // what the page took for true was not: read it afresh
     await sync(); done();
     if (!r.ok) { say2(r.text); sound('no'); return; }
