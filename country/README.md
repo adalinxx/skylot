@@ -10,7 +10,7 @@ One Lattice chain holds a country of many cities, each with a map of its own.
   is earned by mining a block.
 - `host-check/`: puts every case the tests judged to Lattice's own evaluator.
 - `test/`: the page's client (`../client/country.mjs`) judged by the built rules.
-- `../client/designs.mjs` reads, packs and searches the designs people share, each a record `user/<designer>/design/<name>`; `../client/shelf.mjs` shows them. A lot's design ends in `d:<designer>/<name>` when it came from one, and the rules take that only with the designer's payment in the same transaction.
+- `../client/designs.mjs` reads, packs and searches the designs people share, each a record `user/<designer>/design/<name>`; `../client/shelf.mjs` shows them. A lot's design ends in `d:<designer>/<name>` when it came from one, and the rules take that only with the designer's payment in the same transaction. A price of `-` means nobody but its designer may build it.
 - `../client/link.mjs` connects the page to a country; `../e2e/together.mjs` plays it with two people in two browsers, and `../e2e/country.mjs` checks the rules on two nodes.
 
 ```bash

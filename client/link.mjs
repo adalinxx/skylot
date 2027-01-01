@@ -26,14 +26,18 @@ export async function link({ node, chain, sponsor }) {
   // Selfhold for Chrome announces itself a moment after the page loads.
   if (!window.lattice) await new Promise((resolve) => { addEventListener("lattice#initialized", resolve, { once: true }); setTimeout(resolve, 800); });
   const wallet = selfhold({ use: "auto", hosts: () => [nodeURL], ...(sponsor && { sponsor: () => sponsor }) });
+  // Selfhold's window needs the graphics card, and a city being drawn leaves it none: the picture holds still meanwhile.
+  const asking = async (answer) => { L.asking++; try { return await answer; } finally { L.asking--; } };
   const L = {
-    C, D, me: (await wallet.address().catch(() => null)) ?? null, balance: 0n, earning: null,
+    asking: 0, C, D, me: (await wallet.address().catch(() => null)) ?? null, balance: 0n, earning: null,
     /** Call it from a tap: Selfhold's window is a pop-up. */
-    async connect() { try { return (L.me = await wallet.connect()); } catch (e) { throw new Error(walletText(e)); } },
+    async connect() { try { return (L.me = await asking(wallet.connect())); } catch (e) { throw new Error(walletText(e)); } },
     /** A city as it is now, by the name in its record; undefined if there is none. */
     city: async (name) => C.city(await now(), name),
     /** Every design people share, newest state of the chain. */
     shelf: async () => D.shelf(await now()),
+    /** One design, by `<designer>/<name>`; undefined if there is none. */
+    design: async (id) => { const key = D.recordKey(...id.split("/")), text = await (await now()).get(key); return text === undefined ? undefined : D.parse(key, text); },
     /** Put a design on the shelf, in place of one of yours by that name, or take it off with null. */
     share: (slug, is, price) => L.act(undefined, async (_, me, state) => { const key = D.recordKey(me, slug), was = await state.get(key); return { actions: [{ key, ...(was !== undefined && { oldValue: was }), ...(is !== null && { newValue: D.sign(me, price, state.height, is, was) }) }], payments: [] }; }),
     founder: async (name) => C.founder(await now(), name),
@@ -52,7 +56,7 @@ export async function link({ node, chain, sponsor }) {
       const request = now().then(async (state) => { act = await make(name === undefined ? undefined : await C.city(state, name), L.me, state); const { fee: _, ...r } = C.writeRequest(chainPath, act); return r; }).catch((e) => { wrong = e; throw e; });   // Selfhold sets the fee
       const why = async () => (await now().then((state) => C.explain(state, act)).catch(() => undefined)) ?? "The chain refused it. Nothing was taken from you.";
       try {
-        const answer = await Promise.race([wallet.writeRecords(request, { account: L.me }), sleep(WALLET_MS).then(() => sleep)]);
+        const answer = await asking(Promise.race([wallet.writeRecords(request, { account: L.me }), sleep(WALLET_MS).then(() => sleep)]));
         if (answer === sleep) return { ok: false, text: "Selfhold didn't answer. Look again in a minute." };
         if (answer === null) return { ok: false, text: "Nothing was sent." };
       } catch (e) {

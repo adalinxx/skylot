@@ -53,3 +53,8 @@ test("a copy is said to be like the one shared first, turned or touched up", () 
   const make = (owner, at, blocks) => D.parse(D.recordKey(owner, "mill"), D.sign(owner, 0, at, D.record({ name: "Mill", blocks }))), a = house(); a[20 * 256 + 3] = 4; const turned = new Uint8Array(a.length), other = new Uint8Array(a.length).fill(3, 0, 1500); for (let k = 0; k < 128; k++) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) turned[k * 256 + x * 16 + 15 - y] = a[k * 256 + y * 16 + x]; turned[5 * 256] = 7;
   const [first, copy, own] = D.alike([make("ada", 50, a), make("ben", 90, turned), make("cat", 10, other)]); assert.equal(first.like, undefined); assert.equal(copy.like, first); assert.equal(own.like, undefined); assert.equal(D.search([copy, first], "")[0], first);
 });
+test("a design can be kept to its designer, and turned to face a street", () => {
+  const is = D.record({ name: "Mill", blocks: house() }), d = D.parse(D.recordKey("ada", "mill"), D.sign("ada", null, 7, is)); assert.equal(d.price, null); assert.deepEqual(D.search([d], "free"), []);
+  const near = new Uint8Array(D.LAYER * D.HIGH); near[15 * 16 + 4] = 3; for (const [way, on] of [[[0, 1], (x, y) => y === 15], [[0, -1], (x, y) => y === 0], [[1, 0], (x) => x === 15], [[-1, 0], (x) => x === 0]]) { const t = D.turn(near, D.towards(way)), i = t.findIndex(Boolean); assert.ok(on(i % 16, Math.floor(i / 16)), way.join()); assert.deepEqual(D.turn(t, 4 - D.towards(way)), near); }
+  const file = D.readVox(vox(...model([4, 4, 1], [[1, 0, 0, 1], [1, 3, 0, 2]]), palette({ 1: [229, 72, 77], 2: [63, 166, 107] }))), i = file.blocks.indexOf(3); assert.ok(Math.floor(i / 16) > Math.floor(file.blocks.indexOf(7) / 16), "a file's near side is its front");
+});

@@ -43,6 +43,11 @@ export function settle(v) {
   for (let i = LAYER; i < v.length - LAYER; i++) { const a = i % N, b = Math.floor(i / N) % N; if (full(i) && a && b && a < N - 1 && b < N - 1 && [i - 1, i + 1, i - N, i + N, i - LAYER, i + LAYER].every(full)) r[i] = r[i - LAYER]; }
   return r;
 }
+/** The same blocks turned `t` quarters. A design is kept front first: its front is the last row, a file's near side. */
+const at4 = (a, b, t) => [[a, b], [b, N - 1 - a], [N - 1 - a, N - 1 - b], [N - 1 - b, a]][t & 3];
+export const turn = (v, t) => { if (!(t & 3)) return v.slice(); const r = new Uint8Array(v.length); for (let i = 0; i < v.length; i++) { const [x, y] = at4(i % N, Math.floor(i / N) % N, t); r[i] = v[i - (i % LAYER) + y * N + x]; } return r; };
+/** The quarters that bring its front round to face `[x, y]`. */
+export const towards = ([x, y]) => (y > 0 ? 0 : x < 0 ? 1 : y < 0 ? 2 : 3);
 /** The floors a design needs to stand on a lot: it may rise two floors above them, and a door needs one. */
 export const floorsFor = (v) => Math.max(1, Math.ceil((topOf(v) - 8) / 4));
 
@@ -94,7 +99,8 @@ export function readVox(buffer) {
 }
 
 // ---- the record: `<designer> <price> <height> <what it is>`. The height is the block it was shared at, or last
-// changed at in anything but its price, so of two designs alike it says which came first.
+// changed at in anything but its price, so of two designs alike it says which came first. A price of `-` keeps it
+// to its designer.
 const clean = (t, n) => String(t ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 export const slug = (name) => clean(name, 40).normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
 export const recordKey = (owner, name) => `user/${owner}/design/${name}`;
@@ -106,8 +112,8 @@ export function record({ name, words = "", by = "", blocks, colours = null }) {
   return is;
 }
 /** The record to write for `is` at a price, over `was` if there is one. */
-export function sign(owner, price, height, is, was) { const old = was === undefined ? null : split(was); return [owner, Math.max(0, Math.min(PRICE_MAX, Math.round(price) || 0)), old?.is === is ? old.at : height, is].join(" "); }
-const split = (value) => { const m = /^([a-z0-9]+) (0|[1-9]\d{0,6}) (0|[1-9]\d{0,14}) (.+)$/su.exec(value); return m && { owner: m[1], price: Number(m[2]), at: Number(m[3]), is: m[4] }; };
+export function sign(owner, price, height, is, was) { const old = was === undefined ? null : split(was); return [owner, price === null ? "-" : Math.max(0, Math.min(PRICE_MAX, Math.round(price) || 0)), old?.is === is ? old.at : height, is].join(" "); }
+const split = (value) => { const m = /^([a-z0-9]+) (-|0|[1-9]\d{0,6}) (0|[1-9]\d{0,14}) (.+)$/su.exec(value); return m && { owner: m[1], price: m[2] === "-" ? null : Number(m[2]), at: Number(m[3]), is: m[4] }; };
 /** A record as a design, or undefined: anyone may write anything under their own name. */
 export function parse(key, value) {
   const m = /^user\/([a-z0-9]+)\/design\/([a-z0-9-]{1,32})$/.exec(key), r = m && split(value); if (!r || r.owner !== m[1] || r.price > PRICE_MAX) return undefined;
@@ -118,7 +124,7 @@ export function parse(key, value) {
 }
 /** Say of each design which earlier one, by somebody else, it is all but the same as. */
 export function alike(all) {
-  const turned = (v, t) => (i) => { const a = i % N, b = Math.floor(i / N) % N, [x, y] = [[a, b], [b, N - 1 - a], [N - 1 - a, N - 1 - b], [N - 1 - b, a]][t]; return v[i - (i % LAYER) + y * N + x]; };
+  const turned = (v, t) => (i) => { const [x, y] = at4(i % N, Math.floor(i / N) % N, t); return v[i - (i % LAYER) + y * N + x]; };
   const rough = all.map((d) => { const r = new Uint16Array(HIGH); d.blocks.forEach((c, i) => c && r[Math.floor(i / LAYER)]++); return [r, r.reduce((s, n) => s + n, 0)]; }), order = all.map((_, i) => i).sort((a, b) => all[a].at - all[b].at || (all[a].id < all[b].id ? -1 : 1));
   for (let m = 1; m < order.length; m++) for (let n = 0; n < m && !all[order[m]].like; n++) {
     const [p, q] = [order[m], order[n]], [r, s] = [rough[p], rough[q]]; if (all[p].owner === all[q].owner || all[q].like || Math.min(r[1], s[1]) < 60) continue; let off = 0; for (let k = 0; k < HIGH; k++) off += Math.abs(r[0][k] - s[0][k]); if (off > (r[1] + s[1]) * 0.05) continue;
@@ -145,7 +151,7 @@ const words = (t) => t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLower
 function near(a, b) { if (Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const [p, q] = [a.slice(i), b.slice(i)]; return p.slice(1) === q.slice(1) || p.slice(1) === q || p === q.slice(1) || (p[0] === q[1] && p[1] === q[0] && p.slice(2) === q.slice(2)); }
 function about(d) {
   if (d.about) return d.about; const seen = new Array(16).fill(0); let n = 0; const plain = (d.colours ?? COLOURS).map((c, i) => (!d.colours || !c || i === GLASS || i === LAMP ? i : nearest(...[1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16))))); for (const c of d.blocks) if (c) { seen[plain[c]]++; n++; }
-  const looks = [d.floors < 3 ? "small" : d.floors > 5 ? "tall" : "medium", ...(d.price ? [] : ["free"]), ...seen.flatMap((c, i) => (c > n * 0.12 ? [WORDS[i]] : []))], said = [...words(d.name), ...words(d.words)];
+  const looks = [d.floors < 3 ? "small" : d.floors > 5 ? "tall" : "medium", ...(d.price === 0 ? ["free"] : []), ...seen.flatMap((c, i) => (c > n * 0.12 ? [WORDS[i]] : []))], said = [...words(d.name), ...words(d.words)];
   return (d.about = [[words(d.name), 8], [words(d.words), 5], [words(d.by), 4], [SAME.filter((s) => s.some((w) => said.includes(w))).flat(), 3], [looks, 2]]);
 }
 export function search(all, text) {

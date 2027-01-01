@@ -25,7 +25,8 @@
 //! - **Sell**: anyone may take a lot that has a price by paying it. A quarter
 //!   of the gain goes to the other lots of the block, by what each spent
 //!   building, and the rest to the seller. No price, no sale.
-//! - **Design**: anyone may share a building at a price. Its height is the
+//! - **Design**: anyone may share a building at a price, or at `-`, which keeps
+//!   it to themselves. Its height is the
 //!   block it was shared at, give or take `FRESH`, and only its price may
 //!   change without a new one, so of two alike it is known which came first.
 //! - **Use a design**: a lot's art says so by ending `;d:<owner>/<name>`, and
@@ -319,12 +320,14 @@ fn design_name(name: &[u8]) -> bool {
     (1..=DESIGN_NAME_MAX).contains(&name.len()) && name.iter().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-')
 }
 
-/// A design's record: its owner, price, height, and the building.
-fn design_value(value: &[u8]) -> Option<(&[u8], u64, u64, &[u8])> {
+/// A design's record: its owner, price, height, and the building. Without a
+/// price only its owner may use it.
+fn design_value(value: &[u8]) -> Option<(&[u8], Option<u64>, u64, &[u8])> {
     let (owner, rest) = split(value, b' ')?;
     let (price, rest) = split(rest, b' ')?;
     let (height, building) = split(rest, b' ')?;
-    Some((owner, decimal(price).filter(|&price| price <= DESIGN_PRICE_MAX)?, decimal(height)?, building))
+    let price = if price == b"-" { None } else { Some(decimal(price).filter(|&price| price <= DESIGN_PRICE_MAX)?) };
+    Some((owner, price, decimal(height)?, building))
 }
 
 /// The design some art says it uses, as `<owner>/<name>`.
@@ -551,7 +554,11 @@ fn pay_designer(body: &Body, design: &[u8]) -> Option<()> {
     let (owner, name) = split(design, b'/')?;
     let record = find(body, |key| matches!(key, Key::Design(by, called) if *by == owner && *called == name))?;
     let (_, price, _, _) = design_value(record.new_value?)?;
-    (price == 0 || body.is_signer(owner).is_some() || body.credited(owner)? >= price as u128).then_some(())
+    if body.is_signer(owner).is_some() {
+        return Some(());
+    }
+    let price = price? as u128;
+    (price == 0 || body.credited(owner)? >= price).then_some(())
 }
 
 /// A door: the lot's owner, an https address and a name. It names its owner, so
