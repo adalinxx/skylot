@@ -622,6 +622,8 @@ fn a_design_says_whose_it_is_and_when() {
     assert!(!share(alice(), Some(&old), Some(&shared(5, 7, "windmill"))), "another building can't keep it");
     assert!(!share(alice(), Some(&old), Some(&shared(5, HEIGHT, "mill"))));
     assert!(share(alice(), Some(&old), Some(&shared(5, HEIGHT, "windmill"))));
+    assert!(share(alice(), Some(&old), Some(&format!("{} - 7 mill", alice()))), "no longer for others");
+    assert!(share(alice(), None, Some(&format!("{} - {HEIGHT} mill", alice()))));
     assert!(share(alice(), Some(&old), None));
     assert!(!share(bob(), None, Some(&shared(5, HEIGHT, "mill"))));
     assert!(!share(alice(), None, Some(&format!("{} 5 {HEIGHT} mill", bob()))));
@@ -646,6 +648,11 @@ fn using_a_design_pays_whoever_made_it_once() {
     assert!(!build(bob(), None, "12;;;d:x").ok());
     assert!(priced(build(bob(), None, &tag), 0).ok(), "free");
     assert!(priced(build(alice(), None, &tag), 30).ok(), "her own");
+    // Kept to herself: nobody else may, whatever they pay.
+    let kept = |tx| name(tx, &mill, &format!("{} - 7 mill", alice()));
+    assert!(kept(build(alice(), None, &tag)).ok());
+    assert!(!kept(build(bob(), None, &tag)).pay(alice(), 1_000).ok());
+    assert!(build(bob(), Some(&tag), &tag.replace("AB", "AC")).ok(), "what stood before she did stays");
     // Changed, and still hers: paid already. Another design is not.
     let changed = tag.replace("AB", "ABC");
     assert!(build(bob(), Some(&tag), &changed).ok());

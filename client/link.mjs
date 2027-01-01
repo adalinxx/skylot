@@ -34,6 +34,8 @@ export async function link({ node, chain, sponsor }) {
     city: async (name) => C.city(await now(), name),
     /** Every design people share, newest state of the chain. */
     shelf: async () => D.shelf(await now()),
+    /** One design, by `<designer>/<name>`; undefined if there is none. */
+    design: async (id) => { const key = D.recordKey(...id.split("/")), text = await (await now()).get(key); return text === undefined ? undefined : D.parse(key, text); },
     /** Put a design on the shelf, in place of one of yours by that name, or take it off with null. */
     share: (slug, is, price) => L.act(undefined, async (_, me, state) => { const key = D.recordKey(me, slug), was = await state.get(key); return { actions: [{ key, ...(was !== undefined && { oldValue: was }), ...(is !== null && { newValue: D.sign(me, price, state.height, is, was) }) }], payments: [] }; }),
     founder: async (name) => C.founder(await now(), name),
