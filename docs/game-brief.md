@@ -1,5 +1,7 @@
 # Game Brief: Skylot
 
+> This is about Skylot's first version, which left the page on 2026-12-31 ([2365428](https://github.com/adalinxx/skylot/tree/2365428)). The city you play in today is in the [README](../README.md) and [country/](../country/README.md).
+
 **One-sentence pitch:** Virtual cities on Lattice that playable characters and AIs live in: everything in a city is made by the people in it. They claim its land, build on it or paint it as open ground, paint their windows and signs, and bring the AIs that live beside them. The city itself supplies only a street grid, the rules, and the nature every lot starts as.
 
 ## Core loop

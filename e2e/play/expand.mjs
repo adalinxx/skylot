@@ -1,9 +1,8 @@
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "xp" : "xd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) });
 const at = (x, y) => b.js(`(()=>{const p=iso(${x}+24,${y}+24);return [p.x,p.y]})()`), view = (x, y) => b.js(`(()=>{PLAY.P.view=null;const p=flat(${x}+24,${y}+24);cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y})()`), jobs = () => b.js("PLAY.P.jobs.length");
 try {
   assert.deepEqual(await b.js("[[...state.lots.values()].filter(l=>l.open).length,[...state.lots.values()].filter(l=>l.open&&!l.owner).length,isStreet(32,38),isStreet(32,26),isStreet(36,30)]"), [36, 33, false, true, false]); await b.shot(n + "1");
-  assert.equal(await b.js("[...beaconSet()].length"), 3);
   await view(10, 14); await b.sleep(400); await b.shot(n + "2-sale");
   assert.equal(await b.js("PLAY.forSale().length"), 12); assert.equal(await b.js("PLAY.forSale().filter(PLAY.canOpen).length"), 0);
   await b.tap(...await at(10, 14)); await b.sleep(900); await b.shot(n + "2b-refused"); assert.equal(await b.tagAt("Open 9"), null); assert.equal(await jobs(), 0, "not without land beside it"); await b.sleep(200);
@@ -25,11 +24,11 @@ try {
   const ways = first => b.js(`(()=>{const k=[...CITY],o=lot(13,13).owner;CITY.clear();CITY.add('3,3');${first}&&PLAY.FIRST.add('3,3');lot(13,13).owner='you';const n=PLAY.forSale().filter(PLAY.canOpen).length;lot(13,13).owner=o;PLAY.FIRST.delete('3,3');CITY.clear();k.forEach(x=>CITY.add(x));return n})()`);
   assert.deepEqual([await ways(true), await ways(false)], [8, 4]); assert.deepEqual(await b.js("['8,8','7,7','9,8','8,6','0,15'].map(PLAY.address)"), ["E1 S1", "W1 N1", "E2 S1", "E1 N2", "W8 S8"]);
   assert.ok(await b.js("(()=>{const d=distTo(32,32);return streets.every(([x,y])=>d[x*N+y]>=0)})()"), "all roads join");
-  console.log(n, "blocks", await b.js("CITY.size"), "for sale", await b.js("PLAY.forSale().length"), "fps", await b.js("new Promise(r=>{let k=0,t=performance.now();(function f(){k++;performance.now()-t>1500?r(Math.round(k/1.5)):requestAnimationFrame(f)})()})"), "draw ms", await b.js("JSON.stringify(benchDraw(60))"));
+  console.log(n, "blocks", await b.js("CITY.size"), "for sale", await b.js("PLAY.forSale().length"), "fps", await b.js("new Promise(r=>{let k=0,t=performance.now();(function f(){k++;performance.now()-t>1500?r(Math.round(k/1.5)):requestAnimationFrame(f)})()})"));
   await b.js("(()=>{PLAY.P.view=null;cam.z=.5;const p=flat(32,32);cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y})()"); await b.sleep(500); await b.shot(n + "6-far"); await b.js("cam.z=2.1810154653305154");
   // a visited door loses its beam
   await b.js("window.open=()=>null; state.speed=6;state.me.roam=null; standAt(state.me,32,33);state.me.idle=true"); await b.js("0"); await b.sleep(200); await view(7, 9);
-  const D = () => b.js("(()=>{const q=PLAY.doorBox(lot(31,33));return [q.x+q.w/2,q.y+q.h/2]})()"); await b.sleep(200); await b.tap(...await D()); await b.until("PLAY.P.near===lot(31,33)", 10); await b.sleep(500); await b.tap(...await D()); assert.equal(await b.js("[...beaconSet()].length"), 2); await b.sleep(1500); await b.shot(n + "5-seen");
+  const D = () => b.js("(()=>{const q=PLAY.doorBox(lot(31,33));return [q.x+q.w/2,q.y+q.h/2]})()"); await b.sleep(200); await b.tap(...await D()); await b.until("PLAY.P.near===lot(31,33)", 10); await b.sleep(500); await b.tap(...await D()); assert.equal(await b.js("PLAY.P.seen.size"), 1); await b.sleep(1500); await b.shot(n + "5-seen");
   if (!touch) { const r = await b.js("ROT"); await b.key("ArrowRight", { modifiers: 8 }); assert.notEqual(await b.js("ROT"), r, "turns"); }
   assert.deepEqual(b.errors, []); console.log(n, "ALL PASS");
 } catch (e) { console.log(n, "FAIL", e.message, e.stack.split("\n").find(l => l.includes("expand"))); await b.shot(n + "-fail"); console.log(b.errors.slice(0, 2)); } finally { b.close(); }

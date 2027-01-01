@@ -1,5 +1,5 @@
 // Roads only where somebody wants one: green to begin with, walkable everywhere, laid by an owner, joined up, kept.
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const touch = process.argv[2] === "phone", n = touch ? "rp" : "rd", b = await open({ url: CITY, touch, ...(touch && { w: 390, h: 760 }) }), js = b.js;
 const at = (x, y) => js(`(()=>{const p=iso(${x},${y});return [p.x,p.y]})()`), view = (x, y) => js(`(()=>{PLAY.P.view=null;const p=flat(${x},${y});cam.x+=innerWidth/2-p.x;cam.y+=innerHeight/2-p.y})()`), me = () => js("(p=>[p.x,p.y])(curioPos(state.me))");
 // every step of a walk, checked: never through a building, never a jump

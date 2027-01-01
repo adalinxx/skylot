@@ -1,5 +1,7 @@
 # Presence
 
+> This is about Skylot's first version, which left the page on 2026-12-31 ([2365428](https://github.com/adalinxx/skylot/tree/2365428)). The city you play in today is in the [README](../README.md) and [country/](../country/README.md).
+
 Seeing each other walk and hearing each other speak. Presence is not scarce
 and happens many times a minute, so it is not on the chain. It passes through
 a small relay that keeps nothing.

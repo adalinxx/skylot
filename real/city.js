@@ -20,7 +20,7 @@ year.is = SEASON(); const cold = year.is === 'winter';   // a city keeps one sea
 
 const Q = new URLSearchParams(location.search), phone = matchMedia('(pointer:coarse)').matches, LIFT = 0.15, EV = CFG.streetEvery;
 const renderer = new THREE.WebGPURenderer({ antialias: false, forceWebGL: Q.has('webgl'), powerPreference: 'high-performance' }); await renderer.init();
-const GPU = !!renderer.backend.isWebGPUBackend, LEVEL = Q.get('q') || (!GPU ? 'low' : phone ? 'mid' : 'high'), hi = LEVEL === 'high', low = LEVEL === 'low';
+const GPU = !!renderer.backend.isWebGPUBackend, LEVEL = Q.get('q') || (+(() => { try { return localStorage.getItem('skylot.real'); } catch (_) { return 0; } })() > 2 ? 'low' : !GPU ? 'low' : phone ? 'mid' : 'high'), hi = LEVEL === 'high', low = LEVEL === 'low';
 renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 1.5 : 1.25) * (low ? 0.9 : 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.AgXToneMapping;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 4, 1400), GI = 1, tmp = new THREE.Object3D(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const X = x => (x - MID) * TILE, near2 = (a, b, r) => a * a + b * b < r * r;
@@ -277,7 +277,7 @@ await new Promise(r => { const m = THREE.DefaultLoadingManager; let done = false
 CFG.floorPx = FLOOR * Math.cos(0.52) * CFG.tileW / 2 * Math.SQRT2 / TILE;   // a floor's true height at the map camera's scale
 for (const k in VK) { VK[k].vmax *= 0.38; VK[k].lane = 0.17; VK[k].len = 2.4 / TILE; } CFG.taxiAccel = 0.24; CFG.taxiBrake = 0.6; CFG.taxiTurnSpeed = 0.26; { const k = 0.085 / CFG.curioSpeed; CFG.curioSpeed = 0.085; CFG.curioLifeSec = CFG.curioLifeSec.map(v => v * 5); for (const c of state.curios) if (c !== state.me) { c.sp *= k; c.life *= 5; } } state.me.sp = 0.1;   // true sizes and paces
 const P = PLAY.P; P.walkZ = innerWidth <= 760 ? 5.2 : 6.7; cam.z = P.view === 'close' ? cam.z : P.walkZ; { const m = curioPos(state.me), p = flat(m.x, m.y); cam.x += innerWidth / 2 - p.x; cam.y += innerHeight * 0.52 - p.y; }
-renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; cv.before(renderer.domElement); for (const i of ['vignette', 'tilt']) { const e = document.getElementById(i); if (e) e.style.display = 'none'; }
+renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; cv.before(renderer.domElement);
 staticSig = ''; worldSig = computeWorldSig(); VIEW = { pipe, final, pass, T, lampLights, mats, asphalt, at, ray, meets, clear, hides, blocks, draw, S, V, LEVEL, GPU, renderer, scene, camera, built, folk, fleet, gi, sun, forest, get spots() { return spots; }, THREE };
 if (Q.has('perf')) { const e = document.createElement('pre'); e.style.cssText = 'position:fixed;left:10px;bottom:10px;margin:0;font:11px ui-monospace,monospace;color:#fff;z-index:20;pointer-events:none'; document.body.append(e); setInterval(() => { const m = S.ms.slice().sort((x, y) => x - y)[S.ms.length >> 1]; e.textContent = `${LEVEL} ${(1000 / m).toFixed(0)} fps, work ${S.cpu.toFixed(1)} ms, ${renderer.info.render.triangles.toLocaleString()} triangles\n` + Object.entries(S.steps).map(([k, v]) => k + ' ' + v.toFixed(1)).join('  '); }, 500); }
 await new Promise(r => { const f = () => S.frames > 12 ? r() : setTimeout(f, 50); f(); });   // seen once it is all on the graphics card

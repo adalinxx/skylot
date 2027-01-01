@@ -1,5 +1,5 @@
 // Nothing but the keyboard: walk, claim, design, add a floor, price, leave, talk.
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const b = await open({ url: CITY }), js = b.js, k = async (q, x) => { await b.key(q, x); await b.sleep(120); }, said = () => js("$('tell').textContent");
 try {
   await js("window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20)");

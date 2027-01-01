@@ -1,5 +1,5 @@
 // Whatever you did is there after a refresh; a broken save, a full store, a second tab and a floor half paid do no harm.
-import { open, BASE, CITY, REAL } from "./drive.mjs"; import assert from "node:assert/strict";
+import { open, BASE, CITY, Q } from "./drive.mjs"; import assert from "node:assert/strict";
 const U = CITY, b = await open({ url: U }), js = b.js, L = "lot(31,34)"; const go = async u => { await b.cdp("Page.navigate", { url: "about:blank" }); await b.cdp("Page.navigate", { url: u }); await b.sleep(1800); await b.ready(); };
 const fast = "window.__q=setInterval(()=>{const l=PLAY.P.jobs[0];if(l&&l.job)l.job.done=Math.max(l.job.done,l.job.need)},20)";
 const view = `JSON.stringify({city:[...CITY].sort(),coin:PLAY.P.coin,did:PLAY.P.did,lots:[...state.lots.values()].filter(l=>l.owner).map(l=>[l.x,l.y,l.owner,l.floors,l.ask||0,l.door||'',l.name||'',l.built||0,l.put||0,l.vox?l.vox.join(''):'',l.vtop||0,l.ground?[...l.ground].join(''):'',l.lights?[...l.lights.a].join('').replace(/0+$/,''):''])})`;
